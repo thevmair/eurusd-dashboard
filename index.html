@@ -1,0 +1,2439 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EUR/USD Makro- &amp; Währungsstärke-App</title>
+  <meta name="description" content="Live EUR/USD Trading Dashboard mit aktuellem EZB- und Fed-Leitzins, Zinswahrscheinlichkeiten, Makro-Kennzahlenliste (Stark/Schwach), ForexFactory-Kalender und Zentralbank-News." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+/* ==========================================================================
+   EUR/USD Macro Terminal — Institutional Design System (Vanilla CSS)
+   ========================================================================== */
+
+:root {
+  --bg: #0b0f17;
+  --bg-elevated: #111722;
+  --bg-subtle: #161e2d;
+  --bg-hover: #1c2638;
+  --border: #232e42;
+  --border-subtle: #1a2232;
+
+  --text: #eef2f8;
+  --text-secondary: #9aa7bc;
+  --text-muted: #6c7a91;
+
+  --accent: #3b82f6;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --eur: #3b82f6;
+  --usd: #0ea5e9;
+
+  --strong: #16c784;
+  --strong-soft: rgba(22, 199, 132, 0.14);
+  --neutral: #f0b429;
+  --neutral-soft: rgba(240, 180, 41, 0.15);
+  --weak: #ea3943;
+  --weak-soft: rgba(234, 57, 67, 0.14);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.32);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+[data-theme="light"] {
+  --bg: #f4f6fa;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #eef2f7;
+  --bg-hover: #e5ebf3;
+  --border: #d7e0ec;
+  --border-subtle: #e5ecf4;
+
+  --text: #111827;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.10);
+  --eur: #2563eb;
+  --usd: #0284c7;
+
+  --strong: #0d9f67;
+  --strong-soft: rgba(13, 159, 103, 0.12);
+  --neutral: #c2850c;
+  --neutral-soft: rgba(194, 133, 12, 0.12);
+  --weak: #d92d38;
+  --weak-soft: rgba(217, 45, 56, 0.11);
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.07);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Layout Shell */
+.app-shell {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 20px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Topbar */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.brand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.spot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.spot-pill strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.spot-pill span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  color: var(--strong);
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--strong);
+}
+
+.live-indicator.loading {
+  color: var(--neutral);
+}
+
+.live-indicator.loading .live-dot {
+  background: var(--neutral);
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.btn:hover {
+  background: var(--bg-hover);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.08);
+  background: var(--accent);
+}
+
+.btn-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Scenario Notice */
+.scenario-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.scenario-bar.visible {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* Hero Grid: EZB | Signal | Fed */
+.hero-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.panel {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-pad {
+  padding: 18px 20px;
+}
+
+.panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.panel-title {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stance-chip {
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Rate KPI Block */
+.rate-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.rate-figure {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.rate-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.rate-details {
+  text-align: right;
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rate-details strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Probability Bars */
+.prob-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.prob-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.prob-header strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.prob-header span {
+  color: var(--text-muted);
+}
+
+.prob-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.prob-label-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.prob-label-row strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Central Signal Panel */
+.signal-badge {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.signal-badge.bullish {
+  background: var(--strong-soft);
+  color: var(--strong);
+}
+
+.signal-badge.bearish {
+  background: var(--weak-soft);
+  color: var(--weak);
+}
+
+.signal-badge.neutral {
+  background: var(--neutral-soft);
+  color: var(--neutral);
+}
+
+.strength-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.strength-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+
+.strength-box-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.ccy-code {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.strength-val {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.strength-val strong {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.strength-val span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.metric-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.metric-kv strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tug-wrap {
+  margin: 8px 0 12px;
+}
+
+.tug-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+
+.tug-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.tug-center {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: var(--border);
+  z-index: 2;
+}
+
+.tug-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transition: left 320ms ease, width 320ms ease;
+}
+
+.signal-summary {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* Section Headers & Filters */
+.section-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.section-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.section-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+/* Strength Tables Grid */
+.dual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dual-grid.single-col {
+  grid-template-columns: 1fr;
+}
+
+.table-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.table-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ccy-tag {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.table-card-title h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+thead th {
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+thead th.num, tbody td.num {
+  text-align: right;
+}
+
+tbody td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: top;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr:hover {
+  background: var(--bg-hover);
+}
+
+.ind-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ind-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-pill.strong {
+  background: var(--strong-soft);
+  color: var(--strong);
+}
+
+.status-pill.neutral {
+  background: var(--neutral-soft);
+  color: var(--neutral);
+}
+
+.status-pill.weak {
+  background: var(--weak-soft);
+  color: var(--weak);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.score-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+/* Inline Editor Inputs */
+.edit-input {
+  width: 72px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--accent);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: right;
+}
+
+.prob-range {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Category Comparison Strip */
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cat-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cat-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+
+.cat-top strong {
+  color: var(--text);
+}
+
+.cat-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.cat-bar-row .lbl {
+  width: 30px;
+  color: var(--text-muted);
+}
+
+.cat-bar-row .val {
+  width: 26px;
+  text-align: right;
+  color: var(--text);
+}
+
+/* Bottom Grid: ForexFactory Calendar + Central Bank RSS News */
+.lower-grid {
+  display: grid;
+  grid-template-columns: 1.75fr 1fr;
+  gap: 16px;
+}
+
+.cal-scroll {
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.select-sm {
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 12px;
+  font-family: var(--font-sans);
+}
+
+.impact-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.impact-badge.high {
+  background: var(--weak-soft);
+  color: var(--weak);
+}
+
+.impact-badge.medium {
+  background: var(--neutral-soft);
+  color: var(--neutral);
+}
+
+.impact-badge.low {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.news-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.news-item {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.news-item:last-child {
+  border-bottom: none;
+}
+
+.news-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.news-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  line-height: 1.35;
+}
+
+a.news-title:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.news-detail {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+/* Weighting & Sources Footer Panel */
+.settings-details {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.settings-details summary {
+  padding: 13px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text);
+}
+
+.settings-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-body {
+  padding: 16px 18px 18px;
+  border-top: 1px solid var(--border-subtle);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.weight-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.weight-row-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.source-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-content: flex-start;
+}
+
+.source-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 11.5px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.source-pill.ok .status-dot {
+  color: var(--strong);
+}
+
+.source-pill.warn .status-dot {
+  color: var(--neutral);
+}
+
+/* 6-Month History Charts */
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.chart-card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chart-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.chart-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.chart-toggle {
+  display: inline-flex;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.chart-toggle button {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  padding: 3px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.chart-toggle button.active {
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.legend-items {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-swatch {
+  width: 9px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.chart-svg-wrap {
+  width: 100%;
+  min-height: 185px;
+}
+
+.chart-svg-wrap svg {
+  width: 100%;
+  height: 185px;
+  display: block;
+  overflow: visible;
+}
+
+.chart-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.chart-footer strong {
+  color: var(--text);
+}
+
+.btn-download {
+  text-decoration: none;
+  background: var(--strong-soft);
+  border-color: var(--strong);
+  color: var(--strong);
+}
+
+.btn-download:hover {
+  background: var(--strong);
+  color: #ffffff;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Responsive */
+@media (max-width: 1120px) {
+  .hero-grid,
+  .history-grid {
+    grid-template-columns: 1fr;
+  }
+  .dual-grid {
+    grid-template-columns: 1fr;
+  }
+  .lower-grid {
+    grid-template-columns: 1fr;
+  }
+  .cat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    padding: 14px 14px 32px;
+  }
+  .cat-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+</style>
+</head>
+<body>
+  <main class="app-shell">
+
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="brand-row">
+          <h1 class="brand-title">EUR/USD Makro- &amp; Währungsstärke-App</h1>
+          <div class="spot-pill mono" title="Aktueller EUR/USD EZB-Referenzkurs">
+            <span>EUR/USD</span>
+            <strong id="spot-rate">1.0935</strong>
+            <span>EZB-Ref</span>
+          </div>
+        </div>
+        <div class="meta-line">
+          <span id="live-status" class="live-indicator loading">
+            <span class="live-dot"></span>
+            <span id="live-status-text">Lade Live-Daten…</span>
+          </span>
+          <span>·</span>
+          <span>Stand: <strong id="data-timestamp" class="mono">—</strong></span>
+          <span>·</span>
+          <span>Auto-Refresh in <strong id="refresh-countdown" class="mono">10:00</strong></span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-refresh" type="button" class="btn btn-primary">Jetzt aktualisieren</button>
+        <button id="btn-scenario" type="button" class="btn">Szenario-Modus: Aus</button>
+        <button id="btn-theme" type="button" class="btn">Hell / Dunkel</button>
+      </div>
+    </header>
+
+    <!-- Scenario Banner -->
+    <div id="scenario-banner" class="scenario-bar">
+      <div>
+        <strong>Szenario-Modus aktiv:</strong> Ändere Leitzinsen, Zinswahrscheinlichkeiten oder Kennzahlen (Aktuell / Prognose) direkt in der Tabelle — Währungsstärke und EUR/USD-Signal reagieren in Echtzeit.
+      </div>
+      <button id="btn-reset-live" type="button" class="btn">Live-Werte wiederherstellen</button>
+    </div>
+
+    <!-- Top Row: EZB | EUR/USD Signal | Fed -->
+    <section class="hero-grid" aria-label="Zentralbanken und Gesamtsignal">
+
+      <!-- EZB Card -->
+      <article class="panel panel-pad">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">Eurozone · EZB</div>
+            <h2 class="panel-title">Aktueller EZB-Leitzins</h2>
+          </div>
+          <span id="ecb-stance" class="stance-chip">Hawkish</span>
+        </div>
+
+        <div class="rate-row">
+          <div>
+            <div id="ecb-deposit" class="rate-figure mono">2.50%</div>
+            <div class="rate-sub">Einlagenfazilität (Leitzins)</div>
+            <div id="ecb-rate-edit-wrap" class="hidden" style="margin-top:8px;">
+              <label style="font-size:11.5px; color:var(--text-muted); margin-right:6px;">Einlage %:</label>
+              <input id="input-ecb-rate" type="number" step="0.25" min="-1" max="15" class="edit-input" />
+            </div>
+          </div>
+          <div class="rate-details mono">
+            <div>Hauptrefi: <strong id="ecb-mrr">2.65%</strong></div>
+            <div>Spitzenrefi: <strong id="ecb-mlfr">2.90%</strong></div>
+          </div>
+        </div>
+
+        <div class="prob-section">
+          <div class="prob-header">
+            <strong>Zinswahrscheinlichkeit (ECB-Watch)</strong>
+            <span id="ecb-meeting" class="mono">17. Dez 2026</span>
+          </div>
+          <div id="ecb-probs"></div>
+        </div>
+      </article>
+
+      <!-- Center: Currency Strength & EUR/USD Bias -->
+      <article class="panel panel-pad">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">Währungsstärke-Vergleich</div>
+            <h2 class="panel-title">EUR vs. USD Fundamental-Signal</h2>
+          </div>
+          <span id="pair-bias-badge" class="signal-badge bearish">EUR/USD Bearish</span>
+        </div>
+
+        <div class="strength-pair">
+          <div class="strength-box">
+            <div class="strength-box-top">
+              <span class="ccy-code mono">EUR</span>
+              <span id="eur-label" style="font-weight:600;">Neutral</span>
+            </div>
+            <div class="strength-val">
+              <strong id="eur-score" class="mono">—</strong>
+              <span>/ 100</span>
+            </div>
+            <div class="bar-track">
+              <div id="eur-bar" class="bar-fill" style="width:50%; background:var(--eur);"></div>
+            </div>
+          </div>
+
+          <div class="strength-box">
+            <div class="strength-box-top">
+              <span class="ccy-code mono">USD</span>
+              <span id="usd-label" style="font-weight:600;">Stark</span>
+            </div>
+            <div class="strength-val">
+              <strong id="usd-score" class="mono">—</strong>
+              <span>/ 100</span>
+            </div>
+            <div class="bar-track">
+              <div id="usd-bar" class="bar-fill" style="width:50%; background:var(--usd);"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metric-kv">
+          <span>Zinsdifferenz (EZB vs. Fed Mitte)</span>
+          <strong id="rate-spread" class="mono">—</strong>
+        </div>
+        <div class="metric-kv">
+          <span>Stärke-Spread (EUR − USD)</span>
+          <strong id="score-spread" class="mono">—</strong>
+        </div>
+
+        <div class="tug-wrap">
+          <div class="tug-labels">
+            <span>EUR/USD Short (USD stärker)</span>
+            <span>EUR/USD Long (EUR stärker)</span>
+          </div>
+          <div class="tug-track">
+            <div class="tug-center"></div>
+            <div id="tug-fill" class="tug-fill" style="left:50%; width:0%;"></div>
+          </div>
+        </div>
+
+        <p id="signal-summary" class="signal-summary">Berechne aktuelles Fundamentalklima…</p>
+      </article>
+
+      <!-- Fed Card -->
+      <article class="panel panel-pad">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">USA · Federal Reserve</div>
+            <h2 class="panel-title">Aktueller Fed-Leitzins</h2>
+          </div>
+          <span id="fed-stance" class="stance-chip">Stark Hawkish</span>
+        </div>
+
+        <div class="rate-row">
+          <div>
+            <div id="fed-range" class="rate-figure mono">3.75–4.00%</div>
+            <div class="rate-sub">Federal Funds Target Range</div>
+            <div id="fed-rate-edit-wrap" class="hidden" style="margin-top:8px;">
+              <label style="font-size:11.5px; color:var(--text-muted); margin-right:6px;">Fed Mitte %:</label>
+              <input id="input-fed-rate" type="number" step="0.25" min="0" max="15" class="edit-input" />
+            </div>
+          </div>
+          <div class="rate-details mono">
+            <div>Effektiv (DFF): <strong id="fed-eff">3.88%</strong></div>
+            <div>Mittelwert: <strong id="fed-mid">3.88%</strong></div>
+          </div>
+        </div>
+
+        <div class="prob-section">
+          <div class="prob-header">
+            <strong>Zinswahrscheinlichkeit (CME FedWatch)</strong>
+            <span id="fed-meeting" class="mono">09. Dez 2026</span>
+          </div>
+          <div id="fed-probs"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 6-Month Historical Trends: CPI · NFP · GDP (EUR & USD) -->
+    <section class="section-bar" aria-label="Verlauf letzte 6 Monate">
+      <div>
+        <h2 class="section-heading">Verlauf der letzten 6 Monate · CPI · NFP · GDP (EUR vs. USD)</h2>
+        <p class="section-sub">Historische Dynamik von Inflation, Arbeitsmarkt und Wirtschaftswachstum — automatisch aktualisiert aus FRED &amp; Eurostat.</p>
+      </div>
+    </section>
+
+    <section class="history-grid" aria-label="Historische Makro-Charts">
+      <!-- CPI Chart -->
+      <article class="panel chart-card">
+        <div class="chart-head">
+          <div>
+            <h3>CPI / Inflation (6 Monate)</h3>
+            <div class="chart-sub" id="cpi-chart-sub">EUR HVPI YoY vs. USD Core PCE YoY (%)</div>
+          </div>
+          <div class="chart-toggle" role="group" aria-label="CPI Modus">
+            <button id="cpi-mode-yoy" type="button" class="active">YoY %</button>
+            <button id="cpi-mode-mom" type="button">US MoM</button>
+          </div>
+        </div>
+        <div class="chart-legend" id="cpi-legend"></div>
+        <div class="chart-svg-wrap" id="chart-cpi"></div>
+        <div class="chart-footer" id="cpi-footer"></div>
+      </article>
+
+      <!-- NFP / Labor Chart -->
+      <article class="panel chart-card">
+        <div class="chart-head">
+          <div>
+            <h3>NFP &amp; Arbeitsmarkt (6 Monate)</h3>
+            <div class="chart-sub" id="nfp-chart-sub">US Non-Farm Payrolls (Tsd. Stellen)</div>
+          </div>
+          <div class="chart-toggle" role="group" aria-label="Arbeitsmarkt Modus">
+            <button id="nfp-mode-nfp" type="button" class="active">NFP</button>
+            <button id="nfp-mode-unemp" type="button">EUR/USD %</button>
+          </div>
+        </div>
+        <div class="chart-legend" id="nfp-legend"></div>
+        <div class="chart-svg-wrap" id="chart-nfp"></div>
+        <div class="chart-footer" id="nfp-footer"></div>
+      </article>
+
+      <!-- GDP Chart -->
+      <article class="panel chart-card">
+        <div class="chart-head">
+          <div>
+            <h3>GDP / BIP (6 Quartale)</h3>
+            <div class="chart-sub">EUR BIP QoQ (%) vs. USD BIP QoQ ann. (%)</div>
+          </div>
+          <span class="stance-chip mono">QoQ</span>
+        </div>
+        <div class="chart-legend" id="gdp-legend"></div>
+        <div class="chart-svg-wrap" id="chart-gdp"></div>
+        <div class="chart-footer" id="gdp-footer"></div>
+      </article>
+    </section>
+
+    <!-- Main Section: Strength List EUR & USD -->
+    <section class="section-bar" aria-label="Kennzahlen-Filter">
+      <div>
+        <h2 class="section-heading">Währungsstärke-Liste · Alle EUR &amp; USD Kennzahlen</h2>
+        <p class="section-sub">Automatische Einstufung in <strong>Stark / Neutral / Schwach</strong> aus Leitzins, Zinswahrscheinlichkeit, GDP, CPI, PCE/PCI, PPI, Arbeitslosenrate &amp; NFP.</p>
+      </div>
+      <div class="filter-group">
+        <button data-ccy="ALL" class="btn btn-active filter-ccy">Alle</button>
+        <button data-ccy="EUR" class="btn filter-ccy">Nur EUR</button>
+        <button data-ccy="USD" class="btn filter-ccy">Nur USD</button>
+        <span class="filter-sep"></span>
+        <button data-sig="ALL" class="btn btn-active filter-sig">Alle Status</button>
+        <button data-sig="STRONG" class="btn filter-sig">Nur Stark</button>
+        <button data-sig="WEAK" class="btn filter-sig">Nur Schwach</button>
+      </div>
+    </section>
+
+    <section id="dual-tables" class="dual-grid">
+      <!-- EUR Table -->
+      <article id="eur-table-card" class="panel">
+        <div class="table-card-head">
+          <div class="table-card-title">
+            <span class="ccy-tag mono">EUR</span>
+            <h3>Eurozone / EZB Indikatoren</h3>
+          </div>
+          <span id="eur-table-badge" class="mono" style="font-size:12px; font-weight:700;">—</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kennzahl</th>
+                <th class="num">Aktuell</th>
+                <th class="num">Prognose</th>
+                <th class="num">Vorher</th>
+                <th class="num">Währung</th>
+              </tr>
+            </thead>
+            <tbody id="eur-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- USD Table -->
+      <article id="usd-table-card" class="panel">
+        <div class="table-card-head">
+          <div class="table-card-title">
+            <span class="ccy-tag mono">USD</span>
+            <h3>USA / Federal Reserve Indikatoren</h3>
+          </div>
+          <span id="usd-table-badge" class="mono" style="font-size:12px; font-weight:700;">—</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kennzahl</th>
+                <th class="num">Aktuell</th>
+                <th class="num">Prognose</th>
+                <th class="num">Vorher</th>
+                <th class="num">Währung</th>
+              </tr>
+            </thead>
+            <tbody id="usd-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- Category Breakdown -->
+    <section class="cat-grid" id="category-grid" aria-label="Makro-Kategorien im Direktvergleich"></section>
+
+    <!-- Lower Row: Live ForexFactory Calendar + Official Fed/ECB RSS News -->
+    <section class="lower-grid" aria-label="ForexFactory Kalender und Zentralbank-News">
+      <!-- ForexFactory Calendar -->
+      <article class="panel">
+        <div class="table-card-head">
+          <div class="table-card-title">
+            <h3>ForexFactory Live-Wirtschaftskalender (Diese Woche · MEZ)</h3>
+          </div>
+          <div class="filter-group">
+            <select id="cal-ccy" class="select-sm" aria-label="Währung filtern">
+              <option value="ALL">EUR &amp; USD</option>
+              <option value="EUR">Nur EUR</option>
+              <option value="USD">Nur USD</option>
+            </select>
+            <select id="cal-impact" class="select-sm" aria-label="Impact filtern">
+              <option value="ALL">Alle Impacts</option>
+              <option value="High">High Impact</option>
+              <option value="Medium" selected>Medium + High</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap cal-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Datum / MEZ</th>
+                <th>Whrg.</th>
+                <th>Impact</th>
+                <th>Event</th>
+                <th class="num">Actual</th>
+                <th class="num">Forecast</th>
+                <th class="num">Previous</th>
+              </tr>
+            </thead>
+            <tbody id="cal-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Live Fed & ECB News -->
+      <article class="panel">
+        <div class="table-card-head">
+          <div class="table-card-title">
+            <h3>Live Fed &amp; EZB Meldungen</h3>
+          </div>
+          <span style="font-size:11.5px; color:var(--text-muted);">Offizielle RSS-Feeds</span>
+        </div>
+        <div id="news-list" class="news-list"></div>
+      </article>
+    </section>
+
+    <!-- Collapsible Weighting & Live Source Health -->
+    <details class="settings-details">
+      <summary>
+        <span>Gewichtung anpassen &amp; Live-Datenquellen-Status</span>
+        <span id="sources-summary-count" class="mono" style="font-size:12px; color:var(--text-muted);">—</span>
+      </summary>
+      <div class="settings-body">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <strong style="font-size:13px;">Kategorie-Gewichtung</strong>
+            <span id="weight-sum" class="mono" style="font-size:12px; color:var(--text-muted);">100%</span>
+          </div>
+          <div id="weight-controls"></div>
+        </div>
+        <div>
+          <strong style="font-size:13px; display:block; margin-bottom:10px;">Verbundene Live-Datenquellen</strong>
+          <div id="sources-list" class="source-grid"></div>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:12px; line-height:1.5;">
+            Das Backend aktualisiert ForexFactory, EZB Data Portal, FRED, Eurostat, FedWatch-Odds und Fed/EZB-RSS automatisch alle 10 Minuten im Hintergrund.
+          </p>
+        </div>
+      </div>
+    </details>
+
+  </main>
+
+  <script>
+/* ==========================================================================
+   EUR/USD Live Macro & Currency Strength Web App — Client Logic
+   ========================================================================== */
+
+let liveSnapshot = null;
+let state = null;
+let scenarioMode = false;
+let filterCcy = "ALL";
+let filterSig = "ALL";
+let refreshSecondsLeft = 600;
+let countdownTimer = null;
+
+// ============================================================================
+// SCORING ENGINE
+// ============================================================================
+function scoreIndicator(ind) {
+  const a = Number(ind.actual);
+  const f = Number(ind.forecast);
+  const p = Number(ind.previous);
+  const b = Number(ind.benchmark);
+  let score = 0;
+
+  if (ind.direction === "prob_hike") {
+    score = (a - 50) / 25;
+  } else if (ind.direction === "lower_strong") {
+    score = (f - a) * 3.0 + (p - a) * 1.5 + (b - a) * 1.2;
+  } else {
+    let scale = 1.0;
+    if (ind.unit === "K") scale = 1 / 40;
+    else if (ind.id === "eur_gdp") scale = 2.0;
+    else if (ind.id === "usd_cpi") scale = 4.0;
+    else if (ind.id === "eur_ppi") scale = 1.2;
+    else if (ind.id.includes("rate")) scale = 1.2;
+    score = (a - f) * scale * 1.8 + (a - p) * scale * 0.9 + (a - b) * scale * 0.85;
+  }
+  return Number(Math.max(-2, Math.min(2, score)).toFixed(2));
+}
+
+function classifyIndicator(score) {
+  if (score >= 1.1) return { label: "Sehr Stark", bucket: "STRONG", cls: "strong" };
+  if (score >= 0.35) return { label: "Stark", bucket: "STRONG", cls: "strong" };
+  if (score > -0.35) return { label: "Neutral", bucket: "NEUTRAL", cls: "neutral" };
+  if (score > -1.1) return { label: "Schwach", bucket: "WEAK", cls: "weak" };
+  return { label: "Sehr Schwach", bucket: "WEAK", cls: "weak" };
+}
+
+function classifyCurrency(score100) {
+  if (score100 >= 75) return { label: "Sehr Stark", color: "var(--strong)" };
+  if (score100 >= 58) return { label: "Stark", color: "var(--strong)" };
+  if (score100 >= 43) return { label: "Neutral", color: "var(--neutral)" };
+  if (score100 >= 28) return { label: "Schwach", color: "var(--weak)" };
+  return { label: "Sehr Schwach", color: "var(--weak)" };
+}
+
+function computeCurrency(ccy) {
+  const items = state.indicators.filter(i => i.ccy === ccy);
+  const cats = ["rates", "inflation", "labor", "growth"];
+  const catScores = {};
+
+  cats.forEach(cat => {
+    const sub = items.filter(i => i.category === cat);
+    catScores[cat] = sub.length ? sub.reduce((acc, it) => acc + scoreIndicator(it), 0) / sub.length : 0;
+  });
+
+  const spread = state.centralBanks.EUR.depositRate - state.centralBanks.USD.midRate;
+  const carryAdj = Math.max(-0.8, Math.min(0.8, (ccy === "EUR" ? spread : -spread) * 0.45));
+  catScores.rates = Math.max(-2, Math.min(2, catScores.rates + carryAdj));
+
+  const totalW = Object.values(state.weights).reduce((a, b) => a + b, 0) || 100;
+  const weighted = cats.reduce((acc, c) => acc + catScores[c] * (state.weights[c] / totalW), 0);
+  const score100 = Math.round(Math.max(0, Math.min(100, ((weighted + 2) / 4) * 100)));
+  return { score100, catScores };
+}
+
+function fmtVal(val, unit) {
+  const n = Number(val);
+  if (unit === "K") return (n >= 0 ? "+" : "") + Math.round(n) + "K";
+  const decimals = Math.abs(n) >= 10 ? 1 : 2;
+  return n.toFixed(decimals).replace(/\.00$/, ".0").replace(/(\.\d)0$/, "$1") + unit;
+}
+
+// ============================================================================
+// RENDERING
+// ============================================================================
+function renderProbBars(containerId, ccy) {
+  const el = document.getElementById(containerId);
+  const probs = state.centralBanks[ccy].probabilities;
+  const rows = [
+    { key: "hike", label: "Leitzins-Erhöhung (+25 bps)", val: probs.hike, color: "var(--strong)" },
+    { key: "hold", label: "Unverändert (Hold)", val: probs.hold, color: "var(--neutral)" },
+    { key: "cut", label: "Leitzins-Senkung (-25 bps)", val: probs.cut, color: "var(--weak)" }
+  ];
+
+  el.innerHTML = rows.map(r => `
+    <div class="prob-item">
+      <div class="prob-label-row">
+        <span>${r.label}</span>
+        <strong class="mono">${Number(r.val).toFixed(1)}%</strong>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${Math.max(0, Math.min(100, r.val))}%; background:${r.color};"></div>
+      </div>
+      ${scenarioMode ? `
+        <input type="range" min="0" max="100" step="0.5" value="${r.val}"
+          data-p-ccy="${ccy}" data-p-key="${r.key}" class="prob-range" />
+      ` : ""}
+    </div>
+  `).join("");
+
+  if (scenarioMode) {
+    el.querySelectorAll(".prob-range").forEach(slider => {
+      slider.addEventListener("input", (e) => {
+        const c = e.target.dataset.pCcy;
+        const k = e.target.dataset.pKey;
+        const nv = parseFloat(e.target.value);
+        const p = state.centralBanks[c].probabilities;
+        p[k] = nv;
+        const others = ["hike", "hold", "cut"].filter(x => x !== k);
+        const rem = Math.max(0, 100 - nv);
+        const sumOthers = p[others[0]] + p[others[1]];
+        if (sumOthers > 0) {
+          p[others[0]] = Number((rem * (p[others[0]] / sumOthers)).toFixed(1));
+          p[others[1]] = Number((rem - p[others[0]]).toFixed(1));
+        } else {
+          p[others[0]] = Number((rem / 2).toFixed(1));
+          p[others[1]] = Number((rem - p[others[0]]).toFixed(1));
+        }
+        const ind = state.indicators.find(i => i.id === (c === "EUR" ? "eur_hike_prob" : "usd_hike_prob"));
+        if (ind) {
+          ind.actual = p.hike >= p.cut ? Number(p.hike.toFixed(1)) : Number((100 - p.cut).toFixed(1));
+        }
+        renderAll();
+      });
+    });
+  }
+}
+
+function renderHero() {
+  const ecb = state.centralBanks.EUR;
+  const fed = state.centralBanks.USD;
+
+  document.getElementById("spot-rate").textContent = Number(state.meta.spotRate).toFixed(4);
+  document.getElementById("data-timestamp").textContent = state.meta.timestamp;
+
+  document.getElementById("ecb-deposit").textContent = ecb.depositRate.toFixed(2) + "%";
+  document.getElementById("ecb-mrr").textContent = ecb.mainRefiRate.toFixed(2) + "%";
+  document.getElementById("ecb-mlfr").textContent = ecb.marginalRate.toFixed(2) + "%";
+  document.getElementById("ecb-meeting").textContent = ecb.nextMeeting;
+  document.getElementById("input-ecb-rate").value = ecb.depositRate.toFixed(2);
+
+  const fLow = (fed.midRate - 0.125).toFixed(2);
+  const fHigh = (fed.midRate + 0.125).toFixed(2);
+  document.getElementById("fed-range").textContent = `${fLow}–${fHigh}%`;
+  document.getElementById("fed-eff").textContent = Number(fed.effectiveRate).toFixed(2) + "%";
+  document.getElementById("fed-mid").textContent = Number(fed.midRate).toFixed(2) + "%";
+  document.getElementById("fed-meeting").textContent = fed.nextMeeting;
+  document.getElementById("input-fed-rate").value = Number(fed.midRate).toFixed(3);
+
+  const stance = (pr) => {
+    if (pr.hike >= 75) return "Stark Hawkish";
+    if (pr.hike >= 45) return "Hawkish";
+    if (pr.cut >= 75) return "Stark Dovish";
+    if (pr.cut >= 45) return "Dovish";
+    return "Neutral";
+  };
+  document.getElementById("ecb-stance").textContent = stance(ecb.probabilities);
+  document.getElementById("fed-stance").textContent = stance(fed.probabilities);
+
+  renderProbBars("ecb-probs", "EUR");
+  renderProbBars("fed-probs", "USD");
+
+  const eur = computeCurrency("EUR");
+  const usd = computeCurrency("USD");
+  const eurCls = classifyCurrency(eur.score100);
+  const usdCls = classifyCurrency(usd.score100);
+
+  document.getElementById("eur-score").textContent = eur.score100;
+  document.getElementById("eur-label").textContent = eurCls.label;
+  document.getElementById("eur-label").style.color = eurCls.color;
+  document.getElementById("eur-bar").style.width = eur.score100 + "%";
+  document.getElementById("eur-bar").style.background = eurCls.color;
+
+  document.getElementById("usd-score").textContent = usd.score100;
+  document.getElementById("usd-label").textContent = usdCls.label;
+  document.getElementById("usd-label").style.color = usdCls.color;
+  document.getElementById("usd-bar").style.width = usd.score100 + "%";
+  document.getElementById("usd-bar").style.background = usdCls.color;
+
+  document.getElementById("eur-table-badge").textContent = `${eur.score100}/100 · ${eurCls.label}`;
+  document.getElementById("eur-table-badge").style.color = eurCls.color;
+  document.getElementById("usd-table-badge").textContent = `${usd.score100}/100 · ${usdCls.label}`;
+  document.getElementById("usd-table-badge").style.color = usdCls.color;
+
+  const spreadBps = Math.round((ecb.depositRate - fed.midRate) * 100);
+  document.getElementById("rate-spread").textContent =
+    spreadBps < 0 ? `${spreadBps} bps (USD Vorteil)` :
+    spreadBps > 0 ? `+${spreadBps} bps (EUR Vorteil)` : "0 bps (Parität)";
+
+  const diff = eur.score100 - usd.score100;
+  document.getElementById("score-spread").textContent = `${diff > 0 ? "+" : ""}${diff} Pkt.`;
+
+  const badge = document.getElementById("pair-bias-badge");
+  const tug = document.getElementById("tug-fill");
+  const summary = document.getElementById("signal-summary");
+  const halfW = Math.min(50, Math.abs(diff) * 0.9);
+
+  if (diff <= -10) {
+    badge.className = "signal-badge bearish";
+    badge.textContent = diff <= -22 ? "EUR/USD Stark Bearish" : "EUR/USD Bearish";
+    tug.style.left = (50 - halfW) + "%";
+    tug.style.width = halfW + "%";
+    tug.style.background = "var(--weak)";
+    summary.textContent = `USD ist fundamental überlegen (+${Math.abs(diff)} Pkt.). Der US-Zinsvorteil (${Math.abs(spreadBps)} bps) sowie stärkere US-Makrodaten sprechen tendenziell für fallende EUR/USD-Kurse.`;
+  } else if (diff >= 10) {
+    badge.className = "signal-badge bullish";
+    badge.textContent = diff >= 22 ? "EUR/USD Stark Bullish" : "EUR/USD Bullish";
+    tug.style.left = "50%";
+    tug.style.width = halfW + "%";
+    tug.style.background = "var(--strong)";
+    summary.textContent = `EUR ist fundamental überlegen (+${diff} Pkt.). Stärkere Eurozonen-Kennzahlen oder straffere EZB-Erwartungen sprechen tendenziell für steigende EUR/USD-Kurse.`;
+  } else {
+    badge.className = "signal-badge neutral";
+    badge.textContent = "EUR/USD Neutral";
+    tug.style.left = diff < 0 ? (50 - halfW) + "%" : "50%";
+    tug.style.width = Math.max(3, halfW) + "%";
+    tug.style.background = "var(--neutral)";
+    summary.textContent = `EUR (${eur.score100}) und USD (${usd.score100}) halten sich aktuell die Waage. Seitwärtsphase oder Richtungsentscheidung durch die nächsten High-Impact-Releases wahrscheinlich.`;
+  }
+
+  renderCategoryGrid(eur.catScores, usd.catScores);
+}
+
+function renderTables() {
+  const grid = document.getElementById("dual-tables");
+  document.getElementById("eur-table-card").classList.toggle("hidden", filterCcy === "USD");
+  document.getElementById("usd-table-card").classList.toggle("hidden", filterCcy === "EUR");
+  grid.classList.toggle("single-col", filterCcy !== "ALL");
+
+  [["EUR", "eur-tbody"], ["USD", "usd-tbody"]].forEach(([ccy, tbodyId]) => {
+    const tbody = document.getElementById(tbodyId);
+    const rows = state.indicators
+      .filter(i => i.ccy === ccy)
+      .map(i => ({ ...i, _score: scoreIndicator(i) }))
+      .filter(i => filterSig === "ALL" || classifyIndicator(i._score).bucket === filterSig);
+
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:22px; color:var(--text-muted);">Keine Kennzahlen für den gewählten Filter.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map(ind => {
+      const cls = classifyIndicator(ind._score);
+      const step = ind.unit === "K" ? "5" : "0.1";
+      return `
+        <tr>
+          <td>
+            <div class="ind-name">${ind.name}</div>
+            <div class="ind-meta">${ind.period} · ${ind.note}</div>
+          </td>
+          <td class="num mono" style="font-weight:700;">
+            ${scenarioMode ? `<input type="number" step="${step}" value="${ind.actual}" data-id="${ind.id}" data-f="actual" class="edit-input ind-input" />` : fmtVal(ind.actual, ind.unit)}
+          </td>
+          <td class="num mono" style="color:var(--text-secondary);">
+            ${scenarioMode ? `<input type="number" step="${step}" value="${ind.forecast}" data-id="${ind.id}" data-f="forecast" class="edit-input ind-input" />` : fmtVal(ind.forecast, ind.unit)}
+          </td>
+          <td class="num mono" style="color:var(--text-muted);">${fmtVal(ind.previous, ind.unit)}</td>
+          <td class="num">
+            <span class="status-pill ${cls.cls}"><span class="status-dot"></span>${cls.label}</span>
+            <div class="score-sub mono">${ind._score > 0 ? "+" : ""}${ind._score.toFixed(1)}</div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  });
+
+  if (scenarioMode) {
+    document.querySelectorAll(".ind-input").forEach(inp => {
+      inp.addEventListener("change", (e) => {
+        const val = parseFloat(e.target.value);
+        if (Number.isNaN(val)) return;
+        const target = state.indicators.find(i => i.id === e.target.dataset.id);
+        if (!target) return;
+        target[e.target.dataset.f] = val;
+        if (target.id === "eur_rate" && e.target.dataset.f === "actual") state.centralBanks.EUR.depositRate = val;
+        if (target.id === "usd_rate" && e.target.dataset.f === "actual") state.centralBanks.USD.midRate = val;
+        renderAll();
+      });
+    });
+  }
+}
+
+function renderCategoryGrid(eurCats, usdCats) {
+  const defs = [
+    { key: "rates", label: "Zinsen & Ausblick", sub: "Leitzins + FedWatch/ECB" },
+    { key: "inflation", label: "Inflation", sub: "CPI, Core CPI, PCE/PPI" },
+    { key: "labor", label: "Arbeitsmarkt", sub: "NFP & Arbeitslosenrate" },
+    { key: "growth", label: "Wachstum", sub: "GDP / BIP Dynamik" }
+  ];
+
+  document.getElementById("category-grid").innerHTML = defs.map(d => {
+    const ep = Math.round(((eurCats[d.key] + 2) / 4) * 100);
+    const up = Math.round(((usdCats[d.key] + 2) / 4) * 100);
+    const win = ep > up + 3 ? "EUR stärker" : up > ep + 3 ? "USD stärker" : "Ausgeglichen";
+    const winColor = win.startsWith("EUR") ? "var(--strong)" : win.startsWith("USD") ? "var(--weak)" : "var(--neutral)";
+    return `
+      <div class="cat-card">
+        <div class="cat-top">
+          <strong>${d.label}</strong>
+          <span class="mono" style="font-size:11px; font-weight:600; color:${winColor};">${win}</span>
+        </div>
+        <div class="cat-bar-row mono">
+          <span class="lbl">EUR</span>
+          <div class="bar-track" style="flex:1;"><div class="bar-fill" style="width:${ep}%; background:var(--eur);"></div></div>
+          <span class="val">${ep}</span>
+        </div>
+        <div class="cat-bar-row mono">
+          <span class="lbl">USD</span>
+          <div class="bar-track" style="flex:1;"><div class="bar-fill" style="width:${up}%; background:var(--usd);"></div></div>
+          <span class="val">${up}</span>
+        </div>
+        <div style="font-size:11px; color:var(--text-muted);">${d.sub} · Gewichtung ${state.weights[d.key]}%</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderCalendar() {
+  const ccy = document.getElementById("cal-ccy").value;
+  const imp = document.getElementById("cal-impact").value;
+  const tbody = document.getElementById("cal-tbody");
+
+  const items = (state.calendar || []).filter(ev => {
+    if (ccy !== "ALL" && ev.ccy !== ccy) return false;
+    if (imp === "High" && ev.impact !== "High") return false;
+    if (imp === "Medium" && ev.impact !== "High" && ev.impact !== "Medium") return false;
+    return true;
+  });
+
+  if (!items.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Keine ForexFactory-Events für diesen Filter gefunden.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = items.map(ev => {
+    const icls = ev.impact === "High" ? "high" : ev.impact === "Medium" ? "medium" : "low";
+    const ilbl = ev.impact === "High" ? "Hoch" : ev.impact === "Medium" ? "Mittel" : "Niedrig";
+    const pending = ev.actual === "Offen" || ev.actual === "—";
+    return `
+      <tr>
+        <td class="mono" style="white-space:nowrap; color:var(--text-secondary);">${ev.date} <strong style="color:var(--text);">${ev.time}</strong></td>
+        <td><span class="ccy-tag mono">${ev.ccy}</span></td>
+        <td><span class="impact-badge ${icls}">${ilbl}</span></td>
+        <td style="font-weight:500;">${ev.title}</td>
+        <td class="num mono" style="${pending ? 'color:var(--text-muted);' : 'font-weight:700; color:var(--text);'}">${ev.actual}</td>
+        <td class="num mono" style="color:var(--text-secondary);">${ev.forecast}</td>
+        <td class="num mono" style="color:var(--text-muted);">${ev.previous}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function renderNews() {
+  const el = document.getElementById("news-list");
+  const news = state.news || [];
+  if (!news.length) {
+    el.innerHTML = `<div style="padding:20px; font-size:12px; color:var(--text-muted);">Noch keine Live-RSS-Meldungen geladen…</div>`;
+    return;
+  }
+  el.innerHTML = news.map(n => {
+    const toneColor = n.tone === "Hawkish" ? "var(--strong)" : n.tone === "Dovish" ? "var(--weak)" : "var(--neutral)";
+    const titleHtml = n.url
+      ? `<a class="news-title" href="${n.url}" target="_blank" rel="noopener noreferrer">${n.title}</a>`
+      : `<div class="news-title">${n.title}</div>`;
+    return `
+      <div class="news-item">
+        <div class="news-meta">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="ccy-tag mono">${n.ccy}</span>
+            <span style="font-weight:600; color:${toneColor};">${n.tone}</span>
+            <span>· ${n.source || ""}</span>
+          </div>
+          <span class="mono">${n.date}</span>
+        </div>
+        ${titleHtml}
+        <p class="news-detail">${n.detail}</p>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderWeightsAndSources() {
+  const labels = {
+    rates: "Zinsen & Zinswahrscheinlichkeit (EZB / Fed / FedWatch)",
+    inflation: "Inflation (CPI, Core CPI, PCE/PCI, PPI)",
+    labor: "Arbeitsmarkt (NFP & Arbeitslosenrate)",
+    growth: "Wirtschaftswachstum (GDP / BIP)"
+  };
+  const sum = Object.values(state.weights).reduce((a, b) => a + b, 0);
+  document.getElementById("weight-sum").textContent = `Summe: ${sum}%`;
+  const wEl = document.getElementById("weight-controls");
+  wEl.innerHTML = Object.keys(labels).map(k => `
+    <div class="weight-row">
+      <div class="weight-row-top">
+        <span>${labels[k]}</span>
+        <strong class="mono">${state.weights[k]}%</strong>
+      </div>
+      <input type="range" min="0" max="60" step="5" value="${state.weights[k]}" data-wk="${k}" class="prob-range w-slider" />
+    </div>
+  `).join("");
+
+  wEl.querySelectorAll(".w-slider").forEach(sl => {
+    sl.addEventListener("input", (e) => {
+      state.weights[e.target.dataset.wk] = Number(e.target.value);
+      renderWeightsAndSources();
+      renderHero();
+    });
+  });
+
+  const sources = state.sources || [];
+  const okCount = sources.filter(s => s.status === "ok").length;
+  document.getElementById("sources-summary-count").textContent = `${okCount}/${sources.length} Live-Quellen aktiv`;
+  document.getElementById("sources-list").innerHTML = sources.map(s => `
+    <span class="source-pill ${s.status}">
+      <span class="status-dot"></span>
+      <span>${s.label}</span>
+    </span>
+  `).join("");
+}
+
+// ============================================================================
+// 6-MONTH HISTORICAL SVG CHARTS (CPI · NFP · GDP)
+// ============================================================================
+let cpiChartMode = "yoy";  // 'yoy' | 'mom'
+let nfpChartMode = "nfp";  // 'nfp' | 'unemp'
+
+function buildLineChartSvg(labels, seriesList, unit, refLine) {
+  const W = 400, H = 185;
+  const padL = 36, padR = 16, padT = 22, padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const allVals = seriesList.flatMap(s => s.values);
+  if (refLine !== null && refLine !== undefined) allVals.push(refLine);
+  let minV = Math.min(...allVals);
+  let maxV = Math.max(...allVals);
+  const span = Math.max(0.5, maxV - minV);
+  minV = minV - span * 0.18;
+  maxV = maxV + span * 0.22;
+
+  const xPos = (i) => padL + (labels.length > 1 ? (i / (labels.length - 1)) * plotW : plotW / 2);
+  const yPos = (v) => padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+
+  // Horizontal grid lines (3 ticks)
+  const ticks = [minV, (minV + maxV) / 2, maxV];
+  let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+  ticks.forEach(t => {
+    const y = yPos(t).toFixed(1);
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border-subtle)" stroke-width="1" />`;
+    svg += `<text x="${padL - 6}" y="${Number(y) + 3.5}" text-anchor="end" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)">${t.toFixed(1)}</text>`;
+  });
+
+  if (refLine !== null && refLine !== undefined) {
+    const ry = yPos(refLine).toFixed(1);
+    svg += `<line x1="${padL}" y1="${ry}" x2="${W - padR}" y2="${ry}" stroke="var(--neutral)" stroke-width="1" stroke-dasharray="4 3" opacity="0.75" />`;
+    svg += `<text x="${W - padR}" y="${Number(ry) - 4}" text-anchor="end" font-size="9.5" font-family="var(--font-mono)" fill="var(--neutral)">Ziel ${refLine.toFixed(1)}${unit}</text>`;
+  }
+
+  // X-axis labels
+  labels.forEach((lbl, i) => {
+    svg += `<text x="${xPos(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)">${lbl}</text>`;
+  });
+
+  // Lines & points
+  seriesList.forEach((ser, sIdx) => {
+    const pts = ser.values.map((v, i) => `${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`).join(" ");
+    svg += `<polyline fill="none" stroke="${ser.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />`;
+
+    ser.values.forEach((v, i) => {
+      const cx = xPos(i).toFixed(1);
+      const cy = yPos(v).toFixed(1);
+      const dy = sIdx === 0 ? -9 : 14;
+      svg += `<circle cx="${cx}" cy="${cy}" r="3.4" fill="var(--bg-elevated)" stroke="${ser.color}" stroke-width="2"><title>${ser.name} (${labels[i]}): ${v.toFixed(1)}${unit}</title></circle>`;
+      svg += `<text x="${cx}" y="${Number(cy) + dy}" text-anchor="middle" font-size="9.5" font-weight="600" font-family="var(--font-mono)" fill="${ser.color}">${v.toFixed(1)}</text>`;
+    });
+  });
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function buildBarChartSvg(labels, values, unit, colorFn, refLine) {
+  const W = 400, H = 185;
+  const padL = 36, padR = 14, padT = 22, padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const allVals = [...values, 0];
+  if (refLine !== null && refLine !== undefined) allVals.push(refLine);
+  let minV = Math.min(...allVals);
+  let maxV = Math.max(...allVals);
+  const span = Math.max(1, maxV - minV);
+  if (minV < 0) minV -= span * 0.12;
+  maxV += span * 0.22;
+
+  const yPos = (v) => padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+  const yZero = yPos(0);
+  const slot = plotW / labels.length;
+  const barW = Math.min(34, slot * 0.56);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+  [minV, (minV + maxV) / 2, maxV].forEach(t => {
+    const y = yPos(t).toFixed(1);
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border-subtle)" stroke-width="1" />`;
+    const lbl = unit === "K" ? Math.round(t) : t.toFixed(1);
+    svg += `<text x="${padL - 6}" y="${Number(y) + 3.5}" text-anchor="end" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)">${lbl}</text>`;
+  });
+
+  if (refLine !== null && refLine !== undefined) {
+    const ry = yPos(refLine).toFixed(1);
+    svg += `<line x1="${padL}" y1="${ry}" x2="${W - padR}" y2="${ry}" stroke="var(--neutral)" stroke-width="1" stroke-dasharray="4 3" opacity="0.7" />`;
+  }
+
+  values.forEach((v, i) => {
+    const cx = padL + slot * i + slot / 2;
+    const x = cx - barW / 2;
+    const yV = yPos(v);
+    const yTop = Math.min(yV, yZero);
+    const h = Math.max(2, Math.abs(yZero - yV));
+    const fill = colorFn(v);
+    const txt = unit === "K" ? `${v >= 0 ? "+" : ""}${Math.round(v)}K` : `${v.toFixed(1)}${unit}`;
+
+    svg += `<rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3.5" fill="${fill}" opacity="0.88"><title>${labels[i]}: ${txt}</title></rect>`;
+    svg += `<text x="${cx.toFixed(1)}" y="${(yTop - 5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="600" font-family="var(--font-mono)" fill="var(--text)">${txt}</text>`;
+    svg += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)">${labels[i]}</text>`;
+  });
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function buildGroupedBarSvg(labels, eurVals, usdVals, unit) {
+  const W = 400, H = 185;
+  const padL = 34, padR = 12, padT = 22, padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const allVals = [...eurVals, ...usdVals, 0];
+  let minV = Math.min(...allVals);
+  let maxV = Math.max(...allVals);
+  const span = Math.max(1, maxV - minV);
+  if (minV < 0) minV -= span * 0.15;
+  maxV += span * 0.24;
+
+  const yPos = (v) => padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+  const yZero = yPos(0);
+  const slot = plotW / labels.length;
+  const barW = Math.min(18, slot * 0.34);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+  [minV, (minV + maxV) / 2, maxV].forEach(t => {
+    const y = yPos(t).toFixed(1);
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border-subtle)" stroke-width="1" />`;
+    svg += `<text x="${padL - 5}" y="${Number(y) + 3.5}" text-anchor="end" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)">${t.toFixed(1)}</text>`;
+  });
+  svg += `<line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="var(--border)" stroke-width="1.2" />`;
+
+  labels.forEach((lbl, i) => {
+    const cx = padL + slot * i + slot / 2;
+    const drawOne = (v, xLeft, color, tag) => {
+      const yV = yPos(v);
+      const yTop = Math.min(yV, yZero);
+      const h = Math.max(2, Math.abs(yZero - yV));
+      svg += `<rect x="${xLeft.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2.5" fill="${color}" opacity="0.9"><title>${tag} (${lbl}): ${v.toFixed(1)}${unit}</title></rect>`;
+      svg += `<text x="${(xLeft + barW / 2).toFixed(1)}" y="${(yTop - 4).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="600" font-family="var(--font-mono)" fill="${color}">${v.toFixed(1)}</text>`;
+    };
+
+    drawOne(eurVals[i], cx - barW - 1.5, "var(--eur)", "EUR GDP QoQ");
+    drawOne(usdVals[i], cx + 1.5, "var(--strong)", "USD GDP ann.");
+    svg += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)">${lbl}</text>`;
+  });
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderHistoryCharts() {
+  const h = state.history;
+  if (!h) return;
+
+  // 1. CPI Chart
+  const cpi = h.cpi;
+  const cpiSub = document.getElementById("cpi-chart-sub");
+  const cpiLeg = document.getElementById("cpi-legend");
+  const cpiFoot = document.getElementById("cpi-footer");
+  if (cpiChartMode === "yoy") {
+    cpiSub.textContent = "EUR HVPI (YoY %) vs. USD Core PCE (YoY %)";
+    cpiLeg.innerHTML = `
+      <div class="legend-items">
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--eur);"></span>EUR CPI YoY</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--strong);"></span>USD Core PCE YoY</span>
+      </div>
+      <span class="mono">6M Verlauf</span>
+    `;
+    document.getElementById("chart-cpi").innerHTML = buildLineChartSvg(
+      cpi.labels,
+      [
+        { name: "EUR CPI YoY", values: cpi.eur, color: "var(--eur)" },
+        { name: "USD Core PCE YoY", values: cpi.usd, color: "var(--strong)" }
+      ],
+      "%",
+      2.0
+    );
+    const dEur = (cpi.eur[cpi.eur.length - 1] - cpi.eur[0]).toFixed(1);
+    const dUsd = (cpi.usd[cpi.usd.length - 1] - cpi.usd[0]).toFixed(1);
+    cpiFoot.innerHTML = `<span>6M-Trend EUR: <strong class="mono">${dEur >= 0 ? "+" : ""}${dEur} Pp</strong></span><span>USD: <strong class="mono">${dUsd >= 0 ? "+" : ""}${dUsd} Pp</strong></span>`;
+  } else {
+    cpiSub.textContent = "US CPI Monatsveränderung (MoM %)";
+    cpiLeg.innerHTML = `
+      <div class="legend-items">
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--strong);"></span>US CPI MoM %</span>
+      </div>
+      <span class="mono">Ziel ~0.2%</span>
+    `;
+    document.getElementById("chart-cpi").innerHTML = buildBarChartSvg(
+      cpi.labels,
+      cpi.usd_cpi_mom,
+      "%",
+      (v) => v >= 0.35 ? "var(--strong)" : "var(--usd)",
+      0.2
+    );
+    const avg = (cpi.usd_cpi_mom.reduce((a, b) => a + b, 0) / cpi.usd_cpi_mom.length).toFixed(2);
+    cpiFoot.innerHTML = `<span>6M-Durchschnitt: <strong class="mono">+${avg}% / Monat</strong></span><span>Letzter: <strong class="mono">+${cpi.usd_cpi_mom[cpi.usd_cpi_mom.length - 1]}%</strong></span>`;
+  }
+
+  // 2. NFP / Labor Chart
+  const nfp = h.nfp;
+  const nfpSub = document.getElementById("nfp-chart-sub");
+  const nfpLeg = document.getElementById("nfp-legend");
+  const nfpFoot = document.getElementById("nfp-footer");
+  if (nfpChartMode === "nfp") {
+    nfpSub.textContent = "US Non-Farm Payrolls (monatl. Stellenaufbau in Tsd.)";
+    nfpLeg.innerHTML = `
+      <div class="legend-items">
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--strong);"></span>Stark (&ge;100K)</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--neutral);"></span>Moderat (&lt;100K)</span>
+      </div>
+      <span class="mono">USA (BLS)</span>
+    `;
+    document.getElementById("chart-nfp").innerHTML = buildBarChartSvg(
+      nfp.labels,
+      nfp.usd_nfp,
+      "K",
+      (v) => v >= 100 ? "var(--strong)" : v >= 0 ? "var(--neutral)" : "var(--weak)",
+      100
+    );
+    const avgNfp = Math.round(nfp.usd_nfp.reduce((a, b) => a + b, 0) / nfp.usd_nfp.length);
+    const lastNfp = nfp.usd_nfp[nfp.usd_nfp.length - 1];
+    nfpFoot.innerHTML = `<span>6M-Ø NFP: <strong class="mono">+${avgNfp}K</strong></span><span>Aktuell: <strong class="mono">+${lastNfp}K</strong></span>`;
+  } else {
+    nfpSub.textContent = "Arbeitslosenrate im 6-Monats-Vergleich (EUR vs. USD)";
+    nfpLeg.innerHTML = `
+      <div class="legend-items">
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--eur);"></span>EUR Quote %</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--strong);"></span>USD Quote %</span>
+      </div>
+      <span class="mono">Niedriger = stärker</span>
+    `;
+    document.getElementById("chart-nfp").innerHTML = buildLineChartSvg(
+      nfp.labels,
+      [
+        { name: "EUR Arbeitslosenrate", values: nfp.eur_unemp, color: "var(--eur)" },
+        { name: "USD Arbeitslosenrate", values: nfp.usd_unemp, color: "var(--strong)" }
+      ],
+      "%",
+      null
+    );
+    const lastEurU = nfp.eur_unemp[nfp.eur_unemp.length - 1];
+    const lastUsdU = nfp.usd_unemp[nfp.usd_unemp.length - 1];
+    nfpFoot.innerHTML = `<span>EUR: <strong class="mono">${lastEurU.toFixed(1)}%</strong></span><span>USD: <strong class="mono">${lastUsdU.toFixed(1)}%</strong> (Vorteil USD)</span>`;
+  }
+
+  // 3. GDP Chart
+  const gdp = h.gdp;
+  document.getElementById("gdp-legend").innerHTML = `
+    <div class="legend-items">
+      <span class="legend-item"><span class="legend-swatch" style="background:var(--eur);"></span>EUR QoQ %</span>
+      <span class="legend-item"><span class="legend-swatch" style="background:var(--strong);"></span>USD QoQ ann. %</span>
+    </div>
+    <span class="mono">6 Quartale</span>
+  `;
+  document.getElementById("chart-gdp").innerHTML = buildGroupedBarSvg(gdp.labels, gdp.eur, gdp.usd, "%");
+  const lastEurG = gdp.eur[gdp.eur.length - 1];
+  const lastUsdG = gdp.usd[gdp.usd.length - 1];
+  document.getElementById("gdp-footer").innerHTML = `<span>EUR Q3: <strong class="mono">+${lastEurG.toFixed(1)}% QoQ</strong></span><span>USD Q3: <strong class="mono">+${lastUsdG.toFixed(1)}% ann.</strong></span>`;
+}
+
+function renderAll() {
+  if (!state) return;
+  document.getElementById("scenario-banner").classList.toggle("visible", scenarioMode);
+  document.getElementById("ecb-rate-edit-wrap").classList.toggle("hidden", !scenarioMode);
+  document.getElementById("fed-rate-edit-wrap").classList.toggle("hidden", !scenarioMode);
+  document.getElementById("btn-scenario").textContent = scenarioMode ? "Szenario-Modus: Aktiv" : "Szenario-Modus: Aus";
+  document.getElementById("btn-scenario").classList.toggle("btn-active", scenarioMode);
+
+  renderHero();
+  renderHistoryCharts();
+  renderTables();
+  renderCalendar();
+  renderNews();
+  renderWeightsAndSources();
+}
+
+// ============================================================================
+// DATA FETCHING & AUTO-REFRESH
+// ============================================================================
+function setStatus(loading, text) {
+  const el = document.getElementById("live-status");
+  el.classList.toggle("loading", loading);
+  document.getElementById("live-status-text").textContent = text;
+}
+
+function resetCountdown(seconds) {
+  refreshSecondsLeft = seconds || 600;
+  if (countdownTimer) clearInterval(countdownTimer);
+  countdownTimer = setInterval(() => {
+    refreshSecondsLeft = Math.max(0, refreshSecondsLeft - 1);
+    const m = String(Math.floor(refreshSecondsLeft / 60)).padStart(2, "0");
+    const s = String(refreshSecondsLeft % 60).padStart(2, "0");
+    document.getElementById("refresh-countdown").textContent = `${m}:${s}`;
+    if (refreshSecondsLeft === 0 && !scenarioMode) {
+      loadDashboard(false);
+    }
+  }, 1000);
+}
+
+
+// Standalone Browser Live Fetch (loads ./data.json on GitHub Pages + live CORS APIs)
+const EMBEDDED_SNAPSHOT = {"meta": {"timestamp": "25.11.2026 22:18:42", "spotRate": 1.0935, "ecbRefRate": 1.0935, "autoRefreshSeconds": 600, "liveMode": true}, "sources": [{"label": "ForexFactory (47 Events)", "status": "ok"}, {"label": "EZB Data Portal", "status": "ok"}, {"label": "FRED (Fed/BLS/BEA)", "status": "ok"}, {"label": "Eurostat API", "status": "ok"}, {"label": "FedWatch / Zins-Odds", "status": "ok"}, {"label": "Fed & EZB News RSS", "status": "ok"}], "centralBanks": {"EUR": {"name": "Europäische Zentralbank (EZB)", "depositRate": 2.5, "mainRefiRate": 2.65, "marginalRate": 2.9, "nextMeeting": "December 17, 2026", "probabilities": {"hike": 90.0, "hold": 10.0, "cut": 0.0}}, "USD": {"name": "Federal Reserve (Fed)", "targetLow": 3.75, "targetHigh": 4.0, "midRate": 3.875, "effectiveRate": 3.88, "nextMeeting": "December 9, 2026", "probabilities": {"hike": 98.0, "hold": 2.0, "cut": 0.0}}}, "weights": {"rates": 35, "inflation": 25, "labor": 20, "growth": 20}, "indicators": [{"id": "eur_rate", "ccy": "EUR", "category": "rates", "name": "EZB Leitzins (Einlagenfazilität)", "period": "2026-11-25", "actual": 2.5, "forecast": 2.5, "previous": 2.5, "unit": "%", "direction": "higher_strong", "benchmark": 3.0, "note": "Live EZB DFR · Hauptrefi 2,65%, Spitzenrefi 2,90%"}, {"id": "eur_hike_prob", "ccy": "EUR", "category": "rates", "name": "ECB-Watch Zinserhöhung (Dez)", "period": "17.12.2026", "actual": 90.0, "forecast": 50.0, "previous": 75.0, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Marktpreise für +25 bps auf 2,75%"}, {"id": "eur_gdp", "ccy": "EUR", "category": "growth", "name": "GDP / BIP Eurozone (QoQ)", "period": "2026-Q3", "actual": 0.4, "forecast": 0.4, "previous": 0.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.4, "note": "Live Eurostat Quartalswachstum (YoY +1,3%)"}, {"id": "eur_cpi", "ccy": "EUR", "category": "inflation", "name": "CPI / HVPI Gesamt (YoY)", "period": "Okt 2026", "actual": 4.0, "forecast": 3.9, "previous": 3.8, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Eurostat HVPI deutlich über 2%-Ziel → hawkish"}, {"id": "eur_core_cpi", "ccy": "EUR", "category": "inflation", "name": "Core CPI / Kern-HVPI (YoY)", "period": "Okt 2026", "actual": 2.6, "forecast": 2.5, "previous": 2.5, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Kerninflation ohne Energie & Lebensmittel"}, {"id": "eur_ppi", "ccy": "EUR", "category": "inflation", "name": "PPI / Erzeugerpreise (PCI-Äquiv., MoM)", "period": "Aktuell", "actual": 1.9, "forecast": 1.5, "previous": 1.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.3, "note": "Eurostat Erzeugerpreise · vorgelagerter Preisdruck"}, {"id": "eur_unemp", "ccy": "EUR", "category": "labor", "name": "Arbeitslosenrate Eurozone", "period": "Sep 2026", "actual": 6.5, "forecast": 6.5, "previous": 6.5, "unit": "%", "direction": "lower_strong", "benchmark": 6.2, "note": "Eurostat saisonbereinigt (über Vorjahr 6,3%)"}, {"id": "usd_rate", "ccy": "USD", "category": "rates", "name": "Fed Leitzins (Mittelwert)", "period": "Aktuell", "actual": 3.88, "forecast": 3.88, "previous": 3.88, "unit": "%", "direction": "higher_strong", "benchmark": 3.0, "note": "Live FRED Target Range 3,75%–4,00% (+138 bps Carry)"}, {"id": "usd_hike_prob", "ccy": "USD", "category": "rates", "name": "CME FedWatch Zinserhöhung (Dez)", "period": "09.12.2026", "actual": 98.0, "forecast": 50.0, "previous": 82.4, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Live Fed-Futures Wahrscheinlichkeit für +25 bps"}, {"id": "usd_gdp", "ccy": "USD", "category": "growth", "name": "US GDP (QoQ annualisiert)", "period": "2026-Q3", "actual": 4.3, "forecast": 3.4, "previous": 2.2, "unit": "%", "direction": "higher_strong", "benchmark": 2.2, "note": "Live FRED/BEA Real GDP — stark aufwärts revidiert"}, {"id": "usd_cpi", "ccy": "USD", "category": "inflation", "name": "US CPI (MoM)", "period": "Okt 2026", "actual": 0.4, "forecast": 0.3, "previous": 0.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.2, "note": "Live FRED/BLS Verbraucherpreise (Core +0,3% MoM)"}, {"id": "usd_pce", "ccy": "USD", "category": "inflation", "name": "US Core PCE (PCI, YoY)", "period": "Okt 2026", "actual": 3.3, "forecast": 3.2, "previous": 3.1, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Live FRED/BEA Core PCE — Fed-Hauptinflationsmaß"}, {"id": "usd_unemp", "ccy": "USD", "category": "labor", "name": "US Arbeitslosenrate", "period": "Okt 2026", "actual": 4.1, "forecast": 4.2, "previous": 4.2, "unit": "%", "direction": "lower_strong", "benchmark": 4.3, "note": "Live FRED/BLS — robuster US-Arbeitsmarkt"}, {"id": "usd_nfp", "ccy": "USD", "category": "labor", "name": "US NFP (Non-Farm Payrolls)", "period": "Okt 2026", "actual": 165, "forecast": 65, "previous": 60, "unit": "K", "direction": "higher_strong", "benchmark": 120, "note": "Live FRED/BLS monatlicher Stellenaufbau (+100K Beat)"}], "calendar": [{"date": "Mo 23.11", "time": "09:15", "ccy": "EUR", "impact": "Medium", "title": "French Flash Manufacturing PMI", "actual": "Offen", "forecast": "49.8", "previous": "49.3", "sortKey": "2026-11-23T03:15:00-05:00"}, {"date": "Mo 23.11", "time": "09:15", "ccy": "EUR", "impact": "Medium", "title": "French Flash Services PMI", "actual": "Offen", "forecast": "47.4", "previous": "48.4", "sortKey": "2026-11-23T03:15:00-05:00"}, {"date": "Mo 23.11", "time": "09:30", "ccy": "EUR", "impact": "Medium", "title": "German Flash Manufacturing PMI", "actual": "Offen", "forecast": "54.1", "previous": "54.2", "sortKey": "2026-11-23T03:30:00-05:00"}, {"date": "Mo 23.11", "time": "09:30", "ccy": "EUR", "impact": "Medium", "title": "German Flash Services PMI", "actual": "Offen", "forecast": "52.4", "previous": "51.7", "sortKey": "2026-11-23T03:30:00-05:00"}, {"date": "Mo 23.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Flash Manufacturing PMI", "actual": "Offen", "forecast": "52.7", "previous": "52.4", "sortKey": "2026-11-23T04:00:00-05:00"}, {"date": "Mo 23.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Flash Services PMI", "actual": "Offen", "forecast": "51.8", "previous": "51.7", "sortKey": "2026-11-23T04:00:00-05:00"}, {"date": "Mo 23.11", "time": "15:45", "ccy": "USD", "impact": "Medium", "title": "Flash Manufacturing PMI", "actual": "Offen", "forecast": "54.5", "previous": "56.0", "sortKey": "2026-11-23T09:45:00-05:00"}, {"date": "Mo 23.11", "time": "15:45", "ccy": "USD", "impact": "Medium", "title": "Flash Services PMI", "actual": "Offen", "forecast": "55.6", "previous": "57.9", "sortKey": "2026-11-23T09:45:00-05:00"}, {"date": "Mo 23.11", "time": "22:00", "ccy": "USD", "impact": "Low", "title": "FOMC Member Williams Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-23T16:00:00-05:00"}, {"date": "Di 24.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "German ifo Business Climate", "actual": "Offen", "forecast": "90.5", "previous": "90.2", "sortKey": "2026-11-24T04:00:00-05:00"}, {"date": "Di 24.11", "time": "14:15", "ccy": "USD", "impact": "Low", "title": "ADP Weekly Employment Change", "actual": "Offen", "forecast": "—", "previous": "23.8K", "sortKey": "2026-11-24T08:15:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "EUR", "impact": "Low", "title": "Belgian NBB Business Climate", "actual": "Offen", "forecast": "-9.4", "previous": "-9.8", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "USD", "impact": "Low", "title": "HPI m/m", "actual": "Offen", "forecast": "0.2%", "previous": "0.3%", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "USD", "impact": "Low", "title": "S&P/CS Composite-20 HPI y/y", "actual": "Offen", "forecast": "2.7%", "previous": "2.7%", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "16:00", "ccy": "USD", "impact": "Medium", "title": "CB Consumer Confidence", "actual": "Offen", "forecast": "92.4", "previous": "91.7", "sortKey": "2026-11-24T10:00:00-05:00"}, {"date": "Di 24.11", "time": "16:00", "ccy": "USD", "impact": "Low", "title": "Richmond Manufacturing Index", "actual": "Offen", "forecast": "-2", "previous": "-2", "sortKey": "2026-11-24T10:00:00-05:00"}, {"date": "Di 24.11", "time": "22:30", "ccy": "USD", "impact": "Low", "title": "API Weekly Statistical Bulletin", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-24T16:30:00-05:00"}, {"date": "Mi 25.11", "time": "08:00", "ccy": "EUR", "impact": "Low", "title": "German Final GDP q/q", "actual": "Offen", "forecast": "0.2%", "previous": "0.2%", "sortKey": "2026-11-25T02:00:00-05:00"}, {"date": "Mi 25.11", "time": "11:32", "ccy": "EUR", "impact": "Low", "title": "German 10-y Bond Auction", "actual": "Offen", "forecast": "—", "previous": "3.37|1.1", "sortKey": "2026-11-25T05:32:00-05:00"}, {"date": "Mi 25.11", "time": "13:25", "ccy": "USD", "impact": "Low", "title": "FOMC Member Bowman Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-25T07:25:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "High", "title": "Core PCE Price Index m/m", "actual": "Offen", "forecast": "0.3%", "previous": "0.3%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "High", "title": "Prelim GDP q/q", "actual": "Offen", "forecast": "3.5%", "previous": "3.4%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Medium", "title": "Prelim GDP Price Index q/q", "actual": "Offen", "forecast": "2.3%", "previous": "2.3%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Core Durable Goods Orders m/m", "actual": "Offen", "forecast": "0.5%", "previous": "0.5%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Durable Goods Orders m/m", "actual": "Offen", "forecast": "0.7%", "previous": "1.8%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Personal Income m/m", "actual": "Offen", "forecast": "0.4%", "previous": "0.2%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Personal Spending m/m", "actual": "Offen", "forecast": "0.4%", "previous": "0.5%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Unemployment Claims", "actual": "Offen", "forecast": "201K", "previous": "203K", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "16:00", "ccy": "USD", "impact": "Low", "title": "New Home Sales", "actual": "Offen", "forecast": "650K", "previous": "676K", "sortKey": "2026-11-25T10:00:00-05:00"}, {"date": "Mi 25.11", "time": "16:30", "ccy": "USD", "impact": "Low", "title": "Crude Oil Inventories", "actual": "Offen", "forecast": "2.0M", "previous": "3.4M", "sortKey": "2026-11-25T10:30:00-05:00"}, {"date": "Mi 25.11", "time": "18:00", "ccy": "USD", "impact": "Low", "title": "Natural Gas Storage", "actual": "Offen", "forecast": "-19B", "previous": "20B", "sortKey": "2026-11-25T12:00:00-05:00"}, {"date": "Mi 25.11", "time": "20:00", "ccy": "USD", "impact": "Low", "title": "Beige Book", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-25T14:00:00-05:00"}, {"date": "Do 26.11", "time": "08:00", "ccy": "EUR", "impact": "Low", "title": "German GfK Consumer Climate", "actual": "Offen", "forecast": "-29.4", "previous": "-30.8", "sortKey": "2026-11-26T02:00:00-05:00"}, {"date": "Do 26.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "M3 Money Supply y/y", "actual": "Offen", "forecast": "3.5%", "previous": "3.5%", "sortKey": "2026-11-26T04:00:00-05:00"}, {"date": "Do 26.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Private Loans y/y", "actual": "Offen", "forecast": "3.2%", "previous": "3.1%", "sortKey": "2026-11-26T04:00:00-05:00"}, {"date": "Do 26.11", "time": "13:30", "ccy": "EUR", "impact": "Low", "title": "ECB Monetary Policy Meeting Accounts", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T07:30:00-05:00"}, {"date": "Do 26.11", "time": "14:00", "ccy": "USD", "impact": "Holiday", "title": "Bank Holiday", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T08:00:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Consumer Spending m/m", "actual": "Offen", "forecast": "0.1%", "previous": "-0.5%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Final Private Payrolls q/q", "actual": "Offen", "forecast": "-0.1%", "previous": "-0.1%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Prelim CPI m/m", "actual": "Offen", "forecast": "-0.2%", "previous": "0.4%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Prelim GDP q/q", "actual": "Offen", "forecast": "-0.1%", "previous": "-0.1%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "09:00", "ccy": "EUR", "impact": "Low", "title": "Spanish Flash CPI y/y", "actual": "Offen", "forecast": "4.7%", "previous": "4.9%", "sortKey": "2026-11-27T03:00:00-05:00"}, {"date": "Fr 27.11", "time": "09:55", "ccy": "EUR", "impact": "Low", "title": "German Unemployment Change", "actual": "Offen", "forecast": "5K", "previous": "4K", "sortKey": "2026-11-27T03:55:00-05:00"}, {"date": "Fr 27.11", "time": "11:33", "ccy": "EUR", "impact": "Low", "title": "Italian 10-y Bond Auction", "actual": "Offen", "forecast": "—", "previous": "4.49|1.6", "sortKey": "2026-11-27T05:33:00-05:00"}, {"date": "Fr 27.11", "time": "13:40", "ccy": "EUR", "impact": "Low", "title": "German Buba President Nagel Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-27T07:40:00-05:00"}, {"date": "Fr 27.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Goods Trade Balance", "actual": "Offen", "forecast": "-135.9B", "previous": "-134.9B", "sortKey": "2026-11-27T08:30:00-05:00"}, {"date": "Fr 27.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Prelim Wholesale Inventories m/m", "actual": "Offen", "forecast": "0.5%", "previous": "0.6%", "sortKey": "2026-11-27T08:30:00-05:00"}], "news": [{"date": "24 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026", "detail": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261124a.htm"}, {"date": "25 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "ECB and Sveriges Riksbank conclude agreement for Sweden to join T2", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261125_1~6333a90f3a.en.html"}, {"date": "18 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Federal Open Market Committee, October 27-28, 2026", "detail": "Minutes of the Federal Open Market Committee, October 27-28, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm"}, {"date": "25 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Card payments edge past cash in shops; euro area consumers want both", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261125~26d1ade228.en.html"}, {"date": "12 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027", "detail": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"}, {"date": "24 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Boris Vujčić: Resilience in an age of shocks: lessons from central and eastern Europe", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261124~17928e5456.en.html"}, {"date": "28 Oct 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Federal Reserve issues FOMC statement", "detail": "Federal Reserve issues FOMC statement", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm"}, {"date": "23 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Philip R. Lane: Climate change and monetary policy", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261123~b5816801a0.en.pdf"}, {"date": "13 Oct 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Board's discount rate meetings on August 17, September 9, and September 16, 2026", "detail": "Minutes of the Board's discount rate meetings on August 17, September 9, and September 16, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261013a.htm"}, {"date": "23 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "ECB expands acceptance of DLT-based assets as eligible Eurosystem collateral", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261123~76b6f57b74.en.html"}], "history": {"cpi": {"labels": ["Mai 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26"], "eur": [2.4, 2.6, 2.9, 3.2, 3.8, 4.0], "usd": [2.9, 3.0, 3.0, 3.0, 3.1, 3.3], "usd_cpi_mom": [0.2, 0.3, 0.3, 0.4, 0.6, 0.4]}, "nfp": {"labels": ["Mai 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26"], "usd_nfp": [142, 128, 114, 72, 60, 165], "eur_unemp": [6.2, 6.3, 6.4, 6.4, 6.5, 6.5], "usd_unemp": [4.0, 4.1, 4.1, 4.1, 4.2, 4.1]}, "gdp": {"labels": ["Q2 25", "Q3 25", "Q4 25", "Q1 26", "Q2 26", "Q3 26"], "eur": [0.0, 0.3, 0.2, 0.0, 0.6, 0.4], "usd": [2.4, 2.6, 2.1, 1.8, 2.2, 4.3]}}};
+
+async function fetchDirectCorsUpdates(baseData) {
+  const data = JSON.parse(JSON.stringify(baseData));
+  const okSources = new Set();
+
+  // 1. Try ./data.json (updated automatically on GitHub Pages every morning)
+  try {
+    const r = await fetch("./data.json?t=" + Date.now(), { cache: "no-store" });
+    if (r.ok) {
+      const fresh = await r.json();
+      if (fresh && fresh.centralBanks && fresh.indicators) {
+        Object.assign(data, fresh);
+        okSources.add("auto");
+      }
+    }
+  } catch (_) {}
+
+  // 2. Direct live EUR/USD FX rate (CORS-enabled)
+  try {
+    const r = await fetch("https://api.frankfurter.app/latest?from=EUR&to=USD");
+    if (r.ok) {
+      const j = await r.json();
+      if (j && j.rates && j.rates.USD) {
+        data.meta.spotRate = Number(j.rates.USD);
+        okSources.add("fx");
+      }
+    }
+  } catch (_) {}
+
+  // 3. Direct live ECB Deposit Rate (CORS-enabled)
+  try {
+    const r = await fetch("https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata&lastNObservations=2");
+    if (r.ok) {
+      const lines = (await r.text()).trim().split("\n");
+      if (lines.length >= 2) {
+        const header = lines[0].split(",");
+        const valIdx = header.indexOf("OBS_VALUE");
+        const tpIdx = header.indexOf("TIME_PERIOD");
+        const lastCols = lines[lines.length - 1].split(",");
+        const val = parseFloat(lastCols[valIdx]);
+        if (!Number.isNaN(val)) {
+          data.centralBanks.EUR.depositRate = Number(val.toFixed(2));
+          const ind = data.indicators.find(i => i.id === "eur_rate");
+          if (ind) {
+            ind.actual = Number(val.toFixed(2));
+            if (tpIdx >= 0 && lastCols[tpIdx]) ind.period = lastCols[tpIdx];
+          }
+          okSources.add("ecb");
+        }
+      }
+    }
+  } catch (_) {}
+
+  // 4. Direct live Eurostat Eurozone GDP 6 quarters (CORS-enabled)
+  try {
+    const r = await fetch("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/namq_10_gdp?geo=EA&s_adj=SCA&na_item=B1GQ&unit=CLV_PCH_PRE&sinceTimePeriod=2025-Q1");
+    if (r.ok) {
+      const raw = await r.json();
+      const idxMap = raw?.dimension?.time?.category?.index || {};
+      const vals = raw?.value || {};
+      const pairs = Object.entries(vals)
+        .map(([k, v]) => {
+          const period = Object.keys(idxMap).find(p => String(idxMap[p]) === String(k));
+          return period ? [period, Number(v)] : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a[0].localeCompare(b[0]));
+      if (pairs.length >= 6) {
+        const tail = pairs.slice(-6);
+        data.history.gdp.labels = tail.map(([p]) => p.replace(/^20(\d{2})-Q(\d)$/, "Q$2 $1"));
+        data.history.gdp.eur = tail.map(([, v]) => Number(v.toFixed(1)));
+        const ind = data.indicators.find(i => i.id === "eur_gdp");
+        if (ind) {
+          ind.actual = Number(tail[tail.length - 1][1].toFixed(1));
+          ind.previous = Number(tail[tail.length - 2][1].toFixed(1));
+          ind.period = tail[tail.length - 1][0];
+        }
+        okSources.add("eurostat");
+      }
+    }
+  } catch (_) {}
+
+  if (okSources.size > 0) {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    data.meta.timestamp = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  }
+  return { data, liveCount: okSources.size };
+}
+
+async function loadDashboard(forceRefresh = false) {
+  const btn = document.getElementById("btn-refresh");
+  if (btn) btn.disabled = true;
+  setStatus(true, forceRefresh ? "Aktualisiere Live-Quellen…" : "Lade Live-Daten…");
+
+  // Render embedded snapshot immediately so screen is never blank
+  if (!state) {
+    liveSnapshot = JSON.parse(JSON.stringify(EMBEDDED_SNAPSHOT));
+    state = JSON.parse(JSON.stringify(EMBEDDED_SNAPSHOT));
+    renderAll();
+  }
+
+  try {
+    const { data, liveCount } = await fetchDirectCorsUpdates(EMBEDDED_SNAPSHOT);
+    liveSnapshot = JSON.parse(JSON.stringify(data));
+    if (!scenarioMode) {
+      state = JSON.parse(JSON.stringify(data));
+      renderAll();
+    }
+    setStatus(false, liveCount > 0 ? `Live synchronisiert (${liveCount} Browser-Feeds)` : "Aktiv (Stand eingebettet)");
+    resetCountdown(600);
+  } catch (_) {
+    setStatus(false, "Aktiv (Offline-/Cache-Stand)");
+    resetCountdown(600);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ============================================================================
+// UI EVENTS
+// ============================================================================
+document.getElementById("btn-refresh").addEventListener("click", () => loadDashboard(true));
+
+document.getElementById("btn-scenario").addEventListener("click", () => {
+  scenarioMode = !scenarioMode;
+  renderAll();
+});
+
+document.getElementById("btn-reset-live").addEventListener("click", () => {
+  if (liveSnapshot) {
+    state = JSON.parse(JSON.stringify(liveSnapshot));
+    renderAll();
+  }
+});
+
+document.getElementById("btn-theme").addEventListener("click", () => {
+  const html = document.documentElement;
+  html.dataset.theme = html.dataset.theme === "dark" ? "light" : "dark";
+});
+
+document.getElementById("input-ecb-rate").addEventListener("change", (e) => {
+  const v = parseFloat(e.target.value);
+  if (!Number.isNaN(v)) {
+    state.centralBanks.EUR.depositRate = v;
+    const ind = state.indicators.find(i => i.id === "eur_rate");
+    if (ind) ind.actual = v;
+    renderAll();
+  }
+});
+
+document.getElementById("input-fed-rate").addEventListener("change", (e) => {
+  const v = parseFloat(e.target.value);
+  if (!Number.isNaN(v)) {
+    state.centralBanks.USD.midRate = v;
+    const ind = state.indicators.find(i => i.id === "usd_rate");
+    if (ind) ind.actual = Number(v.toFixed(2));
+    renderAll();
+  }
+});
+
+document.querySelectorAll(".filter-ccy").forEach(btn => {
+  btn.addEventListener("click", () => {
+    filterCcy = btn.dataset.ccy;
+    document.querySelectorAll(".filter-ccy").forEach(b => b.classList.toggle("btn-active", b.dataset.ccy === filterCcy));
+    renderTables();
+  });
+});
+
+document.querySelectorAll(".filter-sig").forEach(btn => {
+  btn.addEventListener("click", () => {
+    filterSig = btn.dataset.sig;
+    document.querySelectorAll(".filter-sig").forEach(b => b.classList.toggle("btn-active", b.dataset.sig === filterSig));
+    renderTables();
+  });
+});
+
+document.getElementById("cal-ccy").addEventListener("change", renderCalendar);
+document.getElementById("cal-impact").addEventListener("change", renderCalendar);
+
+document.getElementById("cpi-mode-yoy").addEventListener("click", () => {
+  cpiChartMode = "yoy";
+  document.getElementById("cpi-mode-yoy").classList.add("active");
+  document.getElementById("cpi-mode-mom").classList.remove("active");
+  renderHistoryCharts();
+});
+
+document.getElementById("cpi-mode-mom").addEventListener("click", () => {
+  cpiChartMode = "mom";
+  document.getElementById("cpi-mode-mom").classList.add("active");
+  document.getElementById("cpi-mode-yoy").classList.remove("active");
+  renderHistoryCharts();
+});
+
+document.getElementById("nfp-mode-nfp").addEventListener("click", () => {
+  nfpChartMode = "nfp";
+  document.getElementById("nfp-mode-nfp").classList.add("active");
+  document.getElementById("nfp-mode-unemp").classList.remove("active");
+  renderHistoryCharts();
+});
+
+document.getElementById("nfp-mode-unemp").addEventListener("click", () => {
+  nfpChartMode = "unemp";
+  document.getElementById("nfp-mode-unemp").classList.add("active");
+  document.getElementById("nfp-mode-nfp").classList.remove("active");
+  renderHistoryCharts();
+});
+
+// Auto-start immediately on load — zero manual steps!
+loadDashboard(false);
+
+</script>
+</body>
+</html>
