@@ -1187,6 +1187,187 @@ a.news-title:hover {
   height: 100%;
 }
 
+/* Multi-Timeframe Live Candlestick Analysis (W · D · 4H · 1H · 15M) */
+.mtf-panel {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.confluence-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+}
+
+.confluence-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.mtf-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tf-card {
+  text-align: left;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text);
+  font-family: var(--font-sans);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.tf-card:hover {
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
+
+.tf-card.active {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.tf-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tf-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.tf-meta-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.tf-pattern {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.candle-stage {
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.candle-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.chart-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ohlc-live-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.ohlc-live-bar strong {
+  color: var(--text);
+}
+
+.tv-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-xs {
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 5px;
+}
+
+.tv-chart-host {
+  width: 100%;
+  height: 420px;
+  position: relative;
+  cursor: crosshair;
+}
+
+.chart-hint-line {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.candle-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.candle-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11.5px;
+}
+
 .hidden {
   display: none !important;
 }
@@ -1197,6 +1378,9 @@ a.news-title:hover {
   .history-grid,
   .pulse-grid {
     grid-template-columns: 1fr;
+  }
+  .mtf-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .dual-grid {
     grid-template-columns: 1fr;
@@ -1228,6 +1412,7 @@ a.news-title:hover {
 }
 
 </style>
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 </head>
 <body>
   <main class="app-shell">
@@ -1403,6 +1588,51 @@ a.news-title:hover {
           <div id="fed-probs"></div>
         </div>
       </article>
+    </section>
+
+    <!-- Live Multi-Timeframe Candlestick Analysis (Weekly · Daily · 4H · 1H · 15M) -->
+    <section class="section-bar" aria-label="Live Candlestick Multi-Timeframe Analyse">
+      <div>
+        <h2 class="section-heading">Live EUR/USD Candlestick-Analyse · Weekly · Daily · 4H · 1H · 15M</h2>
+        <p class="section-sub">Automatische Trend-, Struktur- (HH/HL vs. LH/LL), EMA 20/50-, RSI-, Kerzenmuster- &amp; Support/Resistance-Analyse im 60-Sekunden-Live-Feed.</p>
+      </div>
+      <div class="filter-group">
+        <span id="mtf-updated-badge" class="stance-chip mono">Live-Feed…</span>
+        <button id="btn-refresh-candles" type="button" class="btn">Charts aktualisieren</button>
+      </div>
+    </section>
+
+    <section class="panel mtf-panel" aria-label="Multi-Timeframe Candlestick Matrix und Live Chart">
+      <div id="mtf-confluence" class="confluence-banner"></div>
+      <div id="mtf-cards" class="mtf-cards"></div>
+      <div class="candle-stage">
+        <div class="candle-stage-head">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+            <strong id="active-tf-title" style="font-size:13.5px; color:var(--text);">EUR/USD · 4H Live Candlesticks</strong>
+            <span id="active-tf-badge" class="status-pill neutral">—</span>
+          </div>
+          <div class="tv-btn-group">
+            <button id="tv-toggle-ema20" type="button" class="btn btn-xs btn-active">EMA 20</button>
+            <button id="tv-toggle-ema50" type="button" class="btn btn-xs btn-active">EMA 50</button>
+            <button id="tv-toggle-sr" type="button" class="btn btn-xs btn-active">Support / Res</button>
+            <span class="filter-sep"></span>
+            <button id="tv-zoom-in" type="button" class="btn btn-xs mono" title="Hineinzoomen">+</button>
+            <button id="tv-zoom-out" type="button" class="btn btn-xs mono" title="Herauszoomen">−</button>
+            <button id="tv-zoom-reset" type="button" class="btn btn-xs">Auto-Fit</button>
+          </div>
+        </div>
+        <div class="chart-controls-bar">
+          <div id="tv-ohlc-bar" class="ohlc-live-bar mono">Fahre mit der Maus über eine Kerze für O / H / L / C…</div>
+          <div class="chart-hint-line">
+            <span>Ziehen = Bewegen · Mausrad = Zoomen · Preisachse ziehen = Skalieren</span>
+          </div>
+        </div>
+        <div id="tv-candle-chart" class="tv-chart-host"></div>
+        <div class="candle-readout">
+          <div id="active-tf-summary" style="flex:1; min-width:260px;">Lade Live-Kerzen…</div>
+          <div id="active-tf-levels" class="candle-levels mono"></div>
+        </div>
+      </div>
     </section>
 
     <!-- 6-Month Historical Trends: CPI · NFP · GDP (EUR & USD) -->
@@ -2525,6 +2755,534 @@ function renderMarketPulse() {
   `;
 }
 
+// ============================================================================
+// MULTI-TIMEFRAME LIVE CANDLESTICK ANALYSIS (Weekly · Daily · 4H · 1H · 15M)
+// ============================================================================
+let activeTimeframe = "4H";
+const TF_DEFS = [
+  { key: "1W", label: "Weekly", interval: 10080 },
+  { key: "1D", label: "Daily", interval: 1440 },
+  { key: "4H", label: "4H", interval: 240 },
+  { key: "1H", label: "1H", interval: 60 },
+  { key: "15M", label: "15 Min", interval: 15 }
+];
+
+function calcEmaSeries(values, period) {
+  if (!values.length) return [];
+  const k = 2 / (period + 1);
+  const out = [values[0]];
+  for (let i = 1; i < values.length; i++) {
+    out.push(values[i] * k + out[i - 1] * (1 - k));
+  }
+  return out;
+}
+
+function calcRsi14(closes) {
+  if (closes.length < 15) return 50;
+  let gains = 0, losses = 0;
+  for (let i = 1; i <= 14; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff >= 0) gains += diff;
+    else losses -= diff;
+  }
+  let avgG = gains / 14;
+  let avgL = losses / 14;
+  for (let i = 15; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    avgG = (avgG * 13 + (diff > 0 ? diff : 0)) / 14;
+    avgL = (avgL * 13 + (diff < 0 ? -diff : 0)) / 14;
+  }
+  if (avgL === 0) return 100;
+  const rs = avgG / avgL;
+  return Number((100 - (100 / (1 + rs))).toFixed(1));
+}
+
+function calcAtrPips(candles) {
+  if (candles.length < 15) return 0;
+  const trs = [];
+  for (let i = 1; i < candles.length; i++) {
+    const h = candles[i][2], l = candles[i][3], pc = candles[i - 1][4];
+    trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+  }
+  const tail = trs.slice(-14);
+  const atr = tail.reduce((a, b) => a + b, 0) / tail.length;
+  return Math.round(atr * 10000);
+}
+
+function detectMarketStructure(candles) {
+  // Compare recent swing highs/lows across two halves of the last 36 bars
+  const recent = candles.slice(-36);
+  if (recent.length < 12) return { label: "Range", dir: 0 };
+  const mid = Math.floor(recent.length / 2);
+  const first = recent.slice(0, mid);
+  const second = recent.slice(mid);
+  const h1 = Math.max(...first.map(c => c[2]));
+  const l1 = Math.min(...first.map(c => c[3]));
+  const h2 = Math.max(...second.map(c => c[2]));
+  const l2 = Math.min(...second.map(c => c[3]));
+  if (h2 > h1 && l2 > l1) return { label: "HH / HL (Aufwärts)", dir: 1 };
+  if (h2 < h1 && l2 < l1) return { label: "LH / LL (Abwärts)", dir: -1 };
+  if (h2 > h1 && l2 < l1) return { label: "Expansive Range", dir: 0 };
+  return { label: "Konsolidierung", dir: 0 };
+}
+
+function detectCandlePattern(candles) {
+  if (candles.length < 3) return { name: "Keine Auffälligkeit", dir: 0 };
+  // Analyze last closed candle (index -2) and live candle (-1)
+  const c = candles[candles.length - 2];
+  const p = candles[candles.length - 3];
+  const [ , o, h, l, cl ] = c;
+  const [ , po, ph, pl, pcl ] = p;
+  const range = Math.max(0.00001, h - l);
+  const body = Math.abs(cl - o);
+  const upperWick = h - Math.max(o, cl);
+  const lowerWick = Math.min(o, cl) - l;
+  const isBull = cl > o;
+  const isBear = cl < o;
+  const pBull = pcl > po;
+  const pBear = pcl < po;
+
+  if (isBull && pBear && cl > po && o <= pcl && body > Math.abs(pcl - po)) {
+    return { name: "Bullish Engulfing", dir: 1 };
+  }
+  if (isBear && pBull && cl < po && o >= pcl && body > Math.abs(pcl - po)) {
+    return { name: "Bearish Engulfing", dir: -1 };
+  }
+  if (lowerWick >= body * 2.1 && lowerWick > range * 0.55 && upperWick < range * 0.22) {
+    return { name: "Hammer / Bullish Pin Bar", dir: 1 };
+  }
+  if (upperWick >= body * 2.1 && upperWick > range * 0.55 && lowerWick < range * 0.22) {
+    return { name: "Shooting Star / Bearish Pin", dir: -1 };
+  }
+  if (body / range < 0.14) {
+    return { name: "Doji (Unentschlossenheit)", dir: 0 };
+  }
+  if (h < ph && l > pl) {
+    return { name: "Inside Bar (Ausbruch offen)", dir: 0 };
+  }
+  if (body / range >= 0.72) {
+    return isBull ? { name: "Starker Bull-Impuls", dir: 1 } : { name: "Starker Bear-Impuls", dir: -1 };
+  }
+  return isBull ? { name: "Bullishe Kerze", dir: 0.4 } : { name: "Bearishe Kerze", dir: -0.4 };
+}
+
+function analyzeTimeframe(tfKey, candles) {
+  const closes = candles.map(c => c[4]);
+  const ema20Arr = calcEmaSeries(closes, 20);
+  const ema50Arr = calcEmaSeries(closes, 50);
+  const ema200Arr = calcEmaSeries(closes, Math.min(200, closes.length));
+
+  const last = candles[candles.length - 1];
+  const price = last[4];
+  const ema20 = ema20Arr[ema20Arr.length - 1];
+  const ema50 = ema50Arr[ema50Arr.length - 1];
+  const ema200 = ema200Arr[ema200Arr.length - 1];
+  const rsi = calcRsi14(closes);
+  const atrPips = calcAtrPips(candles);
+  const structure = detectMarketStructure(candles);
+  const pattern = detectCandlePattern(candles);
+
+  // Support / Resistance from last 30 candles
+  const window30 = candles.slice(-30);
+  const resistance = Math.max(...window30.map(c => c[2]));
+  const support = Math.min(...window30.map(c => c[3]));
+
+  // Composite Score (-3 .. +3)
+  let score = 0;
+  score += price > ema20 ? 0.7 : -0.7;
+  score += price > ema50 ? 0.7 : -0.7;
+  score += ema20 > ema50 ? 0.5 : -0.5;
+  score += structure.dir * 0.65;
+  if (rsi >= 56) score += 0.35;
+  else if (rsi <= 44) score -= 0.35;
+  score += pattern.dir * 0.3;
+
+  let bias = "Neutral", cls = "neutral";
+  if (score >= 0.85) { bias = "Bullish"; cls = "strong"; }
+  else if (score <= -0.85) { bias = "Bearish"; cls = "weak"; }
+
+  const rsiNote = rsi >= 70 ? "überkauft" : rsi <= 30 ? "überverkauft" : rsi >= 55 ? "bullish" : rsi <= 45 ? "bearish" : "neutral";
+  const emaPos = (price > ema20 && price > ema50)
+    ? "über EMA 20 & EMA 50"
+    : (price < ema20 && price < ema50)
+      ? "unter EMA 20 & EMA 50"
+      : "zwischen EMA 20 & EMA 50";
+
+  const tfLabel = (TF_DEFS.find(t => t.key === tfKey) || { label: tfKey }).label;
+  const summary = `${tfLabel}: ${bias} (${structure.label}). Kurs (${price.toFixed(5)}) handelt ${emaPos}, RSI(14) bei ${rsi} (${rsiNote}), letztes Kerzenmuster: ${pattern.name}.`;
+
+  return {
+    tfKey, tfLabel, price, ema20, ema50, ema200, ema20Arr, ema50Arr,
+    rsi, atrPips, structure, pattern, support, resistance,
+    score: Number(score.toFixed(2)), bias, cls, summary
+  };
+}
+
+function fmtCandleTime(tsSec, tfKey) {
+  const d = new Date(tsSec * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  if (tfKey === "1W" || tfKey === "1D") return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}`;
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function sanitizeCandles(rows) {
+  if (!Array.isArray(rows) || !rows.length) return [];
+  const byTs = new Map();
+  for (const r of rows) {
+    const ts = Math.floor(Number(r[0]));
+    const o = Number(r[1]), h = Number(r[2]), l = Number(r[3]), c = Number(r[4]);
+    if (!ts || o <= 0.5 || h <= 0.5 || l <= 0.5 || c <= 0.5) continue;
+    byTs.set(ts, [ts, o, Math.max(o, h, c), Math.min(o, l, c), c]);
+  }
+  const ordered = Array.from(byTs.values()).sort((a, b) => a[0] - b[0]);
+  if (ordered.length < 5) return ordered;
+
+  const sample = ordered.slice(-80).map(r => Math.abs(r[4] - r[1])).sort((a, b) => a - b);
+  const medBody = Math.max(0.0005, sample[Math.floor(sample.length / 2)]);
+  const maxWick = medBody * 8.0;
+
+  return ordered.map(([ts, o, h, l, c]) => {
+    const top = Math.max(o, c);
+    const bot = Math.min(o, c);
+    const ch = (h - top) > maxWick ? Number((top + medBody * 1.5).toFixed(5)) : Number(h.toFixed(5));
+    const cl = (bot - l) > maxWick ? Number((bot - medBody * 1.5).toFixed(5)) : Number(l.toFixed(5));
+    return [ts, Number(o.toFixed(5)), ch, cl, Number(c.toFixed(5))];
+  });
+}
+
+// TradingView Lightweight Charts State
+let tvChart = null;
+let tvCandleSeries = null;
+let tvEma20Series = null;
+let tvEma50Series = null;
+let tvResLine = null;
+let tvSupLine = null;
+let tvResizeObs = null;
+let tvLastRenderedKey = "";
+let tvOpts = { ema20: true, ema50: true, sr: true };
+
+function getTvThemeOptions() {
+  const isLight = document.documentElement.dataset.theme === "light";
+  return {
+    layout: {
+      background: { type: "solid", color: isLight ? "#ffffff" : "#0b0f17" },
+      textColor: isLight ? "#475569" : "#9aa7bc",
+      fontFamily: "'JetBrains Mono', monospace",
+      fontSize: 11
+    },
+    grid: {
+      vertLines: { color: isLight ? "#e5ecf4" : "#161e2d" },
+      horzLines: { color: isLight ? "#e5ecf4" : "#161e2d" }
+    },
+    rightPriceScale: {
+      borderColor: isLight ? "#d7e0ec" : "#232e42",
+      scaleMargins: { top: 0.1, bottom: 0.1 }
+    },
+    timeScale: {
+      borderColor: isLight ? "#d7e0ec" : "#232e42",
+      timeVisible: true,
+      secondsVisible: false,
+      rightOffset: 5
+    },
+    crosshair: {
+      mode: 0
+    }
+  };
+}
+
+function updateOhlcBar(candle, tfKey) {
+  const bar = document.getElementById("tv-ohlc-bar");
+  if (!bar || !candle) return;
+  const chg = candle.open ? (((candle.close - candle.open) / candle.open) * 100) : 0;
+  const col = candle.close >= candle.open ? "var(--strong)" : "var(--weak)";
+  const tStr = fmtCandleTime(candle.time, tfKey);
+  bar.innerHTML = `
+    <span style="color:var(--text-muted);">${tStr}</span>
+    <span>O <strong>${candle.open.toFixed(5)}</strong></span>
+    <span>H <strong style="color:var(--strong);">${candle.high.toFixed(5)}</strong></span>
+    <span>L <strong style="color:var(--weak);">${candle.low.toFixed(5)}</strong></span>
+    <span>C <strong style="color:${col};">${candle.close.toFixed(5)}</strong></span>
+    <span style="color:${col};">(${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%)</span>
+  `;
+}
+
+function ensureTvChart() {
+  const host = document.getElementById("tv-candle-chart");
+  if (!host || typeof LightweightCharts === "undefined") return false;
+  if (tvChart) return true;
+
+  tvChart = LightweightCharts.createChart(host, {
+    width: host.clientWidth || 880,
+    height: host.clientHeight || 420,
+    ...getTvThemeOptions(),
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+    handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
+  });
+
+  tvCandleSeries = tvChart.addCandlestickSeries({
+    upColor: "#16c784",
+    downColor: "#ea3943",
+    borderUpColor: "#16c784",
+    borderDownColor: "#ea3943",
+    wickUpColor: "#16c784",
+    wickDownColor: "#ea3943",
+    priceFormat: { type: "price", precision: 5, minMove: 0.00001 }
+  });
+
+  tvEma20Series = tvChart.addLineSeries({
+    color: "#3b82f6",
+    lineWidth: 2,
+    priceLineVisible: false,
+    lastValueVisible: false,
+    crosshairMarkerVisible: false
+  });
+
+  tvEma50Series = tvChart.addLineSeries({
+    color: "#f0b429",
+    lineWidth: 2,
+    priceLineVisible: false,
+    lastValueVisible: false,
+    crosshairMarkerVisible: false
+  });
+
+  tvChart.subscribeCrosshairMove((param) => {
+    if (!param || !param.time || !param.seriesData) return;
+    const c = param.seriesData.get(tvCandleSeries);
+    if (c && typeof c.open === "number") {
+      updateOhlcBar(c, activeTimeframe);
+    }
+  });
+
+  if (typeof ResizeObserver !== "undefined") {
+    tvResizeObs = new ResizeObserver(() => {
+      if (tvChart && host.clientWidth > 0) {
+        tvChart.applyOptions({ width: host.clientWidth, height: host.clientHeight || 420 });
+      }
+    });
+    tvResizeObs.observe(host);
+  }
+  return true;
+}
+
+function applyTvChartTheme() {
+  if (tvChart) tvChart.applyOptions(getTvThemeOptions());
+}
+
+function renderInteractiveCandleChart(tfKey, candles, analysis) {
+  if (!ensureTvChart()) return;
+
+  const tvData = candles.map(c => ({
+    time: Number(c[0]),
+    open: Number(c[1]),
+    high: Number(c[2]),
+    low: Number(c[3]),
+    close: Number(c[4])
+  }));
+  const e20Data = candles.map((c, i) => ({ time: Number(c[0]), value: Number(analysis.ema20Arr[i].toFixed(5)) }));
+  const e50Data = candles.map((c, i) => ({ time: Number(c[0]), value: Number(analysis.ema50Arr[i].toFixed(5)) }));
+
+  tvCandleSeries.setData(tvData);
+  tvEma20Series.setData(tvOpts.ema20 ? e20Data : []);
+  tvEma50Series.setData(tvOpts.ema50 ? e50Data : []);
+
+  if (tvResLine) { tvCandleSeries.removePriceLine(tvResLine); tvResLine = null; }
+  if (tvSupLine) { tvCandleSeries.removePriceLine(tvSupLine); tvSupLine = null; }
+
+  if (tvOpts.sr) {
+    tvResLine = tvCandleSeries.createPriceLine({
+      price: analysis.resistance,
+      color: "#ea3943",
+      lineWidth: 1,
+      lineStyle: 2,
+      axisLabelVisible: true,
+      title: "Widerstand"
+    });
+    tvSupLine = tvCandleSeries.createPriceLine({
+      price: analysis.support,
+      color: "#16c784",
+      lineWidth: 1,
+      lineStyle: 2,
+      axisLabelVisible: true,
+      title: "Support"
+    });
+  }
+
+  tvChart.applyOptions({
+    timeScale: { timeVisible: tfKey !== "1W" && tfKey !== "1D", secondsVisible: false }
+  });
+
+  // Only reset zoom when switching timeframes or on initial load (preserve user's pan/zoom on 60s refresh!)
+  if (tvLastRenderedKey !== tfKey) {
+    tvLastRenderedKey = tfKey;
+    const total = tvData.length;
+    const visibleBars = tfKey === "1W" ? 70 : 65;
+    tvChart.timeScale().setVisibleLogicalRange({
+      from: Math.max(0, total - visibleBars),
+      to: total + 4
+    });
+  }
+
+  if (tvData.length) {
+    updateOhlcBar(tvData[tvData.length - 1], tfKey);
+  }
+}
+
+function renderMtfAnalysis() {
+  const wrap = state.candles;
+  const cardsEl = document.getElementById("mtf-cards");
+  const confEl = document.getElementById("mtf-confluence");
+  if (!wrap || !wrap.timeframes || !Object.keys(wrap.timeframes).length) {
+    if (confEl) confEl.innerHTML = `<span style="color:var(--text-muted);">Lade Live-Candlesticks (Weekly · Daily · 4H · 1H · 15M)…</span>`;
+    return;
+  }
+
+  document.getElementById("mtf-updated-badge").textContent = `Live: ${wrap.updated || "Aktuell"}`;
+
+  const cleanMap = {};
+  const analyses = {};
+  let bullCount = 0, bearCount = 0;
+  TF_DEFS.forEach(tf => {
+    const rawRows = wrap.timeframes[tf.key];
+    const rows = sanitizeCandles(rawRows);
+    if (rows && rows.length >= 20) {
+      cleanMap[tf.key] = rows;
+      const a = analyzeTimeframe(tf.key, rows);
+      analyses[tf.key] = a;
+      if (a.bias === "Bullish") bullCount++;
+      else if (a.bias === "Bearish") bearCount++;
+    }
+  });
+
+  // Compute Macro vs Chart Confluence
+  const eurScore = computeCurrency("EUR").score100;
+  const usdScore = computeCurrency("USD").score100;
+  const macroDiff = eurScore - usdScore;
+  const macroBias = macroDiff <= -10 ? "Bearish" : macroDiff >= 10 ? "Bullish" : "Neutral";
+
+  const chartBias = bullCount >= 3 ? "Bullish" : bearCount >= 3 ? "Bearish" : "Gemischt";
+  const htfBear = (analyses["1W"]?.bias === "Bearish" || analyses["1D"]?.bias === "Bearish");
+  const htfBull = (analyses["1W"]?.bias === "Bullish" || analyses["1D"]?.bias === "Bullish");
+
+  let confCls = "neutral", confTitle = "Gemischte Konfluenz (Abwarten / Range)";
+  let confText = `Makro: ${macroBias} · Chart: ${bullCount}× Bullish / ${bearCount}× Bearish.`;
+
+  if (macroBias === "Bearish" && chartBias === "Bearish") {
+    confCls = "weak";
+    confTitle = "Hohe Short-Konfluenz (Makro + Chart Bearish)";
+    confText = `Makro (${eurScore} vs. ${usdScore}) und ${bearCount}/5 Timeframes zeigen abwärts → Trend-Short-Setups an Widerständen im Fokus.`;
+  } else if (macroBias === "Bullish" && chartBias === "Bullish") {
+    confCls = "strong";
+    confTitle = "Hohe Long-Konfluenz (Makro + Chart Bullish)";
+    confText = `Makro (${eurScore} vs. ${usdScore}) und ${bullCount}/5 Timeframes zeigen aufwärts → Trend-Long-Setups an Unterstützungen im Fokus.`;
+  } else if (macroBias === "Bearish" && (analyses["15M"]?.bias === "Bullish" || analyses["1H"]?.bias === "Bullish")) {
+    confCls = "neutral";
+    confTitle = "Makro Bearish · Kurzfristiger Pullback (LTF Bullish)";
+    confText = `Übergeordnetes Makro ist bärisch${htfBear ? " (HTF bestätigt)" : ""}, während 15M/1H eine Erholung zeigen → ideal um auf Short-Einstiege am 1H/4H-Widerstand zu achten.`;
+  } else if (macroBias === "Bullish" && (analyses["15M"]?.bias === "Bearish" || analyses["1H"]?.bias === "Bearish")) {
+    confCls = "neutral";
+    confTitle = "Makro Bullish · Kurzfristiger Rücksetzer (LTF Bearish)";
+    confText = `Übergeordnetes Makro ist bullisch${htfBull ? " (HTF bestätigt)" : ""}, während 15M/1H korrigieren → auf Long-Bestätigung an Support achten.`;
+  }
+
+  confEl.innerHTML = `
+    <div class="confluence-left">
+      <span class="status-pill ${confCls}"><span class="status-dot"></span>${confTitle}</span>
+      <span style="color:var(--text-secondary);">${confText}</span>
+    </div>
+    <span class="mono" style="font-size:11.5px; color:var(--text-muted);">${bullCount} Bull · ${5 - bullCount - bearCount} Neutr · ${bearCount} Bear</span>
+  `;
+
+  // Render 5 Timeframe Cards
+  cardsEl.innerHTML = TF_DEFS.map(tf => {
+    const a = analyses[tf.key];
+    if (!a) return "";
+    const act = tf.key === activeTimeframe ? "active" : "";
+    return `
+      <button type="button" class="tf-card ${act}" data-tf="${tf.key}">
+        <div class="tf-card-head">
+          <span class="tf-name mono">${tf.label}</span>
+          <span class="status-pill ${a.cls}" style="padding:2px 6px; font-size:10.5px;">${a.bias}</span>
+        </div>
+        <div class="tf-meta-row">
+          <span>Struktur</span>
+          <strong style="color:var(--text);">${a.structure.label.split(" ")[0]}</strong>
+        </div>
+        <div class="tf-meta-row mono">
+          <span>RSI 14: <strong>${a.rsi}</strong></span>
+          <span>ATR: <strong>${a.atrPips}p</strong></span>
+        </div>
+        <div class="tf-pattern" title="${a.pattern.name}">${a.pattern.name}</div>
+      </button>
+    `;
+  }).join("");
+
+  cardsEl.querySelectorAll(".tf-card").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeTimeframe = btn.dataset.tf;
+      renderMtfAnalysis();
+    });
+  });
+
+  // Render Active Interactive Candlestick Chart
+  const cur = analyses[activeTimeframe] || Object.values(analyses)[0];
+  if (cur && cleanMap[cur.tfKey]) {
+    document.getElementById("active-tf-title").textContent = `EUR/USD · ${cur.tfLabel} Live Candlesticks (${wrap.source || "FX Spot"})`;
+    const bEl = document.getElementById("active-tf-badge");
+    bEl.className = `status-pill ${cur.cls}`;
+    bEl.innerHTML = `<span class="status-dot"></span>${cur.bias} (${cur.score > 0 ? "+" : ""}${cur.score})`;
+
+    renderInteractiveCandleChart(cur.tfKey, cleanMap[cur.tfKey], cur);
+    document.getElementById("active-tf-summary").textContent = cur.summary;
+    document.getElementById("active-tf-levels").innerHTML = `
+      <span>Widerstand: <strong style="color:var(--weak);">${cur.resistance.toFixed(5)}</strong></span>
+      <span>Unterstützung: <strong style="color:var(--strong);">${cur.support.toFixed(5)}</strong></span>
+      <span>EMA20: <strong style="color:var(--eur);">${cur.ema20.toFixed(5)}</strong></span>
+      <span>EMA50: <strong style="color:var(--neutral);">${cur.ema50.toFixed(5)}</strong></span>
+      <span>ATR(14): <strong style="color:var(--text);">${cur.atrPips} Pips</strong></span>
+    `;
+  }
+}
+
+async function refreshLiveCandlesDirect() {
+  const btn = document.getElementById("btn-refresh-candles");
+  if (btn) btn.disabled = true;
+  try {
+    const out = {};
+    await Promise.all(TF_DEFS.map(async (tf) => {
+      const r = await fetch(`https://api.kraken.com/0/public/OHLC?pair=EURUSD&interval=${tf.interval}`);
+      if (!r.ok) return;
+      const j = await r.json();
+      if (j.error && j.error.length) return;
+      const res = j.result || {};
+      const pk = Object.keys(res).find(k => k !== "last");
+      if (!pk) return;
+      const raw = res[pk].slice(-220).map(c => [
+        Number(c[0]), parseFloat(c[1]), parseFloat(c[2]), parseFloat(c[3]), parseFloat(c[4])
+      ]);
+      out[tf.key] = sanitizeCandles(raw);
+    }));
+
+    if (Object.keys(out).length >= 3 && state) {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const spot = (out["15M"] || out["1H"] || out["4H"]).slice(-1)[0][4];
+      state.candles = {
+        source: "EUR/USD Live Spot (bereinigt)",
+        updated: `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+        spot,
+        timeframes: out
+      };
+      if (state.meta) state.meta.spotRate = spot;
+      document.getElementById("spot-rate").textContent = spot.toFixed(5);
+      renderMtfAnalysis();
+    }
+  } catch (_) {
+    // Keep clean backend interbank candles if offline
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 function renderAll() {
   if (!state) return;
   document.getElementById("scenario-banner").classList.toggle("visible", scenarioMode);
@@ -2534,6 +3292,7 @@ function renderAll() {
   document.getElementById("btn-scenario").classList.toggle("btn-active", scenarioMode);
 
   renderHero();
+  renderMtfAnalysis();
   renderHistoryCharts();
   renderMarketPulse();
   renderTables();
@@ -2567,7 +3326,7 @@ function resetCountdown(seconds) {
 
 
 // Standalone Browser Live Fetch (loads ./data.json on GitHub Pages + live CORS APIs)
-const EMBEDDED_SNAPSHOT = {"meta": {"timestamp": "26.11.2026 09:59:40", "spotRate": 1.0935, "ecbRefRate": 1.0935, "autoRefreshSeconds": 600, "liveMode": true}, "sources": [{"label": "ForexFactory (48 Events)", "status": "ok"}, {"label": "EZB Rates & Yield Curve", "status": "ok"}, {"label": "FRED (Fed/BLS/BEA/VIX)", "status": "ok"}, {"label": "Eurostat API", "status": "ok"}, {"label": "CFTC COT EUR Futures", "status": "ok"}, {"label": "FedWatch / Zins-Odds", "status": "ok"}, {"label": "Fed & EZB News RSS", "status": "ok"}], "centralBanks": {"EUR": {"name": "Europäische Zentralbank (EZB)", "depositRate": 2.5, "mainRefiRate": 2.65, "marginalRate": 2.9, "nextMeeting": "December 17, 2026", "probabilities": {"hike": 87.0, "hold": 13.0, "cut": 0.0}}, "USD": {"name": "Federal Reserve (Fed)", "targetLow": 3.75, "targetHigh": 4.0, "midRate": 3.875, "effectiveRate": 3.88, "nextMeeting": "December 9, 2026", "probabilities": {"hike": 96.0, "hold": 4.0, "cut": 0.0}}}, "weights": {"rates": 35, "inflation": 25, "labor": 20, "growth": 20}, "indicators": [{"id": "eur_rate", "ccy": "EUR", "category": "rates", "name": "EZB Leitzins (Einlagenfazilität)", "period": "2026-11-25", "actual": 2.5, "forecast": 2.5, "previous": 2.5, "unit": "%", "direction": "higher_strong", "benchmark": 3.0, "note": "Live EZB DFR · Hauptrefi 2,65%, Spitzenrefi 2,90%"}, {"id": "eur_hike_prob", "ccy": "EUR", "category": "rates", "name": "ECB-Watch Zinserhöhung (Dez)", "period": "17.12.2026", "actual": 87.0, "forecast": 50.0, "previous": 75.0, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Marktpreise für +25 bps auf 2,75%"}, {"id": "eur_gdp", "ccy": "EUR", "category": "growth", "name": "GDP / BIP Eurozone (QoQ)", "period": "2026-Q3", "actual": 0.4, "forecast": 0.4, "previous": 0.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.4, "note": "Live Eurostat Quartalswachstum (YoY +1,3%)"}, {"id": "eur_cpi", "ccy": "EUR", "category": "inflation", "name": "CPI / HVPI Gesamt (YoY)", "period": "Okt 2026", "actual": 4.0, "forecast": 3.9, "previous": 3.8, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Eurostat HVPI deutlich über 2%-Ziel → hawkish"}, {"id": "eur_core_cpi", "ccy": "EUR", "category": "inflation", "name": "Core CPI / Kern-HVPI (YoY)", "period": "Okt 2026", "actual": 2.6, "forecast": 2.5, "previous": 2.5, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Kerninflation ohne Energie & Lebensmittel"}, {"id": "eur_ppi", "ccy": "EUR", "category": "inflation", "name": "PPI / Erzeugerpreise (PCI-Äquiv., MoM)", "period": "Aktuell", "actual": 1.9, "forecast": 1.5, "previous": 1.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.3, "note": "Eurostat Erzeugerpreise · vorgelagerter Preisdruck"}, {"id": "eur_unemp", "ccy": "EUR", "category": "labor", "name": "Arbeitslosenrate Eurozone", "period": "Sep 2026", "actual": 6.5, "forecast": 6.5, "previous": 6.5, "unit": "%", "direction": "lower_strong", "benchmark": 6.2, "note": "Eurostat saisonbereinigt (über Vorjahr 6,3%)"}, {"id": "usd_rate", "ccy": "USD", "category": "rates", "name": "Fed Leitzins (Mittelwert)", "period": "Aktuell", "actual": 3.88, "forecast": 3.88, "previous": 3.88, "unit": "%", "direction": "higher_strong", "benchmark": 3.0, "note": "Live FRED Target Range 3,75%–4,00% (+138 bps Carry)"}, {"id": "usd_hike_prob", "ccy": "USD", "category": "rates", "name": "CME FedWatch Zinserhöhung (Dez)", "period": "09.12.2026", "actual": 96.0, "forecast": 50.0, "previous": 82.4, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Live Fed-Futures Wahrscheinlichkeit für +25 bps"}, {"id": "usd_gdp", "ccy": "USD", "category": "growth", "name": "US GDP (QoQ annualisiert)", "period": "2026-Q3", "actual": 4.3, "forecast": 3.4, "previous": 2.2, "unit": "%", "direction": "higher_strong", "benchmark": 2.2, "note": "Live FRED/BEA Real GDP — stark aufwärts revidiert"}, {"id": "usd_cpi", "ccy": "USD", "category": "inflation", "name": "US CPI (MoM)", "period": "Okt 2026", "actual": 0.4, "forecast": 0.3, "previous": 0.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.2, "note": "Live FRED/BLS Verbraucherpreise (Core +0,3% MoM)"}, {"id": "usd_pce", "ccy": "USD", "category": "inflation", "name": "US Core PCE (PCI, YoY)", "period": "Okt 2026", "actual": 3.3, "forecast": 3.2, "previous": 3.1, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Live FRED/BEA Core PCE — Fed-Hauptinflationsmaß"}, {"id": "usd_unemp", "ccy": "USD", "category": "labor", "name": "US Arbeitslosenrate", "period": "Okt 2026", "actual": 4.1, "forecast": 4.2, "previous": 4.2, "unit": "%", "direction": "lower_strong", "benchmark": 4.3, "note": "Live FRED/BLS — robuster US-Arbeitsmarkt"}, {"id": "usd_nfp", "ccy": "USD", "category": "labor", "name": "US NFP (Non-Farm Payrolls)", "period": "Okt 2026", "actual": 165, "forecast": 65, "previous": 60, "unit": "K", "direction": "higher_strong", "benchmark": 120, "note": "Live FRED/BLS monatlicher Stellenaufbau (+100K Beat)"}], "calendar": [{"date": "Mo 23.11", "time": "09:15", "ccy": "EUR", "impact": "Medium", "title": "French Flash Manufacturing PMI", "actual": "Offen", "forecast": "49.8", "previous": "49.3", "sortKey": "2026-11-23T03:15:00-05:00"}, {"date": "Mo 23.11", "time": "09:15", "ccy": "EUR", "impact": "Medium", "title": "French Flash Services PMI", "actual": "Offen", "forecast": "47.4", "previous": "48.4", "sortKey": "2026-11-23T03:15:00-05:00"}, {"date": "Mo 23.11", "time": "09:30", "ccy": "EUR", "impact": "Medium", "title": "German Flash Manufacturing PMI", "actual": "Offen", "forecast": "54.1", "previous": "54.2", "sortKey": "2026-11-23T03:30:00-05:00"}, {"date": "Mo 23.11", "time": "09:30", "ccy": "EUR", "impact": "Medium", "title": "German Flash Services PMI", "actual": "Offen", "forecast": "52.4", "previous": "51.7", "sortKey": "2026-11-23T03:30:00-05:00"}, {"date": "Mo 23.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Flash Manufacturing PMI", "actual": "Offen", "forecast": "52.7", "previous": "52.4", "sortKey": "2026-11-23T04:00:00-05:00"}, {"date": "Mo 23.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Flash Services PMI", "actual": "Offen", "forecast": "51.8", "previous": "51.7", "sortKey": "2026-11-23T04:00:00-05:00"}, {"date": "Mo 23.11", "time": "15:45", "ccy": "USD", "impact": "Medium", "title": "Flash Manufacturing PMI", "actual": "Offen", "forecast": "54.5", "previous": "56.0", "sortKey": "2026-11-23T09:45:00-05:00"}, {"date": "Mo 23.11", "time": "15:45", "ccy": "USD", "impact": "Medium", "title": "Flash Services PMI", "actual": "Offen", "forecast": "55.6", "previous": "57.9", "sortKey": "2026-11-23T09:45:00-05:00"}, {"date": "Mo 23.11", "time": "22:00", "ccy": "USD", "impact": "Low", "title": "FOMC Member Williams Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-23T16:00:00-05:00"}, {"date": "Di 24.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "German ifo Business Climate", "actual": "Offen", "forecast": "90.5", "previous": "90.2", "sortKey": "2026-11-24T04:00:00-05:00"}, {"date": "Di 24.11", "time": "14:15", "ccy": "USD", "impact": "Low", "title": "ADP Weekly Employment Change", "actual": "Offen", "forecast": "—", "previous": "23.8K", "sortKey": "2026-11-24T08:15:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "EUR", "impact": "Low", "title": "Belgian NBB Business Climate", "actual": "Offen", "forecast": "-9.4", "previous": "-9.8", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "USD", "impact": "Low", "title": "HPI m/m", "actual": "Offen", "forecast": "0.2%", "previous": "0.3%", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "USD", "impact": "Low", "title": "S&P/CS Composite-20 HPI y/y", "actual": "Offen", "forecast": "2.7%", "previous": "2.7%", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "16:00", "ccy": "USD", "impact": "Medium", "title": "CB Consumer Confidence", "actual": "Offen", "forecast": "92.4", "previous": "91.7", "sortKey": "2026-11-24T10:00:00-05:00"}, {"date": "Di 24.11", "time": "16:00", "ccy": "USD", "impact": "Low", "title": "Richmond Manufacturing Index", "actual": "Offen", "forecast": "-2", "previous": "-2", "sortKey": "2026-11-24T10:00:00-05:00"}, {"date": "Di 24.11", "time": "22:30", "ccy": "USD", "impact": "Low", "title": "API Weekly Statistical Bulletin", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-24T16:30:00-05:00"}, {"date": "Mi 25.11", "time": "08:00", "ccy": "EUR", "impact": "Low", "title": "German Final GDP q/q", "actual": "Offen", "forecast": "0.2%", "previous": "0.2%", "sortKey": "2026-11-25T02:00:00-05:00"}, {"date": "Mi 25.11", "time": "11:32", "ccy": "EUR", "impact": "Low", "title": "German 10-y Bond Auction", "actual": "Offen", "forecast": "—", "previous": "3.37|1.1", "sortKey": "2026-11-25T05:32:00-05:00"}, {"date": "Mi 25.11", "time": "13:25", "ccy": "USD", "impact": "Low", "title": "FOMC Member Bowman Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-25T07:25:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "High", "title": "Core PCE Price Index m/m", "actual": "Offen", "forecast": "0.3%", "previous": "0.3%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "High", "title": "Prelim GDP q/q", "actual": "Offen", "forecast": "3.5%", "previous": "3.4%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Medium", "title": "Prelim GDP Price Index q/q", "actual": "Offen", "forecast": "2.3%", "previous": "2.3%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Core Durable Goods Orders m/m", "actual": "Offen", "forecast": "0.5%", "previous": "0.5%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Durable Goods Orders m/m", "actual": "Offen", "forecast": "0.7%", "previous": "1.8%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Personal Income m/m", "actual": "Offen", "forecast": "0.4%", "previous": "0.2%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Personal Spending m/m", "actual": "Offen", "forecast": "0.4%", "previous": "0.5%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Unemployment Claims", "actual": "Offen", "forecast": "201K", "previous": "203K", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "16:00", "ccy": "USD", "impact": "Low", "title": "New Home Sales", "actual": "Offen", "forecast": "650K", "previous": "676K", "sortKey": "2026-11-25T10:00:00-05:00"}, {"date": "Mi 25.11", "time": "16:30", "ccy": "USD", "impact": "Low", "title": "Crude Oil Inventories", "actual": "Offen", "forecast": "2.0M", "previous": "3.4M", "sortKey": "2026-11-25T10:30:00-05:00"}, {"date": "Mi 25.11", "time": "18:00", "ccy": "USD", "impact": "Low", "title": "Natural Gas Storage", "actual": "Offen", "forecast": "-19B", "previous": "20B", "sortKey": "2026-11-25T12:00:00-05:00"}, {"date": "Mi 25.11", "time": "20:00", "ccy": "USD", "impact": "Low", "title": "Beige Book", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-25T14:00:00-05:00"}, {"date": "Do 26.11", "time": "08:00", "ccy": "EUR", "impact": "Low", "title": "German GfK Consumer Climate", "actual": "Offen", "forecast": "-29.4", "previous": "-30.8", "sortKey": "2026-11-26T02:00:00-05:00"}, {"date": "Do 26.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "M3 Money Supply y/y", "actual": "Offen", "forecast": "3.5%", "previous": "3.5%", "sortKey": "2026-11-26T04:00:00-05:00"}, {"date": "Do 26.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Private Loans y/y", "actual": "Offen", "forecast": "3.2%", "previous": "3.1%", "sortKey": "2026-11-26T04:00:00-05:00"}, {"date": "Do 26.11", "time": "10:15", "ccy": "EUR", "impact": "Low", "title": "Euro Summit", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T04:15:00-05:00"}, {"date": "Do 26.11", "time": "13:30", "ccy": "EUR", "impact": "Low", "title": "ECB Monetary Policy Meeting Accounts", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T07:30:00-05:00"}, {"date": "Do 26.11", "time": "14:00", "ccy": "USD", "impact": "Holiday", "title": "Bank Holiday", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T08:00:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Consumer Spending m/m", "actual": "Offen", "forecast": "0.1%", "previous": "-0.5%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Final Private Payrolls q/q", "actual": "Offen", "forecast": "-0.1%", "previous": "-0.1%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Prelim CPI m/m", "actual": "Offen", "forecast": "-0.2%", "previous": "0.4%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Prelim GDP q/q", "actual": "Offen", "forecast": "-0.1%", "previous": "-0.1%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "09:00", "ccy": "EUR", "impact": "Low", "title": "Spanish Flash CPI y/y", "actual": "Offen", "forecast": "4.7%", "previous": "4.9%", "sortKey": "2026-11-27T03:00:00-05:00"}, {"date": "Fr 27.11", "time": "09:55", "ccy": "EUR", "impact": "Low", "title": "German Unemployment Change", "actual": "Offen", "forecast": "5K", "previous": "4K", "sortKey": "2026-11-27T03:55:00-05:00"}, {"date": "Fr 27.11", "time": "11:33", "ccy": "EUR", "impact": "Low", "title": "Italian 10-y Bond Auction", "actual": "Offen", "forecast": "—", "previous": "4.49|1.6", "sortKey": "2026-11-27T05:33:00-05:00"}, {"date": "Fr 27.11", "time": "13:40", "ccy": "EUR", "impact": "Low", "title": "German Buba President Nagel Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-27T07:40:00-05:00"}, {"date": "Fr 27.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Goods Trade Balance", "actual": "Offen", "forecast": "-135.9B", "previous": "-134.9B", "sortKey": "2026-11-27T08:30:00-05:00"}, {"date": "Fr 27.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Prelim Wholesale Inventories m/m", "actual": "Offen", "forecast": "0.5%", "previous": "0.6%", "sortKey": "2026-11-27T08:30:00-05:00"}], "news": [{"date": "24 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026", "detail": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261124a.htm"}, {"date": "25 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "ECB and Sveriges Riksbank conclude agreement for Sweden to join T2", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261125_1~6333a90f3a.en.html"}, {"date": "18 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Federal Open Market Committee, October 27-28, 2026", "detail": "Minutes of the Federal Open Market Committee, October 27-28, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm"}, {"date": "25 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Card payments edge past cash in shops; euro area consumers want both", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261125~26d1ade228.en.html"}, {"date": "12 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027", "detail": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"}, {"date": "24 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Boris Vujčić: Resilience in an age of shocks: lessons from central and eastern Europe", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261124~17928e5456.en.html"}, {"date": "28 Oct 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Federal Reserve issues FOMC statement", "detail": "Federal Reserve issues FOMC statement", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm"}, {"date": "23 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Philip R. Lane: Climate change and monetary policy", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261123~b5816801a0.en.pdf"}, {"date": "13 Oct 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Board's discount rate meetings on August 17, September 9, and September 16, 2026", "detail": "Minutes of the Board's discount rate meetings on August 17, September 9, and September 16, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261013a.htm"}, {"date": "23 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "ECB expands acceptance of DLT-based assets as eligible Eurosystem collateral", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261123~76b6f57b74.en.html"}], "history": {"cpi": {"labels": ["Mai 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26"], "eur": [2.4, 2.6, 2.9, 3.2, 3.8, 4.0], "usd": [2.9, 3.0, 3.0, 3.0, 3.1, 3.3], "usd_cpi_mom": [0.2, 0.3, 0.3, 0.4, 0.6, 0.4]}, "nfp": {"labels": ["Mai 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26"], "usd_nfp": [142, 128, 114, 72, 60, 165], "eur_unemp": [6.2, 6.3, 6.4, 6.4, 6.5, 6.5], "usd_unemp": [4.0, 4.1, 4.1, 4.1, 4.2, 4.1]}, "gdp": {"labels": ["Q2 25", "Q3 25", "Q4 25", "Q1 26", "Q2 26", "Q3 26"], "eur": [0.0, 0.3, 0.2, 0.0, 0.6, 0.4], "usd": [2.4, 2.6, 2.1, 1.8, 2.2, 4.3]}}, "marketContext": {"yields": {"de2y": 3.02, "de2yPrev": 3.03, "us2y": 4.6, "us2yPrev": 4.7, "de10y": 3.31, "de10yPrev": 3.32, "us10y": 4.86, "us10yPrev": 4.93, "asOf": "2026-11-24"}, "vix": {"value": 28.29, "previous": 26.36, "asOf": "25.11.2026"}, "pmi": {"period": "Nov 2026 (Flash)", "eurComposite": 51.7, "eurCompositePrev": 51.7, "eurManufacturing": 52.9, "usdComposite": 54.6, "usdCompositePrev": 55.9, "usdManufacturing": 54.5, "usdServices": 54.7}, "joblessClaims": {"actual": 189, "forecast": 200, "previous": 202, "period": "Woche bis 21.11.2026"}, "cot": {"date": "17.11.2026", "openInterest": 866032, "assetLong": 484828, "assetShort": 337594, "levLong": 116493, "levShort": 193080}}};
+const EMBEDDED_SNAPSHOT = {"meta": {"timestamp": "26.11.2026 12:45:27", "spotRate": 1.09794, "ecbRefRate": 1.0935, "autoRefreshSeconds": 600, "liveMode": true}, "sources": [{"label": "EUR/USD Live Candles (W/D/4H/1H/15M)", "status": "ok"}, {"label": "ForexFactory (48 Events)", "status": "ok"}, {"label": "EZB Rates & Yield Curve", "status": "ok"}, {"label": "FRED (Fed/BLS/BEA/VIX)", "status": "ok"}, {"label": "Eurostat API", "status": "ok"}, {"label": "CFTC COT EUR Futures", "status": "ok"}, {"label": "FedWatch / Zins-Odds", "status": "ok"}, {"label": "Fed & EZB News RSS", "status": "ok"}], "centralBanks": {"EUR": {"name": "Europäische Zentralbank (EZB)", "depositRate": 2.5, "mainRefiRate": 2.65, "marginalRate": 2.9, "nextMeeting": "December 17, 2026", "probabilities": {"hike": 87.0, "hold": 13.0, "cut": 0.0}}, "USD": {"name": "Federal Reserve (Fed)", "targetLow": 3.75, "targetHigh": 4.0, "midRate": 3.875, "effectiveRate": 3.88, "nextMeeting": "December 9, 2026", "probabilities": {"hike": 96.0, "hold": 4.0, "cut": 0.0}}}, "weights": {"rates": 35, "inflation": 25, "labor": 20, "growth": 20}, "indicators": [{"id": "eur_rate", "ccy": "EUR", "category": "rates", "name": "EZB Leitzins (Einlagenfazilität)", "period": "2026-11-25", "actual": 2.5, "forecast": 2.5, "previous": 2.5, "unit": "%", "direction": "higher_strong", "benchmark": 3.0, "note": "Live EZB DFR · Hauptrefi 2,65%, Spitzenrefi 2,90%"}, {"id": "eur_hike_prob", "ccy": "EUR", "category": "rates", "name": "ECB-Watch Zinserhöhung (Dez)", "period": "17.12.2026", "actual": 87.0, "forecast": 50.0, "previous": 75.0, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Marktpreise für +25 bps auf 2,75%"}, {"id": "eur_gdp", "ccy": "EUR", "category": "growth", "name": "GDP / BIP Eurozone (QoQ)", "period": "2026-Q3", "actual": 0.4, "forecast": 0.4, "previous": 0.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.4, "note": "Live Eurostat Quartalswachstum (YoY +1,3%)"}, {"id": "eur_cpi", "ccy": "EUR", "category": "inflation", "name": "CPI / HVPI Gesamt (YoY)", "period": "Okt 2026", "actual": 4.0, "forecast": 3.9, "previous": 3.8, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Eurostat HVPI deutlich über 2%-Ziel → hawkish"}, {"id": "eur_core_cpi", "ccy": "EUR", "category": "inflation", "name": "Core CPI / Kern-HVPI (YoY)", "period": "Okt 2026", "actual": 2.6, "forecast": 2.5, "previous": 2.5, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Kerninflation ohne Energie & Lebensmittel"}, {"id": "eur_ppi", "ccy": "EUR", "category": "inflation", "name": "PPI / Erzeugerpreise (PCI-Äquiv., MoM)", "period": "Aktuell", "actual": 1.9, "forecast": 1.5, "previous": 1.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.3, "note": "Eurostat Erzeugerpreise · vorgelagerter Preisdruck"}, {"id": "eur_unemp", "ccy": "EUR", "category": "labor", "name": "Arbeitslosenrate Eurozone", "period": "Sep 2026", "actual": 6.5, "forecast": 6.5, "previous": 6.5, "unit": "%", "direction": "lower_strong", "benchmark": 6.2, "note": "Eurostat saisonbereinigt (über Vorjahr 6,3%)"}, {"id": "usd_rate", "ccy": "USD", "category": "rates", "name": "Fed Leitzins (Mittelwert)", "period": "Aktuell", "actual": 3.88, "forecast": 3.88, "previous": 3.88, "unit": "%", "direction": "higher_strong", "benchmark": 3.0, "note": "Live FRED Target Range 3,75%–4,00% (+138 bps Carry)"}, {"id": "usd_hike_prob", "ccy": "USD", "category": "rates", "name": "CME FedWatch Zinserhöhung (Dez)", "period": "09.12.2026", "actual": 96.0, "forecast": 50.0, "previous": 82.4, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Live Fed-Futures Wahrscheinlichkeit für +25 bps"}, {"id": "usd_gdp", "ccy": "USD", "category": "growth", "name": "US GDP (QoQ annualisiert)", "period": "2026-Q3", "actual": 4.3, "forecast": 3.4, "previous": 2.2, "unit": "%", "direction": "higher_strong", "benchmark": 2.2, "note": "Live FRED/BEA Real GDP — stark aufwärts revidiert"}, {"id": "usd_cpi", "ccy": "USD", "category": "inflation", "name": "US CPI (MoM)", "period": "Okt 2026", "actual": 0.4, "forecast": 0.3, "previous": 0.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.2, "note": "Live FRED/BLS Verbraucherpreise (Core +0,3% MoM)"}, {"id": "usd_pce", "ccy": "USD", "category": "inflation", "name": "US Core PCE (PCI, YoY)", "period": "Okt 2026", "actual": 3.3, "forecast": 3.2, "previous": 3.1, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Live FRED/BEA Core PCE — Fed-Hauptinflationsmaß"}, {"id": "usd_unemp", "ccy": "USD", "category": "labor", "name": "US Arbeitslosenrate", "period": "Okt 2026", "actual": 4.1, "forecast": 4.2, "previous": 4.2, "unit": "%", "direction": "lower_strong", "benchmark": 4.3, "note": "Live FRED/BLS — robuster US-Arbeitsmarkt"}, {"id": "usd_nfp", "ccy": "USD", "category": "labor", "name": "US NFP (Non-Farm Payrolls)", "period": "Okt 2026", "actual": 165, "forecast": 65, "previous": 60, "unit": "K", "direction": "higher_strong", "benchmark": 120, "note": "Live FRED/BLS monatlicher Stellenaufbau (+100K Beat)"}], "calendar": [{"date": "Mo 23.11", "time": "09:15", "ccy": "EUR", "impact": "Medium", "title": "French Flash Manufacturing PMI", "actual": "Offen", "forecast": "49.8", "previous": "49.3", "sortKey": "2026-11-23T03:15:00-05:00"}, {"date": "Mo 23.11", "time": "09:15", "ccy": "EUR", "impact": "Medium", "title": "French Flash Services PMI", "actual": "Offen", "forecast": "47.4", "previous": "48.4", "sortKey": "2026-11-23T03:15:00-05:00"}, {"date": "Mo 23.11", "time": "09:30", "ccy": "EUR", "impact": "Medium", "title": "German Flash Manufacturing PMI", "actual": "Offen", "forecast": "54.1", "previous": "54.2", "sortKey": "2026-11-23T03:30:00-05:00"}, {"date": "Mo 23.11", "time": "09:30", "ccy": "EUR", "impact": "Medium", "title": "German Flash Services PMI", "actual": "Offen", "forecast": "52.4", "previous": "51.7", "sortKey": "2026-11-23T03:30:00-05:00"}, {"date": "Mo 23.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Flash Manufacturing PMI", "actual": "Offen", "forecast": "52.7", "previous": "52.4", "sortKey": "2026-11-23T04:00:00-05:00"}, {"date": "Mo 23.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Flash Services PMI", "actual": "Offen", "forecast": "51.8", "previous": "51.7", "sortKey": "2026-11-23T04:00:00-05:00"}, {"date": "Mo 23.11", "time": "15:45", "ccy": "USD", "impact": "Medium", "title": "Flash Manufacturing PMI", "actual": "Offen", "forecast": "54.5", "previous": "56.0", "sortKey": "2026-11-23T09:45:00-05:00"}, {"date": "Mo 23.11", "time": "15:45", "ccy": "USD", "impact": "Medium", "title": "Flash Services PMI", "actual": "Offen", "forecast": "55.6", "previous": "57.9", "sortKey": "2026-11-23T09:45:00-05:00"}, {"date": "Mo 23.11", "time": "22:00", "ccy": "USD", "impact": "Low", "title": "FOMC Member Williams Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-23T16:00:00-05:00"}, {"date": "Di 24.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "German ifo Business Climate", "actual": "Offen", "forecast": "90.5", "previous": "90.2", "sortKey": "2026-11-24T04:00:00-05:00"}, {"date": "Di 24.11", "time": "14:15", "ccy": "USD", "impact": "Low", "title": "ADP Weekly Employment Change", "actual": "Offen", "forecast": "—", "previous": "23.8K", "sortKey": "2026-11-24T08:15:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "EUR", "impact": "Low", "title": "Belgian NBB Business Climate", "actual": "Offen", "forecast": "-9.4", "previous": "-9.8", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "USD", "impact": "Low", "title": "HPI m/m", "actual": "Offen", "forecast": "0.2%", "previous": "0.3%", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "USD", "impact": "Low", "title": "S&P/CS Composite-20 HPI y/y", "actual": "Offen", "forecast": "2.7%", "previous": "2.7%", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "16:00", "ccy": "USD", "impact": "Medium", "title": "CB Consumer Confidence", "actual": "Offen", "forecast": "92.4", "previous": "91.7", "sortKey": "2026-11-24T10:00:00-05:00"}, {"date": "Di 24.11", "time": "16:00", "ccy": "USD", "impact": "Low", "title": "Richmond Manufacturing Index", "actual": "Offen", "forecast": "-2", "previous": "-2", "sortKey": "2026-11-24T10:00:00-05:00"}, {"date": "Di 24.11", "time": "22:30", "ccy": "USD", "impact": "Low", "title": "API Weekly Statistical Bulletin", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-24T16:30:00-05:00"}, {"date": "Mi 25.11", "time": "08:00", "ccy": "EUR", "impact": "Low", "title": "German Final GDP q/q", "actual": "Offen", "forecast": "0.2%", "previous": "0.2%", "sortKey": "2026-11-25T02:00:00-05:00"}, {"date": "Mi 25.11", "time": "11:32", "ccy": "EUR", "impact": "Low", "title": "German 10-y Bond Auction", "actual": "Offen", "forecast": "—", "previous": "3.37|1.1", "sortKey": "2026-11-25T05:32:00-05:00"}, {"date": "Mi 25.11", "time": "13:25", "ccy": "USD", "impact": "Low", "title": "FOMC Member Bowman Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-25T07:25:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "High", "title": "Core PCE Price Index m/m", "actual": "Offen", "forecast": "0.3%", "previous": "0.3%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "High", "title": "Prelim GDP q/q", "actual": "Offen", "forecast": "3.5%", "previous": "3.4%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Medium", "title": "Prelim GDP Price Index q/q", "actual": "Offen", "forecast": "2.3%", "previous": "2.3%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Core Durable Goods Orders m/m", "actual": "Offen", "forecast": "0.5%", "previous": "0.5%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Durable Goods Orders m/m", "actual": "Offen", "forecast": "0.7%", "previous": "1.8%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Personal Income m/m", "actual": "Offen", "forecast": "0.4%", "previous": "0.2%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Personal Spending m/m", "actual": "Offen", "forecast": "0.4%", "previous": "0.5%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Unemployment Claims", "actual": "Offen", "forecast": "201K", "previous": "203K", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "16:00", "ccy": "USD", "impact": "Low", "title": "New Home Sales", "actual": "Offen", "forecast": "650K", "previous": "676K", "sortKey": "2026-11-25T10:00:00-05:00"}, {"date": "Mi 25.11", "time": "16:30", "ccy": "USD", "impact": "Low", "title": "Crude Oil Inventories", "actual": "Offen", "forecast": "2.0M", "previous": "3.4M", "sortKey": "2026-11-25T10:30:00-05:00"}, {"date": "Mi 25.11", "time": "18:00", "ccy": "USD", "impact": "Low", "title": "Natural Gas Storage", "actual": "Offen", "forecast": "-19B", "previous": "20B", "sortKey": "2026-11-25T12:00:00-05:00"}, {"date": "Mi 25.11", "time": "20:00", "ccy": "USD", "impact": "Low", "title": "Beige Book", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-25T14:00:00-05:00"}, {"date": "Do 26.11", "time": "08:00", "ccy": "EUR", "impact": "Low", "title": "German GfK Consumer Climate", "actual": "Offen", "forecast": "-29.4", "previous": "-30.8", "sortKey": "2026-11-26T02:00:00-05:00"}, {"date": "Do 26.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "M3 Money Supply y/y", "actual": "Offen", "forecast": "3.5%", "previous": "3.5%", "sortKey": "2026-11-26T04:00:00-05:00"}, {"date": "Do 26.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Private Loans y/y", "actual": "Offen", "forecast": "3.2%", "previous": "3.1%", "sortKey": "2026-11-26T04:00:00-05:00"}, {"date": "Do 26.11", "time": "10:15", "ccy": "EUR", "impact": "Low", "title": "Euro Summit", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T04:15:00-05:00"}, {"date": "Do 26.11", "time": "13:30", "ccy": "EUR", "impact": "Low", "title": "ECB Monetary Policy Meeting Accounts", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T07:30:00-05:00"}, {"date": "Do 26.11", "time": "14:00", "ccy": "USD", "impact": "Holiday", "title": "Bank Holiday", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T08:00:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Consumer Spending m/m", "actual": "Offen", "forecast": "0.1%", "previous": "-0.5%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Final Private Payrolls q/q", "actual": "Offen", "forecast": "-0.1%", "previous": "-0.1%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Prelim CPI m/m", "actual": "Offen", "forecast": "-0.2%", "previous": "0.4%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Prelim GDP q/q", "actual": "Offen", "forecast": "-0.1%", "previous": "-0.1%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "09:00", "ccy": "EUR", "impact": "Low", "title": "Spanish Flash CPI y/y", "actual": "Offen", "forecast": "4.7%", "previous": "4.9%", "sortKey": "2026-11-27T03:00:00-05:00"}, {"date": "Fr 27.11", "time": "09:55", "ccy": "EUR", "impact": "Low", "title": "German Unemployment Change", "actual": "Offen", "forecast": "5K", "previous": "4K", "sortKey": "2026-11-27T03:55:00-05:00"}, {"date": "Fr 27.11", "time": "11:33", "ccy": "EUR", "impact": "Low", "title": "Italian 10-y Bond Auction", "actual": "Offen", "forecast": "—", "previous": "4.49|1.6", "sortKey": "2026-11-27T05:33:00-05:00"}, {"date": "Fr 27.11", "time": "13:40", "ccy": "EUR", "impact": "Low", "title": "German Buba President Nagel Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-27T07:40:00-05:00"}, {"date": "Fr 27.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Goods Trade Balance", "actual": "Offen", "forecast": "-135.9B", "previous": "-134.9B", "sortKey": "2026-11-27T08:30:00-05:00"}, {"date": "Fr 27.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Prelim Wholesale Inventories m/m", "actual": "Offen", "forecast": "0.5%", "previous": "0.6%", "sortKey": "2026-11-27T08:30:00-05:00"}], "news": [{"date": "24 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026", "detail": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261124a.htm"}, {"date": "26 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Meeting of 28-29 October 2026", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/accounts/2026/html/ecb.mg261126~ccf28c8071.en.html"}, {"date": "18 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Federal Open Market Committee, October 27-28, 2026", "detail": "Minutes of the Federal Open Market Committee, October 27-28, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm"}, {"date": "25 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "ECB and Sveriges Riksbank conclude agreement for Sweden to join T2", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261125_1~6333a90f3a.en.html"}, {"date": "12 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027", "detail": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"}, {"date": "25 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Card payments edge past cash in shops; euro area consumers want both", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261125~26d1ade228.en.html"}, {"date": "28 Oct 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Federal Reserve issues FOMC statement", "detail": "Federal Reserve issues FOMC statement", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm"}, {"date": "24 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Boris Vujčić: Resilience in an age of shocks: lessons from central and eastern Europe", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261124~17928e5456.en.html"}, {"date": "13 Oct 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Board's discount rate meetings on August 17, September 9, and September 16, 2026", "detail": "Minutes of the Board's discount rate meetings on August 17, September 9, and September 16, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261013a.htm"}, {"date": "23 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Philip R. Lane: Climate change and monetary policy", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261123~b5816801a0.en.pdf"}], "history": {"cpi": {"labels": ["Mai 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26"], "eur": [2.4, 2.6, 2.9, 3.2, 3.8, 4.0], "usd": [2.9, 3.0, 3.0, 3.0, 3.1, 3.3], "usd_cpi_mom": [0.2, 0.3, 0.3, 0.4, 0.6, 0.4]}, "nfp": {"labels": ["Mai 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26"], "usd_nfp": [142, 128, 114, 72, 60, 165], "eur_unemp": [6.2, 6.3, 6.4, 6.4, 6.5, 6.5], "usd_unemp": [4.0, 4.1, 4.1, 4.1, 4.2, 4.1]}, "gdp": {"labels": ["Q2 25", "Q3 25", "Q4 25", "Q1 26", "Q2 26", "Q3 26"], "eur": [0.0, 0.3, 0.2, 0.0, 0.6, 0.4], "usd": [2.4, 2.6, 2.1, 1.8, 2.2, 4.3]}}, "marketContext": {"yields": {"de2y": 2.97, "de2yPrev": 3.02, "us2y": 4.6, "us2yPrev": 4.7, "de10y": 3.26, "de10yPrev": 3.31, "us10y": 4.86, "us10yPrev": 4.93, "asOf": "2026-11-25"}, "vix": {"value": 28.29, "previous": 26.36, "asOf": "25.11.2026"}, "pmi": {"period": "Nov 2026 (Flash)", "eurComposite": 51.7, "eurCompositePrev": 51.7, "eurManufacturing": 52.9, "usdComposite": 54.6, "usdCompositePrev": 55.9, "usdManufacturing": 54.5, "usdServices": 54.7}, "joblessClaims": {"actual": 189, "forecast": 200, "previous": 202, "period": "Woche bis 21.11.2026"}, "cot": {"date": "17.11.2026", "openInterest": 866032, "assetLong": 484828, "assetShort": 337594, "levLong": 116493, "levShort": 193080}}, "candles": {"source": "Interbank FX (EURUSD=X)", "updated": "26.11.2026 12:45:03", "spot": 1.09794, "timeframes": {"1D": [[1784847600, 1.13762, 1.13999, 1.13675, 1.13768], [1785106800, 1.13978, 1.14181, 1.137, 1.1395], [1785193200, 1.13685, 1.14019, 1.13545, 1.13695], [1785279600, 1.13838, 1.14051, 1.13759, 1.13865], [1785366000, 1.14679, 1.14754, 1.14354, 1.14672], [1785452400, 1.1526, 1.1526, 1.1516, 1.15235], [1785711600, 1.154, 1.15552, 1.15028, 1.1544], [1785798000, 1.15081, 1.15314, 1.15035, 1.15073], [1785884400, 1.15322, 1.15594, 1.15275, 1.15324], [1785970800, 1.15558, 1.1562, 1.15201, 1.15574], [1786057200, 1.15233, 1.15322, 1.15185, 1.15247], [1786316400, 1.15558, 1.1566, 1.15445, 1.15564], [1786402800, 1.15467, 1.15527, 1.1532, 1.15464], [1786489200, 1.15435, 1.15624, 1.15327, 1.15437], [1786575600, 1.15288, 1.15473, 1.15128, 1.153], [1786662000, 1.15342, 1.15429, 1.15326, 1.15354], [1786921200, 1.15755, 1.1614, 1.15739, 1.15739], [1787007600, 1.15848, 1.15888, 1.15672, 1.15828], [1787094000, 1.15769, 1.15869, 1.15723, 1.15794], [1787180400, 1.16754, 1.1711, 1.16702, 1.16738], [1787266800, 1.16876, 1.17123, 1.167, 1.16878], [1787526000, 1.1685, 1.16918, 1.16609, 1.16816], [1787612400, 1.16685, 1.16754, 1.16518, 1.16683], [1787698800, 1.16747, 1.16781, 1.16427, 1.16747], [1787785200, 1.16553, 1.16618, 1.1637, 1.16549], [1787871600, 1.16534, 1.16564, 1.16459, 1.16564], [1788130800, 1.15899, 1.16225, 1.15853, 1.1589], [1788217200, 1.16172, 1.16252, 1.15888, 1.16176], [1788303600, 1.15903, 1.16048, 1.1567, 1.15955], [1788390000, 1.15849, 1.15928, 1.15848, 1.15853], [1788476400, 1.16286, 1.16329, 1.16208, 1.16283], [1788735600, 1.16136, 1.16352, 1.16077, 1.1614], [1788822000, 1.1628, 1.16358, 1.16091, 1.16276], [1788908400, 1.1629, 1.16537, 1.16217, 1.16274], [1788994800, 1.1636, 1.16428, 1.16264, 1.16339], [1789081200, 1.16117, 1.16198, 1.15718, 1.161], [1789340400, 1.15946, 1.15955, 1.15864, 1.15939], [1789426800, 1.15483, 1.15527, 1.15275, 1.15485], [1789513200, 1.1537, 1.15556, 1.15308, 1.15376], [1789599600, 1.14682, 1.14978, 1.14567, 1.14699], [1789686000, 1.14749, 1.14943, 1.14555, 1.1476], [1789945200, 1.14793, 1.14945, 1.14674, 1.14797], [1790031600, 1.14643, 1.14811, 1.14314, 1.14646], [1790118000, 1.14471, 1.14508, 1.14396, 1.14479], [1790204400, 1.13829, 1.13999, 1.13604, 1.13819], [1790290800, 1.13736, 1.14116, 1.13687, 1.13748], [1790550000, 1.13782, 1.13921, 1.13543, 1.1378], [1790636400, 1.13707, 1.13727, 1.13632, 1.13727], [1790722800, 1.13404, 1.13777, 1.13293, 1.13408], [1790809200, 1.13268, 1.13392, 1.13193, 1.13272], [1790895600, 1.12488, 1.12853, 1.12233, 1.12499], [1791154800, 1.12545, 1.12575, 1.1247, 1.12545], [1791241200, 1.12174, 1.12249, 1.12036, 1.12171], [1791327600, 1.12525, 1.12562, 1.1245, 1.12535], [1791414000, 1.12013, 1.1223, 1.11726, 1.12013], [1791500400, 1.12132, 1.12435, 1.11907, 1.1213], [1791759600, 1.12049, 1.12196, 1.11972, 1.12047], [1791846000, 1.11601, 1.11677, 1.11549, 1.11602], [1791932400, 1.12032, 1.12145, 1.11957, 1.12045], [1792018800, 1.11963, 1.12038, 1.11866, 1.11951], [1792105200, 1.12121, 1.12207, 1.12089, 1.12132], [1792364400, 1.12291, 1.1236, 1.11877, 1.12255], [1792450800, 1.12143, 1.12233, 1.12065, 1.12158], [1792537200, 1.12259, 1.12385, 1.12142, 1.12267], [1792623600, 1.12336, 1.12575, 1.12261, 1.12347], [1792710000, 1.12216, 1.12265, 1.11871, 1.12215], [1792972800, 1.12182, 1.12271, 1.12101, 1.12176], [1793059200, 1.11753, 1.11782, 1.11361, 1.11738], [1793145600, 1.11309, 1.11408, 1.11132, 1.11297], [1793232000, 1.11541, 1.11744, 1.11466, 1.11557], [1793318400, 1.11844, 1.12147, 1.11753, 1.11828], [1793577600, 1.11572, 1.11647, 1.11569, 1.11569], [1793664000, 1.11932, 1.12057, 1.11757, 1.11921], [1793750400, 1.12066, 1.12147, 1.12003, 1.12072], [1793836800, 1.12372, 1.12714, 1.12059, 1.12349], [1793923200, 1.12275, 1.12347, 1.122, 1.12283], [1794182400, 1.11485, 1.1156, 1.11473, 1.11473], [1794268800, 1.12225, 1.12506, 1.1215, 1.12225], [1794355200, 1.11684, 1.11707, 1.11609, 1.11689], [1794441600, 1.10963, 1.11037, 1.10877, 1.10952], [1794528000, 1.10494, 1.10722, 1.10266, 1.10502], [1794787200, 1.10262, 1.10314, 1.1001, 1.10249], [1794873600, 1.09987, 1.10205, 1.09696, 1.09982], [1794960000, 1.09912, 1.09975, 1.09545, 1.09929], [1795046400, 1.09719, 1.09795, 1.09564, 1.0972], [1795132800, 1.09703, 1.09992, 1.09585, 1.09697], [1795392000, 1.0973, 1.10059, 1.0964, 1.09715], [1795478400, 1.09089, 1.09164, 1.08981, 1.09081], [1795564800, 1.09654, 1.0981, 1.09327, 1.09623], [1795651200, 1.09782, 1.09842, 1.09601, 1.09794]], "1W": [[1742169600, 1.08813, 1.09545, 1.08057, 1.08778], [1742774400, 1.08358, 1.08873, 1.07421, 1.08873], [1743375600, 1.08239, 1.11334, 1.07796, 1.09613], [1743980400, 1.09845, 1.14718, 1.08919, 1.13611], [1744585200, 1.13431, 1.14248, 1.12857, 1.13968], [1745190000, 1.15128, 1.15465, 1.13162, 1.13947], [1745794800, 1.13431, 1.14196, 1.1267, 1.13033], [1746399600, 1.13232, 1.13777, 1.11998, 1.12549], [1747004400, 1.12296, 1.12646, 1.10751, 1.11645], [1747609200, 1.11876, 1.13766, 1.11736, 1.13714], [1748214000, 1.13728, 1.14189, 1.12271, 1.13507], [1748818800, 1.13533, 1.14943, 1.13533, 1.14064], [1749423600, 1.14078, 1.16287, 1.13746, 1.15567], [1750028400, 1.15567, 1.16148, 1.14485, 1.1526], [1750633200, 1.15009, 1.17509, 1.14555, 1.17206], [1751238000, 1.17275, 1.18303, 1.17091, 1.17813], [1751842800, 1.17808, 1.17901, 1.16658, 1.16918], [1752447600, 1.16821, 1.17167, 1.1564, 1.16293], [1753052400, 1.16307, 1.17876, 1.16149, 1.17481], [1753657200, 1.17568, 1.17707, 1.13946, 1.15955], [1754262000, 1.15867, 1.16954, 1.153, 1.16496], [1754866800, 1.1648, 1.17306, 1.15911, 1.17082], [1755471600, 1.17066, 1.17303, 1.15836, 1.17233], [1756076400, 1.17096, 1.17198, 1.15747, 1.16863], [1756681200, 1.16918, 1.17592, 1.16098, 1.17233], [1757286000, 1.17132, 1.17804, 1.16689, 1.17371], [1757890800, 1.17265, 1.1873, 1.17171, 1.17911], [1758495600, 1.1737, 1.18201, 1.16594, 1.17082], [1759100400, 1.17082, 1.17788, 1.16857, 1.17426], [1759705200, 1.17125, 1.17316, 1.15492, 1.16198], [1760310000, 1.16024, 1.17284, 1.15452, 1.16618], [1760914800, 1.16575, 1.16768, 1.15777, 1.16279], [1761523200, 1.16317, 1.16686, 1.15238, 1.16009], [1762128000, 1.1528, 1.15899, 1.14701, 1.15714], [1762732800, 1.15545, 1.16537, 1.15437, 1.16293], [1763337600, 1.16147, 1.16171, 1.14921, 1.15168], [1763942400, 1.15079, 1.16158, 1.15028, 1.15969], [1764547200, 1.16021, 1.16822, 1.159, 1.16469], [1765152000, 1.16412, 1.17594, 1.1617, 1.17467], [1765756800, 1.17375, 1.18047, 1.17041, 1.17137], [1766361600, 1.17108, 1.18092, 1.17108, 1.17758], [1766966400, 1.1775, 1.17886, 1.17134, 1.17316], [1767571200, 1.17064, 1.17454, 1.16193, 1.1636], [1768176000, 1.16249, 1.16986, 1.15855, 1.16077], [1768780800, 1.16239, 1.18273, 1.16095, 1.18273], [1769385600, 1.18582, 1.20236, 1.18371, 1.18554], [1769990400, 1.18504, 1.18751, 1.17675, 1.18189], [1770595200, 1.18262, 1.19285, 1.18178, 1.18723], [1771200000, 1.1867, 1.18708, 1.1743, 1.17897], [1771804800, 1.18298, 1.18345, 1.17673, 1.18189], [1772409600, 1.17601, 1.17958, 1.1532, 1.16225], [1773014400, 1.15257, 1.16638, 1.14348, 1.14692], [1773619200, 1.14382, 1.15929, 1.14157, 1.15929], [1774224000, 1.15638, 1.16379, 1.1485, 1.15473], [1774825200, 1.14919, 1.16266, 1.14439, 1.15221], [1775430000, 1.15119, 1.17412, 1.15069, 1.17288], [1776034800, 1.16722, 1.18511, 1.16715, 1.17744], [1776639600, 1.17392, 1.17911, 1.16732, 1.17247], [1777244400, 1.17059, 1.17845, 1.16562, 1.17275], [1777849200, 1.17261, 1.17966, 1.16775, 1.17938], [1778454000, 1.17689, 1.17897, 1.16183, 1.16239], [1779058800, 1.16171, 1.16591, 1.15773, 1.1609], [1779663600, 1.16408, 1.16855, 1.15875, 1.16604], [1780268400, 1.16481, 1.16673, 1.15247, 1.15247], [1780873200, 1.15247, 1.15915, 1.15009, 1.15768], [1781478000, 1.16064, 1.16225, 1.14183, 1.14797], [1782082800, 1.14637, 1.14732, 1.13254, 1.13947], [1782687600, 1.13845, 1.14717, 1.13621, 1.14443], [1783292400, 1.14359, 1.14626, 1.13919, 1.14194], [1783897200, 1.14037, 1.14784, 1.13788, 1.14416], [1784502000, 1.14271, 1.14495, 1.13651, 1.13779], [1785106800, 1.13978, 1.1538, 1.13545, 1.1538], [1785711600, 1.154, 1.15794, 1.15028, 1.15634], [1786316400, 1.15558, 1.15861, 1.15128, 1.15687], [1786921200, 1.15755, 1.17123, 1.15672, 1.16891], [1787526000, 1.1685, 1.16918, 1.15875, 1.15875], [1788130800, 1.15899, 1.16329, 1.1567, 1.16212], [1788735600, 1.16136, 1.16537, 1.15718, 1.1605], [1789340400, 1.15946, 1.15955, 1.14555, 1.14877], [1789945200, 1.14793, 1.14945, 1.13604, 1.13909], [1790550000, 1.13782, 1.13921, 1.12194, 1.12613], [1791154800, 1.12545, 1.12759, 1.11623, 1.12057], [1791759600, 1.12049, 1.12701, 1.11141, 1.12385], [1792364400, 1.12291, 1.12591, 1.11871, 1.12034], [1792972800, 1.12182, 1.12271, 1.11095, 1.1207], [1793577600, 1.11572, 1.12752, 1.11329, 1.1152], [1794182400, 1.11485, 1.12506, 1.10254, 1.10254], [1794787200, 1.10262, 1.10314, 1.09545, 1.09745], [1795392000, 1.0973, 1.10059, 1.08844, 1.09623], [1795697085, 1.09782, 1.09842, 1.09601, 1.09794]], "15M": [[1795617000, 1.09493, 1.09541, 1.09493, 1.09541], [1795617900, 1.09541, 1.09565, 1.09433, 1.09433], [1795618800, 1.09433, 1.09445, 1.09397, 1.09421], [1795619700, 1.09397, 1.09433, 1.09373, 1.09433], [1795620600, 1.09433, 1.09493, 1.09433, 1.09457], [1795621500, 1.09445, 1.09517, 1.09445, 1.09505], [1795622400, 1.09517, 1.09541, 1.09469, 1.09505], [1795623300, 1.09481, 1.09505, 1.09481, 1.09493], [1795624200, 1.09493, 1.09685, 1.09493, 1.09673], [1795625100, 1.09673, 1.09818, 1.09661, 1.09818], [1795626000, 1.09854, 1.09878, 1.09818, 1.09878], [1795626900, 1.09854, 1.09914, 1.09854, 1.0989], [1795627800, 1.0989, 1.0989, 1.09854, 1.09866], [1795628700, 1.09854, 1.09878, 1.09854, 1.09866], [1795629600, 1.09878, 1.09914, 1.09878, 1.09902], [1795630500, 1.09914, 1.09951, 1.09866, 1.09878], [1795631400, 1.09902, 1.09902, 1.09854, 1.09878], [1795632300, 1.0989, 1.0989, 1.09866, 1.09878], [1795633200, 1.09878, 1.09902, 1.09866, 1.09902], [1795634100, 1.09902, 1.09902, 1.09878, 1.0989], [1795635000, 1.09902, 1.09902, 1.09866, 1.09866], [1795635900, 1.09842, 1.09866, 1.0983, 1.0983], [1795636800, 1.0983, 1.09842, 1.09806, 1.09818], [1795637700, 1.09818, 1.0983, 1.09818, 1.09818], [1795638600, 1.09818, 1.0983, 1.09794, 1.09794], [1795639500, 1.09794, 1.09806, 1.09782, 1.09794], [1795640400, 1.09794, 1.09794, 1.09769, 1.09769], [1795641300, 1.09782, 1.09794, 1.09769, 1.09782], [1795642200, 1.09782, 1.09794, 1.09769, 1.09782], [1795643100, 1.09782, 1.09794, 1.09782, 1.09782], [1795644000, 1.09794, 1.09794, 1.09782, 1.09782], [1795644900, 1.09782, 1.09794, 1.09769, 1.09782], [1795645800, 1.09806, 1.09806, 1.09782, 1.09794], [1795646700, 1.09794, 1.0983, 1.09782, 1.09782], [1795647600, 1.09794, 1.09794, 1.09782, 1.09782], [1795648500, 1.09794, 1.09794, 1.09782, 1.09794], [1795649400, 1.09794, 1.09794, 1.09733, 1.09733], [1795650300, 1.09745, 1.09757, 1.09733, 1.09733], [1795651200, 1.09733, 1.09769, 1.09733, 1.09745], [1795652100, 1.09757, 1.09757, 1.09733, 1.09745], [1795653000, 1.09745, 1.09745, 1.09721, 1.09745], [1795653900, 1.09733, 1.09769, 1.09721, 1.09769], [1795654800, 1.09757, 1.09769, 1.09745, 1.09745], [1795655700, 1.09745, 1.09757, 1.09709, 1.09709], [1795656600, 1.09709, 1.09709, 1.09685, 1.09685], [1795657500, 1.09685, 1.09709, 1.09685, 1.09697], [1795658400, 1.09697, 1.09709, 1.09697, 1.09709], [1795659300, 1.09721, 1.09745, 1.09721, 1.09721], [1795660200, 1.09721, 1.09733, 1.09709, 1.09733], [1795661100, 1.09733, 1.09733, 1.09685, 1.09697], [1795662000, 1.09697, 1.09697, 1.09661, 1.09673], [1795662900, 1.09673, 1.09673, 1.09649, 1.09649], [1795663800, 1.09649, 1.09649, 1.09601, 1.09613], [1795664700, 1.09613, 1.09637, 1.09613, 1.09637], [1795665600, 1.09637, 1.09649, 1.09613, 1.09649], [1795666500, 1.09649, 1.09649, 1.09637, 1.09637], [1795667400, 1.09637, 1.09649, 1.09637, 1.09649], [1795668300, 1.09649, 1.09649, 1.09613, 1.09625], [1795669200, 1.09625, 1.09637, 1.09625, 1.09637], [1795670100, 1.09637, 1.09649, 1.09637, 1.09637], [1795671000, 1.09649, 1.09649, 1.09625, 1.09625], [1795671900, 1.09613, 1.09637, 1.09613, 1.09637], [1795672800, 1.09649, 1.09673, 1.09637, 1.09673], [1795673700, 1.09661, 1.09685, 1.09661, 1.09673], [1795674600, 1.09673, 1.09673, 1.09649, 1.09661], [1795675500, 1.09661, 1.09685, 1.09649, 1.09673], [1795676400, 1.09673, 1.09709, 1.09673, 1.09709], [1795677300, 1.09697, 1.09745, 1.09697, 1.09745], [1795678200, 1.09782, 1.09794, 1.09769, 1.09794], [1795679100, 1.09794, 1.09794, 1.09721, 1.09769], [1795680000, 1.09769, 1.0983, 1.09757, 1.09782], [1795680900, 1.09757, 1.09757, 1.09721, 1.09733], [1795681800, 1.09757, 1.09782, 1.09721, 1.09745], [1795682700, 1.09745, 1.09757, 1.09721, 1.09733], [1795683600, 1.09721, 1.09782, 1.09721, 1.09782], [1795684500, 1.09769, 1.09842, 1.09769, 1.09818], [1795685400, 1.09818, 1.0983, 1.09757, 1.09757], [1795686300, 1.09769, 1.09782, 1.09745, 1.09745], [1795687200, 1.09745, 1.09745, 1.09721, 1.09721], [1795688100, 1.09721, 1.09769, 1.09721, 1.09757], [1795689000, 1.09757, 1.09794, 1.09757, 1.09782], [1795689900, 1.09782, 1.09794, 1.09769, 1.09769], [1795690800, 1.09769, 1.09794, 1.09733, 1.09757], [1795691700, 1.09745, 1.09745, 1.09721, 1.09745], [1795692600, 1.09733, 1.09733, 1.09721, 1.09721], [1795693500, 1.09709, 1.09733, 1.09709, 1.09733], [1795694400, 1.09733, 1.09757, 1.09733, 1.09745], [1795695300, 1.09733, 1.09745, 1.09721, 1.09745], [1795696200, 1.09745, 1.09794, 1.09745, 1.09794], [1795697085, 1.09794, 1.09794, 1.09794, 1.09794]], "1H": [[1795201200, 1.09721, 1.09757, 1.09673, 1.09733], [1795204800, 1.09733, 1.09733, 1.09661, 1.09685], [1795208400, 1.09685, 1.09721, 1.09637, 1.09709], [1795212000, 1.09745, 1.09745, 1.09745, 1.09745], [1795392000, 1.09757, 1.0983, 1.09757, 1.09818], [1795395600, 1.0983, 1.0989, 1.09818, 1.09878], [1795399200, 1.09878, 1.09902, 1.09842, 1.09866], [1795402800, 1.09854, 1.0989, 1.09842, 1.09854], [1795406400, 1.09854, 1.09854, 1.09818, 1.09842], [1795410000, 1.09842, 1.09975, 1.09842, 1.09963], [1795413600, 1.09987, 1.10047, 1.09975, 1.10011], [1795417200, 1.10023, 1.10084, 1.09999, 1.10011], [1795420800, 1.09999, 1.10023, 1.09914, 1.09938], [1795424400, 1.09914, 1.09914, 1.09769, 1.09769], [1795428000, 1.09769, 1.09782, 1.09673, 1.09673], [1795431600, 1.09673, 1.09685, 1.09613, 1.09625], [1795435200, 1.09637, 1.09673, 1.09361, 1.09481], [1795438800, 1.09481, 1.09517, 1.09146, 1.09337], [1795442400, 1.09361, 1.09493, 1.09302, 1.09302], [1795446000, 1.0929, 1.0929, 1.08968, 1.0898], [1795449600, 1.09004, 1.09039, 1.08861, 1.08956], [1795453200, 1.08956, 1.08956, 1.08849, 1.08873], [1795456800, 1.08885, 1.08956, 1.08861, 1.08944], [1795460400, 1.08944, 1.09075, 1.08944, 1.09075], [1795464000, 1.09063, 1.09075, 1.09016, 1.09039], [1795467600, 1.09039, 1.09087, 1.09039, 1.09051], [1795471200, 1.0898, 1.09063, 1.0898, 1.09051], [1795474800, 1.09099, 1.09123, 1.09075, 1.09111], [1795478400, 1.09111, 1.09146, 1.09075, 1.09135], [1795482000, 1.09135, 1.09218, 1.09123, 1.09182], [1795485600, 1.09182, 1.09194, 1.09146, 1.09146], [1795489200, 1.09146, 1.09158, 1.09111, 1.09146], [1795492800, 1.09146, 1.09146, 1.09099, 1.09111], [1795496400, 1.09135, 1.09158, 1.09075, 1.09111], [1795500000, 1.09123, 1.09135, 1.09051, 1.09051], [1795503600, 1.09004, 1.09099, 1.08992, 1.09075], [1795507200, 1.09087, 1.09218, 1.09087, 1.09194], [1795510800, 1.09194, 1.09397, 1.0917, 1.09385], [1795514400, 1.09337, 1.09457, 1.09314, 1.09457], [1795518000, 1.09457, 1.09601, 1.09457, 1.09589], [1795521600, 1.09601, 1.09661, 1.09541, 1.09637], [1795525200, 1.09673, 1.09709, 1.09589, 1.09685], [1795528800, 1.09697, 1.0983, 1.09685, 1.09769], [1795532400, 1.09757, 1.09757, 1.09625, 1.09745], [1795536000, 1.09721, 1.09769, 1.09661, 1.09697], [1795539600, 1.09709, 1.09769, 1.09673, 1.09769], [1795543200, 1.09769, 1.09782, 1.09685, 1.09685], [1795546800, 1.09685, 1.09709, 1.09673, 1.09685], [1795550400, 1.09697, 1.09709, 1.09673, 1.09685], [1795554000, 1.09685, 1.09697, 1.09673, 1.09685], [1795557600, 1.09709, 1.09709, 1.09661, 1.09685], [1795561200, 1.09685, 1.09685, 1.09637, 1.09649], [1795564800, 1.09673, 1.09673, 1.09625, 1.09649], [1795568400, 1.09625, 1.09637, 1.09589, 1.09601], [1795572000, 1.09613, 1.09697, 1.09577, 1.09577], [1795575600, 1.09577, 1.09577, 1.09481, 1.09481], [1795579200, 1.09481, 1.09505, 1.09469, 1.09481], [1795582800, 1.09481, 1.09505, 1.09445, 1.09445], [1795586400, 1.09433, 1.09433, 1.09349, 1.09397], [1795590000, 1.09397, 1.09457, 1.09373, 1.09373], [1795593600, 1.09397, 1.09481, 1.09349, 1.09457], [1795597200, 1.09469, 1.09469, 1.09373, 1.09409], [1795600800, 1.09421, 1.09529, 1.09421, 1.09421], [1795604400, 1.09421, 1.09469, 1.09385, 1.09421], [1795608000, 1.09445, 1.09565, 1.09409, 1.09457], [1795611600, 1.09469, 1.09541, 1.09385, 1.09421], [1795615200, 1.09445, 1.09565, 1.09421, 1.09433], [1795618800, 1.09433, 1.09517, 1.09373, 1.09505], [1795622400, 1.09517, 1.09818, 1.09469, 1.09818], [1795626000, 1.09854, 1.09914, 1.09818, 1.09866], [1795629600, 1.09878, 1.09951, 1.09854, 1.09878], [1795633200, 1.09878, 1.09902, 1.0983, 1.0983], [1795636800, 1.0983, 1.09842, 1.09782, 1.09794], [1795640400, 1.09794, 1.09794, 1.09769, 1.09782], [1795644000, 1.09794, 1.0983, 1.09769, 1.09782], [1795647600, 1.09794, 1.09794, 1.09733, 1.09733], [1795651200, 1.09733, 1.09769, 1.09721, 1.09769], [1795654800, 1.09757, 1.09769, 1.09685, 1.09697], [1795658400, 1.09697, 1.09745, 1.09685, 1.09697], [1795662000, 1.09697, 1.09697, 1.09601, 1.09637], [1795665600, 1.09637, 1.09649, 1.09613, 1.09625], [1795669200, 1.09625, 1.09649, 1.09613, 1.09637], [1795672800, 1.09649, 1.09685, 1.09637, 1.09673], [1795676400, 1.09673, 1.09794, 1.09673, 1.09769], [1795680000, 1.09769, 1.0983, 1.09721, 1.09733], [1795683600, 1.09721, 1.09842, 1.09721, 1.09745], [1795687200, 1.09745, 1.09794, 1.09721, 1.09769], [1795690800, 1.09769, 1.09794, 1.09709, 1.09733], [1795694400, 1.09733, 1.09794, 1.09721, 1.09794], [1795697085, 1.09794, 1.09794, 1.09794, 1.09794]], "4H": [[1793894400, 1.12309, 1.12461, 1.12183, 1.12271], [1793908800, 1.12271, 1.12334, 1.12145, 1.12309], [1793923200, 1.12309, 1.12372, 1.12007, 1.1202], [1793937600, 1.1202, 1.12032, 1.11707, 1.11807], [1793952000, 1.11807, 1.11944, 1.11732, 1.11757], [1793966400, 1.11757, 1.11794, 1.11359, 1.11483], [1793980800, 1.11508, 1.11607, 1.11396, 1.11421], [1793995200, 1.11421, 1.11458, 1.11396, 1.11433], [1794182400, 1.11508, 1.11607, 1.11495, 1.11557], [1794196800, 1.11557, 1.11769, 1.11545, 1.11744], [1794211200, 1.11744, 1.11995, 1.11744, 1.11932], [1794225600, 1.11919, 1.12057, 1.11894, 1.11982], [1794240000, 1.1197, 1.12271, 1.11957, 1.12259], [1794254400, 1.12259, 1.12284, 1.12183, 1.12259], [1794268800, 1.12259, 1.12296, 1.12196, 1.12271], [1794283200, 1.12259, 1.12448, 1.12246, 1.12435], [1794297600, 1.12448, 1.12537, 1.12171, 1.12208], [1794312000, 1.12208, 1.12221, 1.11595, 1.11632], [1794326400, 1.1162, 1.11707, 1.11495, 1.11694], [1794340800, 1.11682, 1.11732, 1.11607, 1.11719], [1794355200, 1.11707, 1.11732, 1.11632, 1.11657], [1794369600, 1.11669, 1.11707, 1.11545, 1.11595], [1794384000, 1.1157, 1.11595, 1.11346, 1.11396], [1794398400, 1.11396, 1.11421, 1.10865, 1.10988], [1794412800, 1.10988, 1.11012, 1.10889, 1.10951], [1794427200, 1.10951, 1.11037, 1.10902, 1.10975], [1794441600, 1.10951, 1.11012, 1.10705, 1.10779], [1794456000, 1.10779, 1.10902, 1.10742, 1.10889], [1794470400, 1.10902, 1.11062, 1.10889, 1.10963], [1794484800, 1.10951, 1.11, 1.10571, 1.10681], [1794499200, 1.10705, 1.10705, 1.10485, 1.10583], [1794513600, 1.10583, 1.10644, 1.10522, 1.10534], [1794528000, 1.10509, 1.10668, 1.10509, 1.10668], [1794542400, 1.10656, 1.10742, 1.10583, 1.10619], [1794556800, 1.10619, 1.10705, 1.10497, 1.10583], [1794571200, 1.10571, 1.10705, 1.1029, 1.10302], [1794585600, 1.10314, 1.10387, 1.10254, 1.10278], [1794600000, 1.10266, 1.1029, 1.10229, 1.10278], [1794787200, 1.1029, 1.10302, 1.10193, 1.10205], [1794801600, 1.10217, 1.10278, 1.10144, 1.10193], [1794816000, 1.10169, 1.10327, 1.10072, 1.10132], [1794830400, 1.1012, 1.10205, 1.10035, 1.10084], [1794844800, 1.10096, 1.10144, 1.09938, 1.10059], [1794859200, 1.10047, 1.10072, 1.09963, 1.10035], [1794873600, 1.10011, 1.10108, 1.09878, 1.10108], [1794888000, 1.10096, 1.10156, 1.09987, 1.09987], [1794902400, 1.09999, 1.1012, 1.09902, 1.09951], [1794916800, 1.09951, 1.10132, 1.09721, 1.10072], [1794931200, 1.10072, 1.10254, 1.10059, 1.10108], [1794945600, 1.1012, 1.1012, 1.09963, 1.09963], [1794960000, 1.09938, 1.09987, 1.09842, 1.09951], [1794974400, 1.09951, 1.09951, 1.09733, 1.09769], [1794988800, 1.09782, 1.09806, 1.09637, 1.09649], [1795003200, 1.09661, 1.09842, 1.09577, 1.09709], [1795017600, 1.09685, 1.0983, 1.09637, 1.09685], [1795032000, 1.09673, 1.09794, 1.09673, 1.09745], [1795046400, 1.09745, 1.09818, 1.09589, 1.09601], [1795060800, 1.09601, 1.0989, 1.09601, 1.09854], [1795075200, 1.0983, 1.10132, 1.0983, 1.09951], [1795089600, 1.09963, 1.10084, 1.09782, 1.09854], [1795104000, 1.09842, 1.09866, 1.09733, 1.09769], [1795118400, 1.09782, 1.09806, 1.09577, 1.09697], [1795132800, 1.09721, 1.09806, 1.09649, 1.09782], [1795147200, 1.09782, 1.09926, 1.09769, 1.09866], [1795161600, 1.09854, 1.09866, 1.09613, 1.09613], [1795176000, 1.09625, 1.10023, 1.09625, 1.09842], [1795190400, 1.09854, 1.0989, 1.09673, 1.09733], [1795204800, 1.09733, 1.09745, 1.09637, 1.09745], [1795392000, 1.09757, 1.09902, 1.09757, 1.09854], [1795406400, 1.09854, 1.10084, 1.09818, 1.10011], [1795420800, 1.09999, 1.10023, 1.09613, 1.09625], [1795435200, 1.09637, 1.09673, 1.08968, 1.0898], [1795449600, 1.09004, 1.09075, 1.08849, 1.09075], [1795464000, 1.09063, 1.09123, 1.0898, 1.09111], [1795478400, 1.09111, 1.09218, 1.09075, 1.09146], [1795492800, 1.09146, 1.09158, 1.08992, 1.09075], [1795507200, 1.09087, 1.09601, 1.09087, 1.09589], [1795521600, 1.09601, 1.0983, 1.09541, 1.09745], [1795536000, 1.09721, 1.09782, 1.09661, 1.09685], [1795550400, 1.09697, 1.09709, 1.09637, 1.09649], [1795564800, 1.09673, 1.09697, 1.09481, 1.09481], [1795579200, 1.09481, 1.09505, 1.09349, 1.09373], [1795593600, 1.09397, 1.09529, 1.09349, 1.09421], [1795608000, 1.09445, 1.09565, 1.09373, 1.09505], [1795622400, 1.09517, 1.09951, 1.09469, 1.0983], [1795636800, 1.0983, 1.09842, 1.09733, 1.09733], [1795651200, 1.09733, 1.09769, 1.09601, 1.09637], [1795665600, 1.09637, 1.09794, 1.09613, 1.09769], [1795680000, 1.09769, 1.09842, 1.09709, 1.09733], [1795694400, 1.09733, 1.09794, 1.09721, 1.09794]]}}};
 
 async function fetchDirectCorsUpdates(baseData) {
   const data = JSON.parse(JSON.stringify(baseData));
@@ -2736,6 +3495,7 @@ document.getElementById("btn-reset-live").addEventListener("click", () => {
 document.getElementById("btn-theme").addEventListener("click", () => {
   const html = document.documentElement;
   html.dataset.theme = html.dataset.theme === "dark" ? "light" : "dark";
+  applyTvChartTheme();
 });
 
 document.getElementById("input-ecb-rate").addEventListener("change", (e) => {
@@ -2841,8 +3601,47 @@ if (exportBtn && exportModal) {
   });
 }
 
+const refreshCandlesBtn = document.getElementById("btn-refresh-candles");
+if (refreshCandlesBtn) {
+  refreshCandlesBtn.addEventListener("click", () => refreshLiveCandlesDirect());
+}
+
+const bindToggle = (id, key) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener("click", () => {
+    tvOpts[key] = !tvOpts[key];
+    el.classList.toggle("btn-active", tvOpts[key]);
+    renderMtfAnalysis();
+  });
+};
+bindToggle("tv-toggle-ema20", "ema20");
+bindToggle("tv-toggle-ema50", "ema50");
+bindToggle("tv-toggle-sr", "sr");
+
+const zoomChart = (factor) => {
+  if (!tvChart) return;
+  const ts = tvChart.timeScale();
+  const r = ts.getVisibleLogicalRange();
+  if (!r) return;
+  const span = Math.max(8, (r.to - r.from) * factor);
+  ts.setVisibleLogicalRange({ from: r.to - span, to: r.to });
+};
+const zIn = document.getElementById("tv-zoom-in");
+const zOut = document.getElementById("tv-zoom-out");
+const zRes = document.getElementById("tv-zoom-reset");
+if (zIn) zIn.addEventListener("click", () => zoomChart(0.7));
+if (zOut) zOut.addEventListener("click", () => zoomChart(1.4));
+if (zRes) zRes.addEventListener("click", () => {
+  if (!tvChart) return;
+  tvChart.timeScale().fitContent();
+  tvChart.priceScale("right").applyOptions({ autoScale: true });
+});
+
 // Auto-start immediately on load — zero manual steps!
+// Note: keeps clean interbank Yahoo FX candles initially; refreshes live sanitized spot every 60s
 loadDashboard(false);
+setInterval(() => refreshLiveCandlesDirect(), 60000);
 
 </script>
 </body>
