@@ -1066,6 +1066,127 @@ a.news-title:hover {
   color: #ffffff;
 }
 
+/* Macro Pulse Modules: Yields/VIX + Leading Indicators (PMI/Claims/COT) */
+.pulse-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pulse-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.yield-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sub-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sub-box-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.spread-big {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.yield-pair-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.yield-pair-line strong {
+  color: var(--text);
+}
+
+.vix-scale-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--strong) 0%, var(--strong) 25%, var(--neutral) 45%, var(--weak) 75%, var(--weak) 100%);
+  opacity: 0.85;
+  margin: 6px 0 4px;
+}
+
+.vix-marker {
+  position: absolute;
+  top: -3px;
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--bg-elevated);
+  transform: translateX(-50%);
+}
+
+.vix-zones {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.pmi-bar-wrap {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  flex: 1;
+}
+
+.pmi-50-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1.5px;
+  background: var(--text-muted);
+  z-index: 2;
+}
+
+.cot-split-track {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.cot-long-fill {
+  background: var(--strong);
+  height: 100%;
+}
+
+.cot-short-fill {
+  background: var(--weak);
+  height: 100%;
+}
+
 .hidden {
   display: none !important;
 }
@@ -1073,7 +1194,8 @@ a.news-title:hover {
 /* Responsive */
 @media (max-width: 1120px) {
   .hero-grid,
-  .history-grid {
+  .history-grid,
+  .pulse-grid {
     grid-template-columns: 1fr;
   }
   .dual-grid {
@@ -1086,6 +1208,12 @@ a.news-title:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .settings-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .yield-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -1335,6 +1463,45 @@ a.news-title:hover {
       </article>
     </section>
 
+    <!-- Market Pulse: 1) Yield Spreads & VIX  |  2) Leading Indicators (PMI, Jobless Claims, COT) -->
+    <section class="section-bar" aria-label="Anleihe-Spreads, Risk-Sentiment und Frühindikatoren">
+      <div>
+        <h2 class="section-heading">Anleihe-Spreads, VIX &amp; Frühindikatoren (PMI · Claims · COT)</h2>
+        <p class="section-sub">Tägliche Zinserwartungs-Spreads, Risk-On/Risk-Off-Stimmung, Einkaufsmanagerindizes und institutionelle EUR-Positionierung.</p>
+      </div>
+    </section>
+
+    <section class="pulse-grid" aria-label="Yield Spreads, VIX und Frühindikatoren">
+      <!-- Card 1: DE vs US 2Y/10Y Yield Spreads + VIX -->
+      <article class="panel panel-pad pulse-stack">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div>
+            <div class="eyebrow">Anleihemärkte &amp; Risk-Sentiment</div>
+            <h3 class="panel-title">DE vs. US Yield Spreads (2Y / 10Y) &amp; VIX</h3>
+          </div>
+          <span id="yield-asof" class="stance-chip mono">—</span>
+        </div>
+
+        <div class="yield-grid" id="yield-spreads-box"></div>
+        <div class="sub-box" id="vix-box"></div>
+      </article>
+
+      <!-- Card 2: Leading Indicators (PMI + US Jobless Claims + CFTC COT EUR) -->
+      <article class="panel panel-pad pulse-stack">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div>
+            <div class="eyebrow">Frühindikatoren &amp; Positionierung</div>
+            <h3 class="panel-title">PMI · US Jobless Claims · CFTC COT (EUR)</h3>
+          </div>
+          <span id="pmi-period-badge" class="stance-chip mono">Nov 2026</span>
+        </div>
+
+        <div class="sub-box" id="pmi-box"></div>
+        <div class="sub-box" id="claims-box"></div>
+        <div class="sub-box" id="cot-box"></div>
+      </article>
+    </section>
+
     <!-- Main Section: Strength List EUR & USD -->
     <section class="section-bar" aria-label="Kennzahlen-Filter">
       <div>
@@ -1481,6 +1648,26 @@ a.news-title:hover {
         </div>
       </div>
     </details>
+
+    <!-- Standalone Export Modal -->
+    <div id="export-modal" class="hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:999; display:flex; align-items:center; justify-content:center; padding:16px;">
+      <div class="panel panel-pad" style="max-width:680px; width:100%; max-height:90vh; overflow:auto; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+          <h3 style="margin:0; font-size:16px;">Standalone-Page für deinen Browser / GitHub Pages</h3>
+          <button id="btn-close-export" type="button" class="btn">Schließen</button>
+        </div>
+        <p style="margin:0; font-size:12.5px; color:var(--text-secondary); line-height:1.5;">
+          Kopiere den kompletten Code mit 1 Klick und füge ihn entweder lokal in eine Datei <strong>eurusd.html</strong> ein (Doppelklick öffnet im Browser) oder direkt auf GitHub Pages:
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button id="btn-copy-html" type="button" class="btn btn-primary">Kompletten HTML-Code kopieren</button>
+          <a href="https://github.com/thevmair/eurusd-dashboard/edit/main/index.html" target="_blank" rel="noopener noreferrer" class="btn">1. Auf GitHub aktualisieren (index.html)</a>
+          <a href="https://thevmair.github.io/eurusd-dashboard/" target="_blank" rel="noopener noreferrer" class="btn">2. Live-Seite öffnen</a>
+        </div>
+        <div id="copy-status" style="font-size:12px; color:var(--strong); min-height:18px;"></div>
+        <textarea id="export-textarea" readonly rows="8" style="width:100%; font-family:var(--font-mono); font-size:11px; background:var(--bg); color:var(--text-secondary); border:1px solid var(--border); border-radius:6px; padding:8px;"></textarea>
+      </div>
+    </div>
 
   </main>
 
@@ -2181,6 +2368,163 @@ function renderHistoryCharts() {
   document.getElementById("gdp-footer").innerHTML = `<span>EUR Q3: <strong class="mono">+${lastEurG.toFixed(1)}% QoQ</strong></span><span>USD Q3: <strong class="mono">+${lastUsdG.toFixed(1)}% ann.</strong></span>`;
 }
 
+function renderMarketPulse() {
+  const mc = state.marketContext;
+  if (!mc) return;
+
+  // 1. Yield Spreads (2Y & 10Y)
+  const y = mc.yields;
+  document.getElementById("yield-asof").textContent = y.asOf || "Aktuell";
+  const sp2 = Math.round((y.de2y - y.us2y) * 100);
+  const sp10 = Math.round((y.de10y - y.us10y) * 100);
+
+  const renderSpreadBox = (title, deVal, usVal, spBps) => {
+    const cls = spBps <= -30 ? "weak" : spBps >= 30 ? "strong" : "neutral";
+    const biasLbl = spBps < 0 ? "USD Vorteil" : spBps > 0 ? "EUR Vorteil" : "Parität";
+    const col = cls === "weak" ? "var(--weak)" : cls === "strong" ? "var(--strong)" : "var(--neutral)";
+    return `
+      <div class="sub-box">
+        <div class="sub-box-top">
+          <span>${title}</span>
+          <span class="status-pill ${cls}" style="padding:2px 6px; font-size:10.5px;">${biasLbl}</span>
+        </div>
+        <div class="spread-big mono" style="color:${col};">${spBps > 0 ? "+" : ""}${spBps} bps</div>
+        <div class="yield-pair-line mono">
+          <span>EUR/DE: <strong>${Number(deVal).toFixed(2)}%</strong></span>
+          <span>US: <strong>${Number(usVal).toFixed(2)}%</strong></span>
+        </div>
+      </div>
+    `;
+  };
+
+  document.getElementById("yield-spreads-box").innerHTML =
+    renderSpreadBox("2Y Spread (Zinserwartung)", y.de2y, y.us2y, sp2) +
+    renderSpreadBox("10Y Spread (Langfrist-Zins)", y.de10y, y.us10y, sp10);
+
+  // 2. VIX Risk-Sentiment
+  const v = mc.vix;
+  const vVal = Number(v.value);
+  const vDiff = Number((vVal - Number(v.previous)).toFixed(2));
+  let vCls = "neutral", vTag = "Neutral", vHint = "Ausgeglichenes Risiko-Umfeld ohne klaren Safe-Haven-Impuls.";
+  if (vVal < 16) {
+    vCls = "strong";
+    vTag = "Risk-On (EUR-freundlich)";
+    vHint = "Niedrige Aktien-Volatilität begünstigt Risiko-Währungen wie den EUR.";
+  } else if (vVal >= 22) {
+    vCls = "weak";
+    vTag = vVal >= 28 ? "Starkes Risk-Off (USD Safe Haven)" : "Risk-Off (USD-freundlich)";
+    vHint = "Hohe Volatilität treibt Kapital in den US-Dollar als sicheren Hafen → Druck auf EUR/USD.";
+  }
+  const vPct = Math.max(2, Math.min(98, ((vVal - 10) / 30) * 100));
+  document.getElementById("vix-box").innerHTML = `
+    <div class="sub-box-top">
+      <strong style="color:var(--text); font-size:12.5px;">CBOE VIX · Risk-Sentiment</strong>
+      <span class="status-pill ${vCls}"><span class="status-dot"></span>${vTag}</span>
+    </div>
+    <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px;">
+      <div class="mono" style="font-size:22px; font-weight:700; color:var(--text);">${vVal.toFixed(2)}</div>
+      <div class="mono" style="font-size:11.5px; color:var(--text-secondary);">Vortag: ${Number(v.previous).toFixed(2)} (${vDiff >= 0 ? "+" : ""}${vDiff.toFixed(2)})</div>
+    </div>
+    <div class="vix-scale-track">
+      <div class="vix-marker" style="left:${vPct.toFixed(1)}%;"></div>
+    </div>
+    <div class="vix-zones mono">
+      <span>10 (Risk-On)</span>
+      <span>16</span>
+      <span>22 (Risk-Off)</span>
+      <span>40+</span>
+    </div>
+    <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${vHint}</div>
+  `;
+
+  // 3. PMI Comparison (>50 Expansion)
+  const p = mc.pmi;
+  document.getElementById("pmi-period-badge").textContent = p.period || "Aktuell";
+  const pmiPct = (val) => Math.max(4, Math.min(96, ((Number(val) - 40) / 20) * 100));
+  const pmiGap = (Number(p.eurComposite) - Number(p.usdComposite)).toFixed(1);
+  document.getElementById("pmi-box").innerHTML = `
+    <div class="sub-box-top">
+      <strong style="color:var(--text); font-size:12.5px;">PMI Einkaufsmanagerindizes (&gt;50 = Wachstum)</strong>
+      <span class="mono" style="color:${Number(pmiGap) < 0 ? 'var(--weak)' : 'var(--strong)'}; font-weight:600;">Spread ${pmiGap > 0 ? "+" : ""}${pmiGap} Pkt.</span>
+    </div>
+    <div class="cat-bar-row mono" style="margin-top:2px;">
+      <span class="lbl">EUR</span>
+      <div class="pmi-bar-wrap">
+        <div class="pmi-50-mark"></div>
+        <div class="bar-fill" style="width:${pmiPct(p.eurComposite).toFixed(1)}%; background:var(--eur);"></div>
+      </div>
+      <strong class="val" style="width:36px;">${Number(p.eurComposite).toFixed(1)}</strong>
+    </div>
+    <div class="cat-bar-row mono">
+      <span class="lbl">USD</span>
+      <div class="pmi-bar-wrap">
+        <div class="pmi-50-mark"></div>
+        <div class="bar-fill" style="width:${pmiPct(p.usdComposite).toFixed(1)}%; background:var(--strong);"></div>
+      </div>
+      <strong class="val" style="width:36px;">${Number(p.usdComposite).toFixed(1)}</strong>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-top:2px;">
+      <span>EUR Industrie: <strong class="mono" style="color:var(--text-secondary);">${p.eurManufacturing}</strong></span>
+      <span>US Industrie: <strong class="mono" style="color:var(--text-secondary);">${p.usdManufacturing}</strong> · Dienste: <strong class="mono" style="color:var(--text-secondary);">${p.usdServices}</strong></span>
+    </div>
+  `;
+
+  // 4. US Weekly Initial Jobless Claims
+  const jc = mc.joblessClaims;
+  const jcStrong = Number(jc.actual) <= Number(jc.forecast);
+  document.getElementById("claims-box").innerHTML = `
+    <div class="sub-box-top">
+      <strong style="color:var(--text); font-size:12.5px;">US Initial Jobless Claims (wöchentlich)</strong>
+      <span class="status-pill ${jcStrong ? 'strong' : 'weak'}" style="padding:2px 7px; font-size:11px;">${jcStrong ? 'USD Stark' : 'USD Schwach'}</span>
+    </div>
+    <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px;">
+      <div class="mono" style="font-size:20px; font-weight:700; color:var(--text);">${jc.actual}K</div>
+      <div class="mono" style="font-size:11.5px; color:var(--text-secondary);">Prognose: ${jc.forecast}K · Vorher: ${jc.previous}K</div>
+    </div>
+    <div style="font-size:11px; color:var(--text-muted);">${jc.period} · Unter 200K signalisiert angespannten US-Arbeitsmarkt (weniger Erstanträge = stärkerer USD).</div>
+  `;
+
+  // 5. CFTC COT Euro FX Futures Positioning
+  const cot = mc.cot;
+  const levTotal = (cot.levLong + cot.levShort) || 1;
+  const levLongPct = Math.round((cot.levLong / levTotal) * 100);
+  const levNet = cot.levLong - cot.levShort;
+
+  const assetTotal = (cot.assetLong + cot.assetShort) || 1;
+  const assetLongPct = Math.round((cot.assetLong / assetTotal) * 100);
+  const assetNet = cot.assetLong - cot.assetShort;
+
+  const fmtK = (n) => `${n >= 0 ? "+" : ""}${(n / 1000).toFixed(1)}K`;
+  document.getElementById("cot-box").innerHTML = `
+    <div class="sub-box-top">
+      <strong style="color:var(--text); font-size:12.5px;">CFTC COT-Report · EUR Futures (CME)</strong>
+      <span class="mono">Stand ${cot.date} · OI ${(cot.openInterest / 1000).toFixed(0)}K</span>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:7px; margin-top:2px;">
+      <div>
+        <div class="prob-label-row" style="font-size:11.5px; margin-bottom:3px;">
+          <span>Hedgefonds (Leveraged Funds)</span>
+          <strong class="mono" style="color:${levNet >= 0 ? 'var(--strong)' : 'var(--weak)'};">Netto ${fmtK(levNet)} (${levLongPct}% Long)</strong>
+        </div>
+        <div class="cot-split-track">
+          <div class="cot-long-fill" style="width:${levLongPct}%;"></div>
+          <div class="cot-short-fill" style="width:${100 - levLongPct}%;"></div>
+        </div>
+      </div>
+      <div>
+        <div class="prob-label-row" style="font-size:11.5px; margin-bottom:3px;">
+          <span>Asset Manager (Institutionelle)</span>
+          <strong class="mono" style="color:${assetNet >= 0 ? 'var(--strong)' : 'var(--weak)'};">Netto ${fmtK(assetNet)} (${assetLongPct}% Long)</strong>
+        </div>
+        <div class="cot-split-track">
+          <div class="cot-long-fill" style="width:${assetLongPct}%;"></div>
+          <div class="cot-short-fill" style="width:${100 - assetLongPct}%;"></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderAll() {
   if (!state) return;
   document.getElementById("scenario-banner").classList.toggle("visible", scenarioMode);
@@ -2191,6 +2535,7 @@ function renderAll() {
 
   renderHero();
   renderHistoryCharts();
+  renderMarketPulse();
   renderTables();
   renderCalendar();
   renderNews();
@@ -2222,7 +2567,7 @@ function resetCountdown(seconds) {
 
 
 // Standalone Browser Live Fetch (loads ./data.json on GitHub Pages + live CORS APIs)
-const EMBEDDED_SNAPSHOT = {"meta": {"timestamp": "25.11.2026 22:18:42", "spotRate": 1.0935, "ecbRefRate": 1.0935, "autoRefreshSeconds": 600, "liveMode": true}, "sources": [{"label": "ForexFactory (47 Events)", "status": "ok"}, {"label": "EZB Data Portal", "status": "ok"}, {"label": "FRED (Fed/BLS/BEA)", "status": "ok"}, {"label": "Eurostat API", "status": "ok"}, {"label": "FedWatch / Zins-Odds", "status": "ok"}, {"label": "Fed & EZB News RSS", "status": "ok"}], "centralBanks": {"EUR": {"name": "Europäische Zentralbank (EZB)", "depositRate": 2.5, "mainRefiRate": 2.65, "marginalRate": 2.9, "nextMeeting": "December 17, 2026", "probabilities": {"hike": 90.0, "hold": 10.0, "cut": 0.0}}, "USD": {"name": "Federal Reserve (Fed)", "targetLow": 3.75, "targetHigh": 4.0, "midRate": 3.875, "effectiveRate": 3.88, "nextMeeting": "December 9, 2026", "probabilities": {"hike": 98.0, "hold": 2.0, "cut": 0.0}}}, "weights": {"rates": 35, "inflation": 25, "labor": 20, "growth": 20}, "indicators": [{"id": "eur_rate", "ccy": "EUR", "category": "rates", "name": "EZB Leitzins (Einlagenfazilität)", "period": "2026-11-25", "actual": 2.5, "forecast": 2.5, "previous": 2.5, "unit": "%", "direction": "higher_strong", "benchmark": 3.0, "note": "Live EZB DFR · Hauptrefi 2,65%, Spitzenrefi 2,90%"}, {"id": "eur_hike_prob", "ccy": "EUR", "category": "rates", "name": "ECB-Watch Zinserhöhung (Dez)", "period": "17.12.2026", "actual": 90.0, "forecast": 50.0, "previous": 75.0, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Marktpreise für +25 bps auf 2,75%"}, {"id": "eur_gdp", "ccy": "EUR", "category": "growth", "name": "GDP / BIP Eurozone (QoQ)", "period": "2026-Q3", "actual": 0.4, "forecast": 0.4, "previous": 0.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.4, "note": "Live Eurostat Quartalswachstum (YoY +1,3%)"}, {"id": "eur_cpi", "ccy": "EUR", "category": "inflation", "name": "CPI / HVPI Gesamt (YoY)", "period": "Okt 2026", "actual": 4.0, "forecast": 3.9, "previous": 3.8, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Eurostat HVPI deutlich über 2%-Ziel → hawkish"}, {"id": "eur_core_cpi", "ccy": "EUR", "category": "inflation", "name": "Core CPI / Kern-HVPI (YoY)", "period": "Okt 2026", "actual": 2.6, "forecast": 2.5, "previous": 2.5, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Kerninflation ohne Energie & Lebensmittel"}, {"id": "eur_ppi", "ccy": "EUR", "category": "inflation", "name": "PPI / Erzeugerpreise (PCI-Äquiv., MoM)", "period": "Aktuell", "actual": 1.9, "forecast": 1.5, "previous": 1.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.3, "note": "Eurostat Erzeugerpreise · vorgelagerter Preisdruck"}, {"id": "eur_unemp", "ccy": "EUR", "category": "labor", "name": "Arbeitslosenrate Eurozone", "period": "Sep 2026", "actual": 6.5, "forecast": 6.5, "previous": 6.5, "unit": "%", "direction": "lower_strong", "benchmark": 6.2, "note": "Eurostat saisonbereinigt (über Vorjahr 6,3%)"}, {"id": "usd_rate", "ccy": "USD", "category": "rates", "name": "Fed Leitzins (Mittelwert)", "period": "Aktuell", "actual": 3.88, "forecast": 3.88, "previous": 3.88, "unit": "%", "direction": "higher_strong", "benchmark": 3.0, "note": "Live FRED Target Range 3,75%–4,00% (+138 bps Carry)"}, {"id": "usd_hike_prob", "ccy": "USD", "category": "rates", "name": "CME FedWatch Zinserhöhung (Dez)", "period": "09.12.2026", "actual": 98.0, "forecast": 50.0, "previous": 82.4, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Live Fed-Futures Wahrscheinlichkeit für +25 bps"}, {"id": "usd_gdp", "ccy": "USD", "category": "growth", "name": "US GDP (QoQ annualisiert)", "period": "2026-Q3", "actual": 4.3, "forecast": 3.4, "previous": 2.2, "unit": "%", "direction": "higher_strong", "benchmark": 2.2, "note": "Live FRED/BEA Real GDP — stark aufwärts revidiert"}, {"id": "usd_cpi", "ccy": "USD", "category": "inflation", "name": "US CPI (MoM)", "period": "Okt 2026", "actual": 0.4, "forecast": 0.3, "previous": 0.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.2, "note": "Live FRED/BLS Verbraucherpreise (Core +0,3% MoM)"}, {"id": "usd_pce", "ccy": "USD", "category": "inflation", "name": "US Core PCE (PCI, YoY)", "period": "Okt 2026", "actual": 3.3, "forecast": 3.2, "previous": 3.1, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Live FRED/BEA Core PCE — Fed-Hauptinflationsmaß"}, {"id": "usd_unemp", "ccy": "USD", "category": "labor", "name": "US Arbeitslosenrate", "period": "Okt 2026", "actual": 4.1, "forecast": 4.2, "previous": 4.2, "unit": "%", "direction": "lower_strong", "benchmark": 4.3, "note": "Live FRED/BLS — robuster US-Arbeitsmarkt"}, {"id": "usd_nfp", "ccy": "USD", "category": "labor", "name": "US NFP (Non-Farm Payrolls)", "period": "Okt 2026", "actual": 165, "forecast": 65, "previous": 60, "unit": "K", "direction": "higher_strong", "benchmark": 120, "note": "Live FRED/BLS monatlicher Stellenaufbau (+100K Beat)"}], "calendar": [{"date": "Mo 23.11", "time": "09:15", "ccy": "EUR", "impact": "Medium", "title": "French Flash Manufacturing PMI", "actual": "Offen", "forecast": "49.8", "previous": "49.3", "sortKey": "2026-11-23T03:15:00-05:00"}, {"date": "Mo 23.11", "time": "09:15", "ccy": "EUR", "impact": "Medium", "title": "French Flash Services PMI", "actual": "Offen", "forecast": "47.4", "previous": "48.4", "sortKey": "2026-11-23T03:15:00-05:00"}, {"date": "Mo 23.11", "time": "09:30", "ccy": "EUR", "impact": "Medium", "title": "German Flash Manufacturing PMI", "actual": "Offen", "forecast": "54.1", "previous": "54.2", "sortKey": "2026-11-23T03:30:00-05:00"}, {"date": "Mo 23.11", "time": "09:30", "ccy": "EUR", "impact": "Medium", "title": "German Flash Services PMI", "actual": "Offen", "forecast": "52.4", "previous": "51.7", "sortKey": "2026-11-23T03:30:00-05:00"}, {"date": "Mo 23.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Flash Manufacturing PMI", "actual": "Offen", "forecast": "52.7", "previous": "52.4", "sortKey": "2026-11-23T04:00:00-05:00"}, {"date": "Mo 23.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Flash Services PMI", "actual": "Offen", "forecast": "51.8", "previous": "51.7", "sortKey": "2026-11-23T04:00:00-05:00"}, {"date": "Mo 23.11", "time": "15:45", "ccy": "USD", "impact": "Medium", "title": "Flash Manufacturing PMI", "actual": "Offen", "forecast": "54.5", "previous": "56.0", "sortKey": "2026-11-23T09:45:00-05:00"}, {"date": "Mo 23.11", "time": "15:45", "ccy": "USD", "impact": "Medium", "title": "Flash Services PMI", "actual": "Offen", "forecast": "55.6", "previous": "57.9", "sortKey": "2026-11-23T09:45:00-05:00"}, {"date": "Mo 23.11", "time": "22:00", "ccy": "USD", "impact": "Low", "title": "FOMC Member Williams Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-23T16:00:00-05:00"}, {"date": "Di 24.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "German ifo Business Climate", "actual": "Offen", "forecast": "90.5", "previous": "90.2", "sortKey": "2026-11-24T04:00:00-05:00"}, {"date": "Di 24.11", "time": "14:15", "ccy": "USD", "impact": "Low", "title": "ADP Weekly Employment Change", "actual": "Offen", "forecast": "—", "previous": "23.8K", "sortKey": "2026-11-24T08:15:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "EUR", "impact": "Low", "title": "Belgian NBB Business Climate", "actual": "Offen", "forecast": "-9.4", "previous": "-9.8", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "USD", "impact": "Low", "title": "HPI m/m", "actual": "Offen", "forecast": "0.2%", "previous": "0.3%", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "USD", "impact": "Low", "title": "S&P/CS Composite-20 HPI y/y", "actual": "Offen", "forecast": "2.7%", "previous": "2.7%", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "16:00", "ccy": "USD", "impact": "Medium", "title": "CB Consumer Confidence", "actual": "Offen", "forecast": "92.4", "previous": "91.7", "sortKey": "2026-11-24T10:00:00-05:00"}, {"date": "Di 24.11", "time": "16:00", "ccy": "USD", "impact": "Low", "title": "Richmond Manufacturing Index", "actual": "Offen", "forecast": "-2", "previous": "-2", "sortKey": "2026-11-24T10:00:00-05:00"}, {"date": "Di 24.11", "time": "22:30", "ccy": "USD", "impact": "Low", "title": "API Weekly Statistical Bulletin", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-24T16:30:00-05:00"}, {"date": "Mi 25.11", "time": "08:00", "ccy": "EUR", "impact": "Low", "title": "German Final GDP q/q", "actual": "Offen", "forecast": "0.2%", "previous": "0.2%", "sortKey": "2026-11-25T02:00:00-05:00"}, {"date": "Mi 25.11", "time": "11:32", "ccy": "EUR", "impact": "Low", "title": "German 10-y Bond Auction", "actual": "Offen", "forecast": "—", "previous": "3.37|1.1", "sortKey": "2026-11-25T05:32:00-05:00"}, {"date": "Mi 25.11", "time": "13:25", "ccy": "USD", "impact": "Low", "title": "FOMC Member Bowman Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-25T07:25:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "High", "title": "Core PCE Price Index m/m", "actual": "Offen", "forecast": "0.3%", "previous": "0.3%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "High", "title": "Prelim GDP q/q", "actual": "Offen", "forecast": "3.5%", "previous": "3.4%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Medium", "title": "Prelim GDP Price Index q/q", "actual": "Offen", "forecast": "2.3%", "previous": "2.3%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Core Durable Goods Orders m/m", "actual": "Offen", "forecast": "0.5%", "previous": "0.5%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Durable Goods Orders m/m", "actual": "Offen", "forecast": "0.7%", "previous": "1.8%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Personal Income m/m", "actual": "Offen", "forecast": "0.4%", "previous": "0.2%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Personal Spending m/m", "actual": "Offen", "forecast": "0.4%", "previous": "0.5%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Unemployment Claims", "actual": "Offen", "forecast": "201K", "previous": "203K", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "16:00", "ccy": "USD", "impact": "Low", "title": "New Home Sales", "actual": "Offen", "forecast": "650K", "previous": "676K", "sortKey": "2026-11-25T10:00:00-05:00"}, {"date": "Mi 25.11", "time": "16:30", "ccy": "USD", "impact": "Low", "title": "Crude Oil Inventories", "actual": "Offen", "forecast": "2.0M", "previous": "3.4M", "sortKey": "2026-11-25T10:30:00-05:00"}, {"date": "Mi 25.11", "time": "18:00", "ccy": "USD", "impact": "Low", "title": "Natural Gas Storage", "actual": "Offen", "forecast": "-19B", "previous": "20B", "sortKey": "2026-11-25T12:00:00-05:00"}, {"date": "Mi 25.11", "time": "20:00", "ccy": "USD", "impact": "Low", "title": "Beige Book", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-25T14:00:00-05:00"}, {"date": "Do 26.11", "time": "08:00", "ccy": "EUR", "impact": "Low", "title": "German GfK Consumer Climate", "actual": "Offen", "forecast": "-29.4", "previous": "-30.8", "sortKey": "2026-11-26T02:00:00-05:00"}, {"date": "Do 26.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "M3 Money Supply y/y", "actual": "Offen", "forecast": "3.5%", "previous": "3.5%", "sortKey": "2026-11-26T04:00:00-05:00"}, {"date": "Do 26.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Private Loans y/y", "actual": "Offen", "forecast": "3.2%", "previous": "3.1%", "sortKey": "2026-11-26T04:00:00-05:00"}, {"date": "Do 26.11", "time": "13:30", "ccy": "EUR", "impact": "Low", "title": "ECB Monetary Policy Meeting Accounts", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T07:30:00-05:00"}, {"date": "Do 26.11", "time": "14:00", "ccy": "USD", "impact": "Holiday", "title": "Bank Holiday", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T08:00:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Consumer Spending m/m", "actual": "Offen", "forecast": "0.1%", "previous": "-0.5%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Final Private Payrolls q/q", "actual": "Offen", "forecast": "-0.1%", "previous": "-0.1%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Prelim CPI m/m", "actual": "Offen", "forecast": "-0.2%", "previous": "0.4%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Prelim GDP q/q", "actual": "Offen", "forecast": "-0.1%", "previous": "-0.1%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "09:00", "ccy": "EUR", "impact": "Low", "title": "Spanish Flash CPI y/y", "actual": "Offen", "forecast": "4.7%", "previous": "4.9%", "sortKey": "2026-11-27T03:00:00-05:00"}, {"date": "Fr 27.11", "time": "09:55", "ccy": "EUR", "impact": "Low", "title": "German Unemployment Change", "actual": "Offen", "forecast": "5K", "previous": "4K", "sortKey": "2026-11-27T03:55:00-05:00"}, {"date": "Fr 27.11", "time": "11:33", "ccy": "EUR", "impact": "Low", "title": "Italian 10-y Bond Auction", "actual": "Offen", "forecast": "—", "previous": "4.49|1.6", "sortKey": "2026-11-27T05:33:00-05:00"}, {"date": "Fr 27.11", "time": "13:40", "ccy": "EUR", "impact": "Low", "title": "German Buba President Nagel Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-27T07:40:00-05:00"}, {"date": "Fr 27.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Goods Trade Balance", "actual": "Offen", "forecast": "-135.9B", "previous": "-134.9B", "sortKey": "2026-11-27T08:30:00-05:00"}, {"date": "Fr 27.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Prelim Wholesale Inventories m/m", "actual": "Offen", "forecast": "0.5%", "previous": "0.6%", "sortKey": "2026-11-27T08:30:00-05:00"}], "news": [{"date": "24 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026", "detail": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261124a.htm"}, {"date": "25 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "ECB and Sveriges Riksbank conclude agreement for Sweden to join T2", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261125_1~6333a90f3a.en.html"}, {"date": "18 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Federal Open Market Committee, October 27-28, 2026", "detail": "Minutes of the Federal Open Market Committee, October 27-28, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm"}, {"date": "25 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Card payments edge past cash in shops; euro area consumers want both", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261125~26d1ade228.en.html"}, {"date": "12 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027", "detail": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"}, {"date": "24 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Boris Vujčić: Resilience in an age of shocks: lessons from central and eastern Europe", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261124~17928e5456.en.html"}, {"date": "28 Oct 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Federal Reserve issues FOMC statement", "detail": "Federal Reserve issues FOMC statement", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm"}, {"date": "23 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Philip R. Lane: Climate change and monetary policy", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261123~b5816801a0.en.pdf"}, {"date": "13 Oct 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Board's discount rate meetings on August 17, September 9, and September 16, 2026", "detail": "Minutes of the Board's discount rate meetings on August 17, September 9, and September 16, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261013a.htm"}, {"date": "23 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "ECB expands acceptance of DLT-based assets as eligible Eurosystem collateral", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261123~76b6f57b74.en.html"}], "history": {"cpi": {"labels": ["Mai 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26"], "eur": [2.4, 2.6, 2.9, 3.2, 3.8, 4.0], "usd": [2.9, 3.0, 3.0, 3.0, 3.1, 3.3], "usd_cpi_mom": [0.2, 0.3, 0.3, 0.4, 0.6, 0.4]}, "nfp": {"labels": ["Mai 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26"], "usd_nfp": [142, 128, 114, 72, 60, 165], "eur_unemp": [6.2, 6.3, 6.4, 6.4, 6.5, 6.5], "usd_unemp": [4.0, 4.1, 4.1, 4.1, 4.2, 4.1]}, "gdp": {"labels": ["Q2 25", "Q3 25", "Q4 25", "Q1 26", "Q2 26", "Q3 26"], "eur": [0.0, 0.3, 0.2, 0.0, 0.6, 0.4], "usd": [2.4, 2.6, 2.1, 1.8, 2.2, 4.3]}}};
+const EMBEDDED_SNAPSHOT = {"meta": {"timestamp": "26.11.2026 09:59:40", "spotRate": 1.0935, "ecbRefRate": 1.0935, "autoRefreshSeconds": 600, "liveMode": true}, "sources": [{"label": "ForexFactory (48 Events)", "status": "ok"}, {"label": "EZB Rates & Yield Curve", "status": "ok"}, {"label": "FRED (Fed/BLS/BEA/VIX)", "status": "ok"}, {"label": "Eurostat API", "status": "ok"}, {"label": "CFTC COT EUR Futures", "status": "ok"}, {"label": "FedWatch / Zins-Odds", "status": "ok"}, {"label": "Fed & EZB News RSS", "status": "ok"}], "centralBanks": {"EUR": {"name": "Europäische Zentralbank (EZB)", "depositRate": 2.5, "mainRefiRate": 2.65, "marginalRate": 2.9, "nextMeeting": "December 17, 2026", "probabilities": {"hike": 87.0, "hold": 13.0, "cut": 0.0}}, "USD": {"name": "Federal Reserve (Fed)", "targetLow": 3.75, "targetHigh": 4.0, "midRate": 3.875, "effectiveRate": 3.88, "nextMeeting": "December 9, 2026", "probabilities": {"hike": 96.0, "hold": 4.0, "cut": 0.0}}}, "weights": {"rates": 35, "inflation": 25, "labor": 20, "growth": 20}, "indicators": [{"id": "eur_rate", "ccy": "EUR", "category": "rates", "name": "EZB Leitzins (Einlagenfazilität)", "period": "2026-11-25", "actual": 2.5, "forecast": 2.5, "previous": 2.5, "unit": "%", "direction": "higher_strong", "benchmark": 3.0, "note": "Live EZB DFR · Hauptrefi 2,65%, Spitzenrefi 2,90%"}, {"id": "eur_hike_prob", "ccy": "EUR", "category": "rates", "name": "ECB-Watch Zinserhöhung (Dez)", "period": "17.12.2026", "actual": 87.0, "forecast": 50.0, "previous": 75.0, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Marktpreise für +25 bps auf 2,75%"}, {"id": "eur_gdp", "ccy": "EUR", "category": "growth", "name": "GDP / BIP Eurozone (QoQ)", "period": "2026-Q3", "actual": 0.4, "forecast": 0.4, "previous": 0.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.4, "note": "Live Eurostat Quartalswachstum (YoY +1,3%)"}, {"id": "eur_cpi", "ccy": "EUR", "category": "inflation", "name": "CPI / HVPI Gesamt (YoY)", "period": "Okt 2026", "actual": 4.0, "forecast": 3.9, "previous": 3.8, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Eurostat HVPI deutlich über 2%-Ziel → hawkish"}, {"id": "eur_core_cpi", "ccy": "EUR", "category": "inflation", "name": "Core CPI / Kern-HVPI (YoY)", "period": "Okt 2026", "actual": 2.6, "forecast": 2.5, "previous": 2.5, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Kerninflation ohne Energie & Lebensmittel"}, {"id": "eur_ppi", "ccy": "EUR", "category": "inflation", "name": "PPI / Erzeugerpreise (PCI-Äquiv., MoM)", "period": "Aktuell", "actual": 1.9, "forecast": 1.5, "previous": 1.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.3, "note": "Eurostat Erzeugerpreise · vorgelagerter Preisdruck"}, {"id": "eur_unemp", "ccy": "EUR", "category": "labor", "name": "Arbeitslosenrate Eurozone", "period": "Sep 2026", "actual": 6.5, "forecast": 6.5, "previous": 6.5, "unit": "%", "direction": "lower_strong", "benchmark": 6.2, "note": "Eurostat saisonbereinigt (über Vorjahr 6,3%)"}, {"id": "usd_rate", "ccy": "USD", "category": "rates", "name": "Fed Leitzins (Mittelwert)", "period": "Aktuell", "actual": 3.88, "forecast": 3.88, "previous": 3.88, "unit": "%", "direction": "higher_strong", "benchmark": 3.0, "note": "Live FRED Target Range 3,75%–4,00% (+138 bps Carry)"}, {"id": "usd_hike_prob", "ccy": "USD", "category": "rates", "name": "CME FedWatch Zinserhöhung (Dez)", "period": "09.12.2026", "actual": 96.0, "forecast": 50.0, "previous": 82.4, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Live Fed-Futures Wahrscheinlichkeit für +25 bps"}, {"id": "usd_gdp", "ccy": "USD", "category": "growth", "name": "US GDP (QoQ annualisiert)", "period": "2026-Q3", "actual": 4.3, "forecast": 3.4, "previous": 2.2, "unit": "%", "direction": "higher_strong", "benchmark": 2.2, "note": "Live FRED/BEA Real GDP — stark aufwärts revidiert"}, {"id": "usd_cpi", "ccy": "USD", "category": "inflation", "name": "US CPI (MoM)", "period": "Okt 2026", "actual": 0.4, "forecast": 0.3, "previous": 0.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.2, "note": "Live FRED/BLS Verbraucherpreise (Core +0,3% MoM)"}, {"id": "usd_pce", "ccy": "USD", "category": "inflation", "name": "US Core PCE (PCI, YoY)", "period": "Okt 2026", "actual": 3.3, "forecast": 3.2, "previous": 3.1, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Live FRED/BEA Core PCE — Fed-Hauptinflationsmaß"}, {"id": "usd_unemp", "ccy": "USD", "category": "labor", "name": "US Arbeitslosenrate", "period": "Okt 2026", "actual": 4.1, "forecast": 4.2, "previous": 4.2, "unit": "%", "direction": "lower_strong", "benchmark": 4.3, "note": "Live FRED/BLS — robuster US-Arbeitsmarkt"}, {"id": "usd_nfp", "ccy": "USD", "category": "labor", "name": "US NFP (Non-Farm Payrolls)", "period": "Okt 2026", "actual": 165, "forecast": 65, "previous": 60, "unit": "K", "direction": "higher_strong", "benchmark": 120, "note": "Live FRED/BLS monatlicher Stellenaufbau (+100K Beat)"}], "calendar": [{"date": "Mo 23.11", "time": "09:15", "ccy": "EUR", "impact": "Medium", "title": "French Flash Manufacturing PMI", "actual": "Offen", "forecast": "49.8", "previous": "49.3", "sortKey": "2026-11-23T03:15:00-05:00"}, {"date": "Mo 23.11", "time": "09:15", "ccy": "EUR", "impact": "Medium", "title": "French Flash Services PMI", "actual": "Offen", "forecast": "47.4", "previous": "48.4", "sortKey": "2026-11-23T03:15:00-05:00"}, {"date": "Mo 23.11", "time": "09:30", "ccy": "EUR", "impact": "Medium", "title": "German Flash Manufacturing PMI", "actual": "Offen", "forecast": "54.1", "previous": "54.2", "sortKey": "2026-11-23T03:30:00-05:00"}, {"date": "Mo 23.11", "time": "09:30", "ccy": "EUR", "impact": "Medium", "title": "German Flash Services PMI", "actual": "Offen", "forecast": "52.4", "previous": "51.7", "sortKey": "2026-11-23T03:30:00-05:00"}, {"date": "Mo 23.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Flash Manufacturing PMI", "actual": "Offen", "forecast": "52.7", "previous": "52.4", "sortKey": "2026-11-23T04:00:00-05:00"}, {"date": "Mo 23.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Flash Services PMI", "actual": "Offen", "forecast": "51.8", "previous": "51.7", "sortKey": "2026-11-23T04:00:00-05:00"}, {"date": "Mo 23.11", "time": "15:45", "ccy": "USD", "impact": "Medium", "title": "Flash Manufacturing PMI", "actual": "Offen", "forecast": "54.5", "previous": "56.0", "sortKey": "2026-11-23T09:45:00-05:00"}, {"date": "Mo 23.11", "time": "15:45", "ccy": "USD", "impact": "Medium", "title": "Flash Services PMI", "actual": "Offen", "forecast": "55.6", "previous": "57.9", "sortKey": "2026-11-23T09:45:00-05:00"}, {"date": "Mo 23.11", "time": "22:00", "ccy": "USD", "impact": "Low", "title": "FOMC Member Williams Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-23T16:00:00-05:00"}, {"date": "Di 24.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "German ifo Business Climate", "actual": "Offen", "forecast": "90.5", "previous": "90.2", "sortKey": "2026-11-24T04:00:00-05:00"}, {"date": "Di 24.11", "time": "14:15", "ccy": "USD", "impact": "Low", "title": "ADP Weekly Employment Change", "actual": "Offen", "forecast": "—", "previous": "23.8K", "sortKey": "2026-11-24T08:15:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "EUR", "impact": "Low", "title": "Belgian NBB Business Climate", "actual": "Offen", "forecast": "-9.4", "previous": "-9.8", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "USD", "impact": "Low", "title": "HPI m/m", "actual": "Offen", "forecast": "0.2%", "previous": "0.3%", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "15:00", "ccy": "USD", "impact": "Low", "title": "S&P/CS Composite-20 HPI y/y", "actual": "Offen", "forecast": "2.7%", "previous": "2.7%", "sortKey": "2026-11-24T09:00:00-05:00"}, {"date": "Di 24.11", "time": "16:00", "ccy": "USD", "impact": "Medium", "title": "CB Consumer Confidence", "actual": "Offen", "forecast": "92.4", "previous": "91.7", "sortKey": "2026-11-24T10:00:00-05:00"}, {"date": "Di 24.11", "time": "16:00", "ccy": "USD", "impact": "Low", "title": "Richmond Manufacturing Index", "actual": "Offen", "forecast": "-2", "previous": "-2", "sortKey": "2026-11-24T10:00:00-05:00"}, {"date": "Di 24.11", "time": "22:30", "ccy": "USD", "impact": "Low", "title": "API Weekly Statistical Bulletin", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-24T16:30:00-05:00"}, {"date": "Mi 25.11", "time": "08:00", "ccy": "EUR", "impact": "Low", "title": "German Final GDP q/q", "actual": "Offen", "forecast": "0.2%", "previous": "0.2%", "sortKey": "2026-11-25T02:00:00-05:00"}, {"date": "Mi 25.11", "time": "11:32", "ccy": "EUR", "impact": "Low", "title": "German 10-y Bond Auction", "actual": "Offen", "forecast": "—", "previous": "3.37|1.1", "sortKey": "2026-11-25T05:32:00-05:00"}, {"date": "Mi 25.11", "time": "13:25", "ccy": "USD", "impact": "Low", "title": "FOMC Member Bowman Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-25T07:25:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "High", "title": "Core PCE Price Index m/m", "actual": "Offen", "forecast": "0.3%", "previous": "0.3%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "High", "title": "Prelim GDP q/q", "actual": "Offen", "forecast": "3.5%", "previous": "3.4%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Medium", "title": "Prelim GDP Price Index q/q", "actual": "Offen", "forecast": "2.3%", "previous": "2.3%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Core Durable Goods Orders m/m", "actual": "Offen", "forecast": "0.5%", "previous": "0.5%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Durable Goods Orders m/m", "actual": "Offen", "forecast": "0.7%", "previous": "1.8%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Personal Income m/m", "actual": "Offen", "forecast": "0.4%", "previous": "0.2%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Personal Spending m/m", "actual": "Offen", "forecast": "0.4%", "previous": "0.5%", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Unemployment Claims", "actual": "Offen", "forecast": "201K", "previous": "203K", "sortKey": "2026-11-25T08:30:00-05:00"}, {"date": "Mi 25.11", "time": "16:00", "ccy": "USD", "impact": "Low", "title": "New Home Sales", "actual": "Offen", "forecast": "650K", "previous": "676K", "sortKey": "2026-11-25T10:00:00-05:00"}, {"date": "Mi 25.11", "time": "16:30", "ccy": "USD", "impact": "Low", "title": "Crude Oil Inventories", "actual": "Offen", "forecast": "2.0M", "previous": "3.4M", "sortKey": "2026-11-25T10:30:00-05:00"}, {"date": "Mi 25.11", "time": "18:00", "ccy": "USD", "impact": "Low", "title": "Natural Gas Storage", "actual": "Offen", "forecast": "-19B", "previous": "20B", "sortKey": "2026-11-25T12:00:00-05:00"}, {"date": "Mi 25.11", "time": "20:00", "ccy": "USD", "impact": "Low", "title": "Beige Book", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-25T14:00:00-05:00"}, {"date": "Do 26.11", "time": "08:00", "ccy": "EUR", "impact": "Low", "title": "German GfK Consumer Climate", "actual": "Offen", "forecast": "-29.4", "previous": "-30.8", "sortKey": "2026-11-26T02:00:00-05:00"}, {"date": "Do 26.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "M3 Money Supply y/y", "actual": "Offen", "forecast": "3.5%", "previous": "3.5%", "sortKey": "2026-11-26T04:00:00-05:00"}, {"date": "Do 26.11", "time": "10:00", "ccy": "EUR", "impact": "Low", "title": "Private Loans y/y", "actual": "Offen", "forecast": "3.2%", "previous": "3.1%", "sortKey": "2026-11-26T04:00:00-05:00"}, {"date": "Do 26.11", "time": "10:15", "ccy": "EUR", "impact": "Low", "title": "Euro Summit", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T04:15:00-05:00"}, {"date": "Do 26.11", "time": "13:30", "ccy": "EUR", "impact": "Low", "title": "ECB Monetary Policy Meeting Accounts", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T07:30:00-05:00"}, {"date": "Do 26.11", "time": "14:00", "ccy": "USD", "impact": "Holiday", "title": "Bank Holiday", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-26T08:00:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Consumer Spending m/m", "actual": "Offen", "forecast": "0.1%", "previous": "-0.5%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Final Private Payrolls q/q", "actual": "Offen", "forecast": "-0.1%", "previous": "-0.1%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Prelim CPI m/m", "actual": "Offen", "forecast": "-0.2%", "previous": "0.4%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "08:45", "ccy": "EUR", "impact": "Low", "title": "French Prelim GDP q/q", "actual": "Offen", "forecast": "-0.1%", "previous": "-0.1%", "sortKey": "2026-11-27T02:45:00-05:00"}, {"date": "Fr 27.11", "time": "09:00", "ccy": "EUR", "impact": "Low", "title": "Spanish Flash CPI y/y", "actual": "Offen", "forecast": "4.7%", "previous": "4.9%", "sortKey": "2026-11-27T03:00:00-05:00"}, {"date": "Fr 27.11", "time": "09:55", "ccy": "EUR", "impact": "Low", "title": "German Unemployment Change", "actual": "Offen", "forecast": "5K", "previous": "4K", "sortKey": "2026-11-27T03:55:00-05:00"}, {"date": "Fr 27.11", "time": "11:33", "ccy": "EUR", "impact": "Low", "title": "Italian 10-y Bond Auction", "actual": "Offen", "forecast": "—", "previous": "4.49|1.6", "sortKey": "2026-11-27T05:33:00-05:00"}, {"date": "Fr 27.11", "time": "13:40", "ccy": "EUR", "impact": "Low", "title": "German Buba President Nagel Speaks", "actual": "Offen", "forecast": "—", "previous": "—", "sortKey": "2026-11-27T07:40:00-05:00"}, {"date": "Fr 27.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Goods Trade Balance", "actual": "Offen", "forecast": "-135.9B", "previous": "-134.9B", "sortKey": "2026-11-27T08:30:00-05:00"}, {"date": "Fr 27.11", "time": "14:30", "ccy": "USD", "impact": "Low", "title": "Prelim Wholesale Inventories m/m", "actual": "Offen", "forecast": "0.5%", "previous": "0.6%", "sortKey": "2026-11-27T08:30:00-05:00"}], "news": [{"date": "24 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026", "detail": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261124a.htm"}, {"date": "25 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "ECB and Sveriges Riksbank conclude agreement for Sweden to join T2", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261125_1~6333a90f3a.en.html"}, {"date": "18 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Federal Open Market Committee, October 27-28, 2026", "detail": "Minutes of the Federal Open Market Committee, October 27-28, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm"}, {"date": "25 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Card payments edge past cash in shops; euro area consumers want both", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261125~26d1ade228.en.html"}, {"date": "12 Nov 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027", "detail": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"}, {"date": "24 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Boris Vujčić: Resilience in an age of shocks: lessons from central and eastern Europe", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261124~17928e5456.en.html"}, {"date": "28 Oct 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Federal Reserve issues FOMC statement", "detail": "Federal Reserve issues FOMC statement", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm"}, {"date": "23 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "Philip R. Lane: Climate change and monetary policy", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261123~b5816801a0.en.pdf"}, {"date": "13 Oct 2026", "ccy": "USD", "source": "Federal Reserve", "tone": "Neutral", "title": "Minutes of the Board's discount rate meetings on August 17, September 9, and September 16, 2026", "detail": "Minutes of the Board's discount rate meetings on August 17, September 9, and September 16, 2026", "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261013a.htm"}, {"date": "23 Nov 2026", "ccy": "EUR", "source": "EZB", "tone": "Neutral", "title": "ECB expands acceptance of DLT-based assets as eligible Eurosystem collateral", "detail": "Offizielle Mitteilung (EZB)", "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261123~76b6f57b74.en.html"}], "history": {"cpi": {"labels": ["Mai 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26"], "eur": [2.4, 2.6, 2.9, 3.2, 3.8, 4.0], "usd": [2.9, 3.0, 3.0, 3.0, 3.1, 3.3], "usd_cpi_mom": [0.2, 0.3, 0.3, 0.4, 0.6, 0.4]}, "nfp": {"labels": ["Mai 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26"], "usd_nfp": [142, 128, 114, 72, 60, 165], "eur_unemp": [6.2, 6.3, 6.4, 6.4, 6.5, 6.5], "usd_unemp": [4.0, 4.1, 4.1, 4.1, 4.2, 4.1]}, "gdp": {"labels": ["Q2 25", "Q3 25", "Q4 25", "Q1 26", "Q2 26", "Q3 26"], "eur": [0.0, 0.3, 0.2, 0.0, 0.6, 0.4], "usd": [2.4, 2.6, 2.1, 1.8, 2.2, 4.3]}}, "marketContext": {"yields": {"de2y": 3.02, "de2yPrev": 3.03, "us2y": 4.6, "us2yPrev": 4.7, "de10y": 3.31, "de10yPrev": 3.32, "us10y": 4.86, "us10yPrev": 4.93, "asOf": "2026-11-24"}, "vix": {"value": 28.29, "previous": 26.36, "asOf": "25.11.2026"}, "pmi": {"period": "Nov 2026 (Flash)", "eurComposite": 51.7, "eurCompositePrev": 51.7, "eurManufacturing": 52.9, "usdComposite": 54.6, "usdCompositePrev": 55.9, "usdManufacturing": 54.5, "usdServices": 54.7}, "joblessClaims": {"actual": 189, "forecast": 200, "previous": 202, "period": "Woche bis 21.11.2026"}, "cot": {"date": "17.11.2026", "openInterest": 866032, "assetLong": 484828, "assetShort": 337594, "levLong": 116493, "levShort": 193080}}};
 
 async function fetchDirectCorsUpdates(baseData) {
   const data = JSON.parse(JSON.stringify(baseData));
@@ -2302,6 +2647,35 @@ async function fetchDirectCorsUpdates(baseData) {
         }
         okSources.add("eurostat");
       }
+    }
+  } catch (_) {}
+
+  // 5. Direct live ECB 2Y & 10Y AAA Yield Curve (CORS-enabled)
+  try {
+    const [r2, r10] = await Promise.all([
+      fetch("https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y?format=csvdata&lastNObservations=2"),
+      fetch("https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y?format=csvdata&lastNObservations=2")
+    ]);
+    const parseEcbLast = async (resp) => {
+      if (!resp.ok) return null;
+      const lines = (await resp.text()).trim().split("\n");
+      if (lines.length < 2) return null;
+      const hdr = lines[0].split(",");
+      const vi = hdr.indexOf("OBS_VALUE");
+      const ti = hdr.indexOf("TIME_PERIOD");
+      const last = lines[lines.length - 1].split(",");
+      const val = parseFloat(last[vi]);
+      return Number.isNaN(val) ? null : { val: Number(val.toFixed(2)), date: last[ti] };
+    };
+    const y2 = await parseEcbLast(r2);
+    const y10 = await parseEcbLast(r10);
+    if (y2 && data.marketContext && data.marketContext.yields) {
+      data.marketContext.yields.de2y = y2.val;
+      if (y2.date) data.marketContext.yields.asOf = y2.date;
+      okSources.add("ecb_yc");
+    }
+    if (y10 && data.marketContext && data.marketContext.yields) {
+      data.marketContext.yields.de10y = y10.val;
     }
   } catch (_) {}
 
@@ -2430,6 +2804,42 @@ document.getElementById("nfp-mode-unemp").addEventListener("click", () => {
   document.getElementById("nfp-mode-nfp").classList.remove("active");
   renderHistoryCharts();
 });
+
+const exportBtn = document.getElementById("btn-export-html");
+const exportModal = document.getElementById("export-modal");
+const exportArea = document.getElementById("export-textarea");
+const copyStatus = document.getElementById("copy-status");
+
+if (exportBtn && exportModal) {
+  exportBtn.addEventListener("click", async () => {
+    exportModal.classList.remove("hidden");
+    copyStatus.textContent = "Lade Standalone-HTML…";
+    try {
+      const r = await fetch("/api/standalone-html");
+      const txt = await r.text();
+      exportArea.value = txt;
+      copyStatus.textContent = `Bereit (${Math.round(txt.length / 1024)} KB) — klicke auf „Kompletten HTML-Code kopieren“.`;
+    } catch (err) {
+      copyStatus.textContent = "Fehler beim Laden des HTML-Codes.";
+    }
+  });
+
+  document.getElementById("btn-close-export").addEventListener("click", () => {
+    exportModal.classList.add("hidden");
+  });
+
+  document.getElementById("btn-copy-html").addEventListener("click", async () => {
+    exportArea.focus();
+    exportArea.select();
+    try {
+      await navigator.clipboard.writeText(exportArea.value);
+      copyStatus.textContent = "Kopiert! Jetzt einfach auf GitHub (oder in eurusd.html) mit Strg+V einfügen.";
+    } catch (_) {
+      document.execCommand("copy");
+      copyStatus.textContent = "Markiert & kopiert! (Falls nicht kopiert: Strg+C im Textfeld drücken.)";
+    }
+  });
+}
 
 // Auto-start immediately on load — zero manual steps!
 loadDashboard(false);
