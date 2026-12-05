@@ -4903,7 +4903,9 @@ function renderBestOfDeepDive(ctx) {
   const driversList = [];
 
   // Driver 1: Concrete Macro Data Releases (Today & Yesterday with Actual vs Forecast)
-  const releasedEvs = [...todayCal, ...yestCal].filter(ev => ev._isPast && ev.actual && ev.actual !== "—");
+  const releasedEvs = [...todayCal, ...yestCal].filter(
+    ev => ev._isPast && ev.actual && ev.actual !== "—" && ev.actual !== "Vergangen" && ev.actual !== "Offen"
+  );
   const hiRel = releasedEvs.filter(ev => ev.impact === "High" || ev.impact === "Medium");
   if (hiRel.length) {
     const topEvs = hiRel.slice(0, 3).map(ev => {

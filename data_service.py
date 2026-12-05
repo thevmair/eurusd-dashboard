@@ -58,8 +58,11 @@ BANK_REPORT_RSS_2 = (
 ING_THINK_RSS_URL = "https://think.ing.com/rss/"
 
 
-def http_get_text(url: str, timeout: int = TIMEOUT_SEC) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def http_get_text(url: str, timeout: int = TIMEOUT_SEC, extra_headers: dict[str, str] | None = None) -> str:
+    hdrs = {"User-Agent": USER_AGENT}
+    if extra_headers:
+        hdrs.update(extra_headers)
+    req = urllib.request.Request(url, headers=hdrs)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8", errors="replace")
 
@@ -193,46 +196,232 @@ def fetch_bls_us_macro() -> dict[str, list[tuple[str, float]]]:
 
 
 MYFXBOOK_CAL_RSS_URL = "https://www.myfxbook.com/rss/forex-economic-calendar-events"
+TV_CAL_URL = "https://economic-calendar.tradingview.com/events"
+FXS_CAL_URL = "https://calendar-api.fxstreet.com/en/api/v1/eventDates"
+
+_CAL_COUNTRY_PREFIX = {
+    "US": ("USD", "United States "),
+    "EU": ("EUR", "Euro Area "),
+    "EMU": ("EUR", "Euro Area "),
+    "DE": ("EUR", "Germany "),
+    "FR": ("EUR", "France "),
+    "IT": ("EUR", "Italy "),
+    "ES": ("EUR", "Spain "),
+}
+
+_NON_NUMERIC_EVENT_KW = (
+    "speaks", "speech", "press conference", "testifies", "meeting",
+    "election", "holiday", "summit", "minutes", "statement",
+)
+
+
+def _fmt_cal_num(val: Any, unit: str | None = None, scale: str | None = None) -> str:
+    """Formats a numeric calendar release with clean scale (K/M/B/T) or % suffix."""
+    if val is None or val == "":
+        return ""
+    try:
+        num = float(val)
+    except (ValueError, TypeError):
+        return str(val).strip()
+    sc = (scale or "").strip().upper()
+    if sc in ("ZERO", "NONE", "UNITS", ""):
+        sc = ""
+    u = (unit or "").strip()
+    if sc in ("K", "M", "B", "T"):
+        if abs(num) >= 100 or num == int(num):
+            s = f"{num:.1f}".rstrip("0").rstrip(".")
+        else:
+            s = f"{num:.2f}".rstrip("0").rstrip(".")
+        return f"{s}{sc}"
+    if u == "%":
+        return f"{num:.1f}%" if round(num, 2) == round(num, 1) else f"{num:.2f}%"
+    if num == int(num):
+        return f"{num:.1f}"
+    return f"{num:.2f}".rstrip("0").rstrip(".")
 
 
 def _norm_cal_key(title: str) -> str:
-    """Normalizes economic calendar titles across ForexFactory and Myfxbook for matching."""
+    """Normalizes economic calendar titles across ForexFactory, TradingView, FXStreet, and Myfxbook."""
     t = html.unescape(title or "").lower()
-    # Strip country prefixes used by Myfxbook
-    for pfx in ("united states ", "euro area ", "eurozone ", "germany ", "german ", "france ", "french ", "italy ", "italian ", "spain ", "spanish "):
+    # Strip country prefixes
+    for pfx in (
+        "united states ", "euro area ", "eurozone ", "germany ", "german ",
+        "france ", "french ", "italy ", "italian ", "spain ", "spanish ",
+    ):
         if t.startswith(pfx):
             t = t[len(pfx):]
+    # Strip common provider prefixes
+    t = re.sub(r"^(hcob|s&p global|eia|realclearmarkets/tipp|rcm/tipp|omdia|preliminary|prelim|final|flash)\s+", "", t)
+    t = re.sub(r"\((?:eu norm|s\.a\.|n\.s\.a\.|mom|yoy|qoq|m/m|y/y|q/q)\)", " ", t)
+    t = re.sub(r"\b(s\.a\.|n\.s\.a\.|real|estimate|index|monthly|paid|1-year|1 year)\b", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+
     # Canonicalize common aliases
     repl = [
         ("initial jobless claims", "unemployment claims"),
         ("continuing jobless claims", "continuing claims"),
         ("jobless claims", "unemployment claims"),
         ("challenger job cuts", "challenger job cuts"),
-        ("factory orders mom", "factory orders"),
-        ("factory orders m/m", "factory orders"),
-        ("ppi mom", "ppi"),
-        ("ppi m/m", "ppi"),
-        ("cpi mom", "cpi"),
-        ("cpi m/m", "cpi"),
-        ("core cpi mom", "core cpi"),
-        ("core cpi m/m", "core cpi"),
-        ("retail sales mom", "retail sales"),
-        ("retail sales m/m", "retail sales"),
+        ("factory orders", "factory orders"),
+        ("producer price", "ppi"),
+        ("ppi", "ppi"),
+        ("core harmonized of consumer prices", "core cpi"),
+        ("core harmonised inflation rate", "core cpi"),
+        ("core inflation rate", "core cpi"),
+        ("core cpi", "core cpi"),
+        ("harmonized of consumer prices", "cpi"),
+        ("harmonised inflation rate", "cpi"),
+        ("consumer price", "cpi"),
+        ("inflation rate", "cpi"),
+        ("cpi", "cpi"),
+        ("import price", "import prices"),
+        ("import prices", "import prices"),
+        ("retail sales", "retail sales"),
+        ("industrial output", "industrial production"),
+        ("industrial production", "industrial production"),
+        ("gov budget balance", "budget balance"),
+        ("government budget balance", "budget balance"),
+        ("budget balance", "budget balance"),
+        ("adp non-farm employment change", "adp employment change"),
+        ("adp employment change", "adp employment change"),
+        ("non-farm employment change", "non-farm employment change"),
         ("non farm payrolls", "non-farm employment change"),
         ("nonfarm payrolls", "non-farm employment change"),
-        ("s&p global services pmi final", "final services pmi"),
-        ("s&p global manufacturing pmi final", "final manufacturing pmi"),
+        ("average hourly earnings", "average hourly earnings"),
+        ("crude oil stocks change", "crude oil inventories"),
+        ("crude oil inventories", "crude oil inventories"),
+        ("api weekly crude oil stock", "api crude oil"),
+        ("api crude oil stock change", "api crude oil"),
+        ("api weekly statistical bulletin", "api crude oil"),
+        ("natural gas stocks change", "natural gas storage"),
+        ("natural gas storage change", "natural gas storage"),
+        ("natural gas storage", "natural gas storage"),
+        ("michigan consumer sentiment", "uom consumer sentiment"),
+        ("uom consumer sentiment", "uom consumer sentiment"),
+        ("michigan inflation expectations", "uom inflation expectations"),
+        ("uom consumer inflation expectations", "uom inflation expectations"),
+        ("uom inflation expectations", "uom inflation expectations"),
+        ("economic optimism", "economic optimism"),
+        ("total vehicle sales", "total vehicle sales"),
+        ("s&p global services pmi", "services pmi"),
+        ("s&p global manufacturing pmi", "manufacturing pmi"),
+        ("hcob services pmi", "services pmi"),
+        ("hcob manufacturing pmi", "manufacturing pmi"),
         ("ism services prices", "ism services prices"),
         ("ism manufacturing prices", "ism manufacturing prices"),
+        ("ism services employment", "ism services employment"),
+        ("ism manufacturing employment", "ism manufacturing employment"),
+        ("ism services new orders", "ism services new orders"),
+        ("ism manufacturing new orders", "ism manufacturing new orders"),
+        ("ism services pmi", "ism services pmi"),
+        ("ism manufacturing pmi", "ism manufacturing pmi"),
+        ("jolts job openings", "jolts job openings"),
+        ("construction spending", "construction spending"),
+        ("chicago pmi", "chicago pmi"),
     ]
-    t = re.sub(r"\s+", " ", t).strip()
     for a, b in repl:
         if t == a or t.startswith(a + " "):
             t = b
             break
+    if t == "unemployment":
+        t = "unemployment rate"
     t = re.sub(r"\b(m/m|y/y|q/q|mom|yoy|qoq|final|flash|preliminary|prelim)\b", "", t)
     t = re.sub(r"[^a-z0-9]+", " ", t).strip()
     return t
+
+
+def fetch_tradingview_calendar_actuals() -> list[dict[str, Any]]:
+    """Fetches full-week published Actual/Forecast/Previous releases from TradingView's economic calendar."""
+    now_utc = datetime.now(timezone.utc)
+    t0 = (now_utc - timedelta(days=8)).strftime("%Y-%m-%dT00:00:00.000Z")
+    t1 = (now_utc + timedelta(days=3)).strftime("%Y-%m-%dT23:59:59.000Z")
+    url = f"{TV_CAL_URL}?from={t0}&to={t1}&countries=US,EU,DE,FR,IT,ES"
+    raw_txt = http_get_text(
+        url,
+        timeout=10,
+        extra_headers={
+            "Origin": "https://www.tradingview.com",
+            "Referer": "https://www.tradingview.com/",
+        },
+    )
+    payload = json.loads(raw_txt)
+    out: list[dict[str, Any]] = []
+    for ev in payload.get("result") or []:
+        ctry = (ev.get("country") or "").upper()
+        if ctry not in _CAL_COUNTRY_PREFIX or ev.get("actual") is None:
+            continue
+        ccy, pfx = _CAL_COUNTRY_PREFIX[ctry]
+        try:
+            dt_utc = datetime.fromisoformat(str(ev["date"]).replace("Z", "+00:00")).astimezone(timezone.utc)
+        except Exception:
+            continue
+        title = (ev.get("title") or "").strip()
+        if not title:
+            continue
+        if not title.lower().startswith(pfx.lower()):
+            title = pfx + title
+        act_s = _fmt_cal_num(ev.get("actual"), ev.get("unit"), ev.get("scale"))
+        if not act_s:
+            continue
+        out.append({
+            "ccy": ccy,
+            "title": title,
+            "norm": _norm_cal_key(title),
+            "utcDate": dt_utc.strftime("%Y-%m-%d"),
+            "utcHour": dt_utc.hour,
+            "dtUtc": dt_utc,
+            "actual": act_s,
+            "forecast": _fmt_cal_num(ev.get("forecast"), ev.get("unit"), ev.get("scale")) or "—",
+            "previous": _fmt_cal_num(ev.get("previous"), ev.get("unit"), ev.get("scale")) or "—",
+        })
+    return out
+
+
+def fetch_fxstreet_calendar_actuals() -> list[dict[str, Any]]:
+    """Fetches full-week published Actual/Consensus/Previous releases from FXStreet's calendar API."""
+    now_utc = datetime.now(timezone.utc)
+    t0 = (now_utc - timedelta(days=8)).strftime("%Y-%m-%dT00:00:00Z")
+    t1 = (now_utc + timedelta(days=3)).strftime("%Y-%m-%dT23:59:59Z")
+    url = f"{FXS_CAL_URL}/{t0}/{t1}"
+    raw_txt = http_get_text(
+        url,
+        timeout=10,
+        extra_headers={
+            "Origin": "https://www.fxstreet.com",
+            "Referer": "https://www.fxstreet.com/",
+        },
+    )
+    payload = json.loads(raw_txt)
+    out: list[dict[str, Any]] = []
+    for ev in payload if isinstance(payload, list) else []:
+        ctry = (ev.get("countryCode") or "").upper()
+        if ctry not in _CAL_COUNTRY_PREFIX or ev.get("actual") is None:
+            continue
+        ccy, pfx = _CAL_COUNTRY_PREFIX[ctry]
+        try:
+            dt_utc = datetime.fromisoformat(str(ev["dateUtc"]).replace("Z", "+00:00")).astimezone(timezone.utc)
+        except Exception:
+            continue
+        title = (ev.get("name") or "").strip()
+        if not title:
+            continue
+        if not title.lower().startswith(pfx.lower()):
+            title = pfx + title
+        act_s = _fmt_cal_num(ev.get("actual"), ev.get("unit"), ev.get("potency"))
+        if not act_s:
+            continue
+        out.append({
+            "ccy": ccy,
+            "title": title,
+            "norm": _norm_cal_key(title),
+            "utcDate": dt_utc.strftime("%Y-%m-%d"),
+            "utcHour": dt_utc.hour,
+            "dtUtc": dt_utc,
+            "actual": act_s,
+            "forecast": _fmt_cal_num(ev.get("consensus"), ev.get("unit"), ev.get("potency")) or "—",
+            "previous": _fmt_cal_num(ev.get("previous"), ev.get("unit"), ev.get("potency")) or "—",
+        })
+    return out
 
 
 def fetch_myfxbook_calendar_actuals() -> list[dict[str, Any]]:
@@ -284,17 +473,45 @@ def fetch_myfxbook_calendar_actuals() -> list[dict[str, Any]]:
     return out
 
 
+def _cal_unit_compatible(ff_ref: str, cand_act: str, allow_challenger: bool = False) -> bool:
+    """Prevents index-level releases (e.g. CPI Index 104.15) from matching percentage releases (e.g. CPI YoY 3.8%)."""
+    ref = (ff_ref or "").strip()
+    act = (cand_act or "").strip()
+    if not ref or ref == "—" or not act:
+        return True
+    ref_pct = "%" in ref
+    act_pct = "%" in act
+    ref_scale = bool(re.search(r"[KMBT]$", ref, re.I))
+    act_scale = bool(re.search(r"[KMBT]$", act, re.I))
+    if allow_challenger and ref_pct and act_scale:
+        return True
+    if ref_pct != act_pct:
+        return False
+    if ref_scale != act_scale:
+        return False
+    return True
+
+
 def enrich_calendar_with_actuals(
     events: list[dict[str, str]],
     mfx_rows: list[dict[str, Any]],
+    preserved_actuals: dict[str, str] | None = None,
 ) -> list[dict[str, str]]:
-    """Enriches ForexFactory events (live or cached) with real published Actuals from Myfxbook RSS."""
+    """Enriches ForexFactory events (live or cached) with real published Actuals from TradingView/FXStreet/Myfxbook."""
     cet_tz = timezone(timedelta(hours=1))
     now_utc = datetime.now(timezone.utc)
     day_names = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
     matched_mfx_idx: set[int] = set()
     existing_keys: set[str] = set()
     out: list[dict[str, str]] = []
+
+    nat_groups = (
+        ("spanish", "spain"),
+        ("italian", "italy"),
+        ("french", "france"),
+        ("german", "germany"),
+    )
+    de_state_kw = ("saxony", "hesse", "bavaria", "baden", "brandenburg", "north rhine")
 
     for ev in events:
         item = dict(ev)
@@ -307,35 +524,91 @@ def enrich_calendar_with_actuals(
         except Exception:
             dt_utc = None
 
+        ev_key = f"{ccy}|{(sort_key or '')[:10]}|{title.lower()}"
         cur_act = (item.get("actual") or "").strip()
-        needs_actual = cur_act in ("", "Offen", "Vergangen", "—")
+        if cur_act in ("", "Offen", "Vergangen", "—") and preserved_actuals and preserved_actuals.get(ev_key):
+            item["actual"] = preserved_actuals[ev_key]
+            cur_act = item["actual"]
+
+        is_non_numeric = any(w in title.lower() for w in _NON_NUMERIC_EVENT_KW)
+        needs_actual = (not is_non_numeric) and cur_act in ("", "Offen", "Vergangen", "—")
         if needs_actual and dt_utc and mfx_rows:
             ff_norm = _norm_cal_key(title)
             ff_day = dt_utc.strftime("%Y-%m-%d")
             low_ff = title.lower()
             ff_is_yoy = ("y/y" in low_ff or "yoy" in low_ff)
             ff_is_mom = ("m/m" in low_ff or "mom" in low_ff)
+            ff_is_qoq = ("q/q" in low_ff or "qoq" in low_ff)
+            ff_ref = item.get("forecast") if (item.get("forecast") or "—") != "—" else item.get("previous") or ""
+            is_challenger = "challenger job cuts" in low_ff
+            is_all_day_cpi = ("prelim cpi" in low_ff and any(w in low_ff for w in ("german", "germany", "italian", "italy")))
+
             best_i = -1
+            best_score = -1
             for idx, mr in enumerate(mfx_rows):
                 if mr["ccy"] != ccy or mr["utcDate"] != ff_day:
                     continue
-                if abs(mr["utcHour"] - dt_utc.hour) > 1:
+                hour_diff = abs(mr["utcHour"] - dt_utc.hour)
+                if hour_diff > (8 if is_all_day_cpi else 2):
                     continue
                 low_mr = mr["title"].lower()
-                # Keep YoY vs MoM strictly separated (e.g., Euro Area PPI MoM 1.7% vs YoY 13.1%)
-                if ff_is_mom and ("yoy" in low_mr or "y/y" in low_mr):
+                # Skip German federal state CPIs when matching national German CPI
+                if any(st in low_mr for st in de_state_kw) and not any(st in low_ff for st in de_state_kw):
                     continue
-                if ff_is_yoy and ("mom" in low_mr or "m/m" in low_mr):
+                # Keep YoY vs MoM vs QoQ strictly separated
+                mr_is_yoy = ("yoy" in low_mr or "y/y" in low_mr)
+                mr_is_mom = ("mom" in low_mr or "m/m" in low_mr)
+                mr_is_qoq = ("qoq" in low_mr or "q/q" in low_mr)
+                if ff_is_mom and (mr_is_yoy or mr_is_qoq):
                     continue
-                if mr["norm"] == ff_norm or (ff_norm and mr["norm"] and (ff_norm in mr["norm"] or mr["norm"] in ff_norm)):
-                    sub_kw = ("ism", "prices", "employment", "new orders", "business activity", "ex transportation", "4-week", "4 week")
-                    if any(bool(re.search(rf"\b{re.escape(k)}\b", low_mr)) != bool(re.search(rf"\b{re.escape(k)}\b", low_ff)) for k in sub_kw):
-                        continue
-                    nat_kw = ("spanish", "spain", "italian", "italy", "french", "france", "german", "germany")
-                    if any(bool(re.search(rf"\b{re.escape(k)}\b", low_mr)) != bool(re.search(rf"\b{re.escape(k)}\b", low_ff)) for k in nat_kw):
-                        continue
+                if ff_is_yoy and (mr_is_mom or mr_is_qoq):
+                    continue
+                if ff_is_qoq and (mr_is_mom or mr_is_yoy):
+                    continue
+                # Keep country attribution strictly separated (German == Germany, Italian == Italy, etc.)
+                if any(
+                    any(re.search(rf"\b{k}\b", low_mr) for k in grp) != any(re.search(rf"\b{k}\b", low_ff) for k in grp)
+                    for grp in nat_groups
+                ):
+                    continue
+                # Unit consistency guard (prevents index level matching % change)
+                if not _cal_unit_compatible(ff_ref, mr["actual"], allow_challenger=is_challenger):
+                    continue
+                # Sub-component & variant keyword guards
+                sub_kw = (
+                    "core", "ism", "prices", "new orders", "business activity",
+                    "ex transportation", "ex food", "4-week", "4 week", "5-year", "5 year",
+                    "private", "government", "composite", "construction", "u6", "u-6",
+                    "continuing", "expectations", "sentiment", "current conditions", "quits",
+                )
+                if any(bool(re.search(rf"\b{re.escape(k)}\b", low_mr)) != bool(re.search(rf"\b{re.escape(k)}\b", low_ff)) for k in sub_kw):
+                    continue
+                if ("ism" in low_ff or "ism" in low_mr) and (bool(re.search(r"\bemployment\b", low_mr)) != bool(re.search(r"\bemployment\b", low_ff))):
+                    continue
+                if ("unemployment" in low_ff and "unemployment" in low_mr) and (("change" in low_ff) != ("change" in low_mr)):
+                    continue
+                if ("manufacturing" in low_ff or "services" in low_ff) and (
+                    ("manufacturing" in low_ff) != ("manufacturing" in low_mr)
+                    or ("services" in low_ff) != ("services" in low_mr)
+                ):
+                    continue
+
+                exact = bool(ff_norm and mr["norm"] == ff_norm)
+                substr = bool(ff_norm and mr["norm"] and (ff_norm in mr["norm"] or mr["norm"] in ff_norm))
+                if not (exact or substr):
+                    continue
+
+                score = (100 if exact else 50) - hour_diff * 5
+                if ff_is_mom and mr_is_mom:
+                    score += 10
+                if ff_is_yoy and mr_is_yoy:
+                    score += 10
+                if ff_is_qoq and mr_is_qoq:
+                    score += 10
+                if score > best_score:
+                    best_score = score
                     best_i = idx
-                    break
+
             if best_i >= 0:
                 matched_mfx_idx.add(best_i)
                 m_row = mfx_rows[best_i]
@@ -348,12 +621,14 @@ def enrich_calendar_with_actuals(
                     item["title"] = re.sub(r"\s+y/y$", "", item["title"], flags=re.I)
 
         # Never leave past events labeled "Offen"
-        if (item.get("actual") or "").strip() in ("", "Offen"):
+        if (item.get("actual") or "").strip() in ("", "Offen", "Vergangen"):
             is_past = bool(dt_utc and dt_utc < now_utc)
-            is_speech = any(w in title.lower() for w in ("speaks", "speech", "press conference", "testifies", "meeting"))
-            item["actual"] = ("—" if is_speech else "Vergangen") if is_past else "Offen"
+            if is_past:
+                item["actual"] = "—" if is_non_numeric else "Vergangen"
+            else:
+                item["actual"] = "Offen"
 
-        existing_keys.add(f"{ccy}|{(sort_key or '')[:10]}|{title.lower()}")
+        existing_keys.add(ev_key)
         out.append(item)
 
     # Inject key published US ISM sub-components (Employment, Prices, New Orders) if not already present
@@ -364,6 +639,7 @@ def enrich_calendar_with_actuals(
         low_t = mr["title"].lower()
         if any(k in low_t for k in key_sub_titles):
             clean_t = re.sub(r"^United States\s+", "", mr["title"]).strip()
+            clean_t = re.sub(r"\s+(Index|Paid)$", "", clean_t, flags=re.I).strip()
             dedup_k = f"{mr['ccy']}|{mr['utcDate']}|{clean_t.lower()}"
             if dedup_k in existing_keys:
                 continue
@@ -413,8 +689,8 @@ def fetch_forexfactory_calendar() -> list[dict[str, str]]:
         actual_val = (ev.get("actual") or "").strip()
         if not actual_val:
             is_past = bool(dt_utc and dt_utc < now_utc)
-            is_speech = any(w in title.lower() for w in ("speaks", "speech", "press conference", "testifies", "meeting"))
-            actual_val = ("—" if is_speech else "Vergangen") if is_past else "Offen"
+            is_non_numeric = any(w in title.lower() for w in _NON_NUMERIC_EVENT_KW)
+            actual_val = ("—" if is_non_numeric else "Vergangen") if is_past else "Offen"
 
         events.append({
             "date": day_label,
@@ -2544,6 +2820,8 @@ def fetch_all_live() -> dict[str, Any]:
 
     tasks = {
         "forexfactory": lambda: fetch_forexfactory_calendar(),
+        "tv_actuals": lambda: fetch_tradingview_calendar_actuals(),
+        "fxs_actuals": lambda: fetch_fxstreet_calendar_actuals(),
         "myfxbook_actuals": lambda: fetch_myfxbook_calendar_actuals(),
         "ecb_dfr": lambda: fetch_ecb_series("FM", "D.U2.EUR.4F.KR.DFR.LEV", 4),
         "ecb_mrr": lambda: fetch_ecb_series("FM", "D.U2.EUR.4F.KR.MRR_FR.LEV", 4),
@@ -2604,13 +2882,27 @@ def fetch_all_live() -> dict[str, Any]:
             except Exception:
                 source_status.append({"name": name, "status": "warn"})
 
-    # Merge ForexFactory Calendar and enrich with live published Actuals from Myfxbook RSS
+    # Preserve already-captured actuals from previous snapshot so past releases never revert to "Vergangen"
+    preserved_actuals: dict[str, str] = {}
+    for prev_ev in data.get("calendar") or []:
+        p_act = (prev_ev.get("actual") or "").strip()
+        if p_act and p_act not in ("Offen", "Vergangen", "—"):
+            p_key = f"{(prev_ev.get('ccy') or '').upper()}|{(prev_ev.get('sortKey') or '')[:10]}|{(prev_ev.get('title') or '').lower()}"
+            preserved_actuals[p_key] = p_act
+
+    # Merge ForexFactory Calendar and enrich with live published Actuals from TradingView, FXStreet & Myfxbook
     if "forexfactory" in results:
         data["calendar"] = results["forexfactory"]
     if data.get("calendar"):
+        combined_actuals = (
+            (results.get("tv_actuals") or [])
+            + (results.get("fxs_actuals") or [])
+            + (results.get("myfxbook_actuals") or [])
+        )
         data["calendar"] = enrich_calendar_with_actuals(
             data["calendar"],
-            results.get("myfxbook_actuals") or [],
+            combined_actuals,
+            preserved_actuals=preserved_actuals,
         )
 
     # Merge ECB Rates & EUR/USD
