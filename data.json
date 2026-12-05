@@ -1,6 +1,6 @@
 {
   "meta": {
-    "timestamp": "05.12.2026 19:30:26",
+    "timestamp": "05.12.2026 19:39:05",
     "spotRate": 1.08295,
     "ecbRefRate": 1.0801,
     "autoRefreshSeconds": 600,
@@ -1571,6 +1571,1674 @@
           "am": 188.2
         }
       ],
+      "tffLev": [
+        {
+          "iso": "2026-12-01",
+          "date": "01.12.2026",
+          "d": "01.12.",
+          "long": 125459,
+          "short": 188160,
+          "dLong": 187,
+          "dShort": 6665,
+          "longPct": 40.0,
+          "shortPct": 60.0,
+          "net": -62701,
+          "openInterest": 914133,
+          "dOi": -11956,
+          "netChangePct": -0.84,
+          "dNet": -6478
+        },
+        {
+          "iso": "2026-11-24",
+          "date": "24.11.2026",
+          "d": "24.11.",
+          "long": 125272,
+          "short": 181495,
+          "dLong": 8779,
+          "dShort": -11585,
+          "longPct": 40.84,
+          "shortPct": 59.16,
+          "net": -56223,
+          "openInterest": 926089,
+          "dOi": 60057,
+          "netChangePct": 3.21,
+          "dNet": 20364
+        },
+        {
+          "iso": "2026-11-17",
+          "date": "17.11.2026",
+          "d": "17.11.",
+          "long": 116493,
+          "short": 193080,
+          "dLong": 2442,
+          "dShort": 7353,
+          "longPct": 37.63,
+          "shortPct": 62.37,
+          "net": -76587,
+          "openInterest": 866032,
+          "dOi": 11327,
+          "netChangePct": -0.42,
+          "dNet": -4911
+        },
+        {
+          "iso": "2026-11-10",
+          "date": "10.11.2026",
+          "d": "10.11.",
+          "long": 114051,
+          "short": 185727,
+          "dLong": -5187,
+          "dShort": -12070,
+          "longPct": 38.05,
+          "shortPct": 61.95,
+          "net": -71676,
+          "openInterest": 854705,
+          "dOi": -21417,
+          "netChangePct": 0.44,
+          "dNet": 6883
+        },
+        {
+          "iso": "2026-11-03",
+          "date": "03.11.2026",
+          "d": "03.11.",
+          "long": 119238,
+          "short": 197797,
+          "dLong": -5808,
+          "dShort": 1177,
+          "longPct": 37.61,
+          "shortPct": 62.39,
+          "net": -78559,
+          "openInterest": 876122,
+          "dOi": 7934,
+          "netChangePct": -1.26,
+          "dNet": -6985
+        },
+        {
+          "iso": "2026-10-27",
+          "date": "27.10.2026",
+          "d": "27.10.",
+          "long": 125046,
+          "short": 196620,
+          "dLong": 95,
+          "dShort": 2829,
+          "longPct": 38.87,
+          "shortPct": 61.13,
+          "net": -71574,
+          "openInterest": 868188,
+          "dOi": -9752,
+          "netChangePct": -0.33,
+          "dNet": -2734
+        },
+        {
+          "iso": "2026-10-20",
+          "date": "20.10.2026",
+          "d": "20.10.",
+          "long": 124951,
+          "short": 193791,
+          "dLong": 4930,
+          "dShort": 5769,
+          "longPct": 39.2,
+          "shortPct": 60.8,
+          "net": -68840,
+          "openInterest": 877940,
+          "dOi": 3399,
+          "netChangePct": 0.24,
+          "dNet": -839
+        },
+        {
+          "iso": "2026-10-13",
+          "date": "13.10.2026",
+          "d": "13.10.",
+          "long": 120021,
+          "short": 188022,
+          "dLong": -15346,
+          "dShort": 8394,
+          "longPct": 38.96,
+          "shortPct": 61.04,
+          "net": -68001,
+          "openInterest": 874541,
+          "dOi": 4250,
+          "netChangePct": -4.01,
+          "dNet": -23740
+        },
+        {
+          "iso": "2026-10-06",
+          "date": "06.10.2026",
+          "d": "06.10.",
+          "long": 135367,
+          "short": 179628,
+          "dLong": 10510,
+          "dShort": 15506,
+          "longPct": 42.97,
+          "shortPct": 57.03,
+          "net": -44261,
+          "openInterest": 870291,
+          "dOi": 16332,
+          "netChangePct": -0.24,
+          "dNet": -4996
+        },
+        {
+          "iso": "2026-09-29",
+          "date": "29.09.2026",
+          "d": "29.09.",
+          "long": 124857,
+          "short": 164122,
+          "dLong": 10706,
+          "dShort": 23277,
+          "longPct": 43.21,
+          "shortPct": 56.79,
+          "net": -39265,
+          "openInterest": 853959,
+          "dOi": 32270,
+          "netChangePct": -1.56,
+          "dNet": -12571
+        },
+        {
+          "iso": "2026-09-22",
+          "date": "22.09.2026",
+          "d": "22.09.",
+          "long": 114151,
+          "short": 140845,
+          "dLong": 10891,
+          "dShort": 9429,
+          "longPct": 44.77,
+          "shortPct": 55.23,
+          "net": -26694,
+          "openInterest": 821689,
+          "dOi": -98346,
+          "netChangePct": 0.77,
+          "dNet": 1462
+        },
+        {
+          "iso": "2026-09-15",
+          "date": "15.09.2026",
+          "d": "15.09.",
+          "long": 103260,
+          "short": 131416,
+          "dLong": 8452,
+          "dShort": 3323,
+          "longPct": 44.0,
+          "shortPct": 56.0,
+          "net": -28156,
+          "openInterest": 920035,
+          "dOi": -22429,
+          "netChangePct": 1.47,
+          "dNet": 5129
+        },
+        {
+          "iso": "2026-09-08",
+          "date": "08.09.2026",
+          "d": "08.09.",
+          "long": 94808,
+          "short": 128093,
+          "dLong": -1329,
+          "dShort": -6217,
+          "longPct": 42.53,
+          "shortPct": 57.47,
+          "net": -33285,
+          "openInterest": 942464,
+          "dOi": 77052,
+          "netChangePct": 0.81,
+          "dNet": 4888
+        },
+        {
+          "iso": "2026-09-01",
+          "date": "01.09.2026",
+          "d": "01.09.",
+          "long": 96137,
+          "short": 134310,
+          "dLong": 5216,
+          "dShort": 5030,
+          "longPct": 41.72,
+          "shortPct": 58.28,
+          "net": -38173,
+          "openInterest": 865412,
+          "dOi": 46888,
+          "netChangePct": 0.43,
+          "dNet": 186
+        },
+        {
+          "iso": "2026-08-25",
+          "date": "25.08.2026",
+          "d": "25.08.",
+          "long": 90921,
+          "short": 129280,
+          "dLong": 781,
+          "dShort": -18576,
+          "longPct": 41.29,
+          "shortPct": 58.71,
+          "net": -38359,
+          "openInterest": 818524,
+          "dOi": 13584,
+          "netChangePct": 3.42,
+          "dNet": 19357
+        },
+        {
+          "iso": "2026-08-18",
+          "date": "18.08.2026",
+          "d": "18.08.",
+          "long": 90140,
+          "short": 147856,
+          "dLong": 3387,
+          "dShort": 503,
+          "longPct": 37.87,
+          "shortPct": 62.13,
+          "net": -57716,
+          "openInterest": 804940,
+          "dOi": 3056,
+          "netChangePct": 0.81,
+          "dNet": 2884
+        },
+        {
+          "iso": "2026-08-11",
+          "date": "11.08.2026",
+          "d": "11.08.",
+          "long": 86753,
+          "short": 147353,
+          "dLong": -8636,
+          "dShort": -241,
+          "longPct": 37.06,
+          "shortPct": 62.94,
+          "net": -60600,
+          "openInterest": 801884,
+          "dOi": 1975,
+          "netChangePct": -2.2,
+          "dNet": -8395
+        },
+        {
+          "iso": "2026-08-04",
+          "date": "04.08.2026",
+          "d": "04.08.",
+          "long": 95389,
+          "short": 147594,
+          "dLong": 2717,
+          "dShort": -10276,
+          "longPct": 39.26,
+          "shortPct": 60.74,
+          "net": -52205,
+          "openInterest": 799909,
+          "dOi": -19897,
+          "netChangePct": 2.27,
+          "dNet": 12993
+        },
+        {
+          "iso": "2026-07-28",
+          "date": "28.07.2026",
+          "d": "28.07.",
+          "long": 92672,
+          "short": 157870,
+          "dLong": 1562,
+          "dShort": 10089,
+          "longPct": 36.99,
+          "shortPct": 63.01,
+          "net": -65198,
+          "openInterest": 819806,
+          "dOi": 19745,
+          "netChangePct": -1.15,
+          "dNet": -8527
+        },
+        {
+          "iso": "2026-07-21",
+          "date": "21.07.2026",
+          "d": "21.07.",
+          "long": 91110,
+          "short": 147781,
+          "dLong": 1134,
+          "dShort": 4114,
+          "longPct": 38.14,
+          "shortPct": 61.86,
+          "net": -56671,
+          "openInterest": 800061,
+          "dOi": 566,
+          "netChangePct": -0.37,
+          "dNet": -2980
+        },
+        {
+          "iso": "2026-07-14",
+          "date": "14.07.2026",
+          "d": "14.07.",
+          "long": 89976,
+          "short": 143667,
+          "dLong": 2516,
+          "dShort": 10746,
+          "longPct": 38.51,
+          "shortPct": 61.49,
+          "net": -53691,
+          "openInterest": 799495,
+          "dOi": 4662,
+          "netChangePct": -1.18,
+          "dNet": -8230
+        },
+        {
+          "iso": "2026-07-07",
+          "date": "07.07.2026",
+          "d": "07.07.",
+          "long": 87460,
+          "short": 132921,
+          "dLong": -14807,
+          "dShort": -1990,
+          "longPct": 39.69,
+          "shortPct": 60.31,
+          "net": -45461,
+          "openInterest": 794833,
+          "dOi": 4757,
+          "netChangePct": -3.43,
+          "dNet": -12817
+        },
+        {
+          "iso": "2026-06-30",
+          "date": "30.06.2026",
+          "d": "30.06.",
+          "long": 102267,
+          "short": 134911,
+          "dLong": -5883,
+          "dShort": 11351,
+          "longPct": 43.12,
+          "shortPct": 56.88,
+          "net": -32644,
+          "openInterest": 790076,
+          "dOi": 4599,
+          "netChangePct": -3.55,
+          "dNet": -17234
+        },
+        {
+          "iso": "2026-06-23",
+          "date": "23.06.2026",
+          "d": "23.06.",
+          "long": 108150,
+          "short": 123560,
+          "dLong": 13922,
+          "dShort": 20406,
+          "longPct": 46.67,
+          "shortPct": 53.33,
+          "net": -15410,
+          "openInterest": 785477,
+          "dOi": -109194,
+          "netChangePct": -1.07,
+          "dNet": -6484
+        },
+        {
+          "iso": "2026-06-16",
+          "date": "16.06.2026",
+          "d": "16.06.",
+          "long": 94228,
+          "short": 103154,
+          "dLong": 2372,
+          "dShort": -6090,
+          "longPct": 47.74,
+          "shortPct": 52.26,
+          "net": -8926,
+          "openInterest": 894671,
+          "dOi": 23164,
+          "netChangePct": 2.06,
+          "dNet": 8462
+        },
+        {
+          "iso": "2026-06-09",
+          "date": "09.06.2026",
+          "d": "09.06.",
+          "long": 91856,
+          "short": 109244,
+          "dLong": -17727,
+          "dShort": 11688,
+          "longPct": 45.68,
+          "shortPct": 54.32,
+          "net": -17388,
+          "openInterest": 871507,
+          "dOi": 29083,
+          "netChangePct": -7.22,
+          "dNet": -29415
+        },
+        {
+          "iso": "2026-06-02",
+          "date": "02.06.2026",
+          "d": "02.06.",
+          "long": 109583,
+          "short": 97556,
+          "dLong": -1402,
+          "dShort": -6133,
+          "longPct": 52.9,
+          "shortPct": 47.1,
+          "net": 12027,
+          "openInterest": 842424,
+          "dOi": 18200,
+          "netChangePct": 1.2,
+          "dNet": 4731
+        },
+        {
+          "iso": "2026-05-26",
+          "date": "26.05.2026",
+          "d": "26.05.",
+          "long": 110985,
+          "short": 103689,
+          "dLong": -10186,
+          "dShort": -1165,
+          "longPct": 51.7,
+          "shortPct": 48.3,
+          "net": 7296,
+          "openInterest": 824224,
+          "dOi": -1795,
+          "netChangePct": -1.91,
+          "dNet": -9021
+        },
+        {
+          "iso": "2026-05-19",
+          "date": "19.05.2026",
+          "d": "19.05.",
+          "long": 121171,
+          "short": 104854,
+          "dLong": 5335,
+          "dShort": 7021,
+          "longPct": 53.61,
+          "shortPct": 46.39,
+          "net": 16317,
+          "openInterest": 826019,
+          "dOi": -3358,
+          "netChangePct": -0.6,
+          "dNet": -1686
+        },
+        {
+          "iso": "2026-05-12",
+          "date": "12.05.2026",
+          "d": "12.05.",
+          "long": 115836,
+          "short": 97833,
+          "dLong": 4977,
+          "dShort": -1180,
+          "longPct": 54.21,
+          "shortPct": 45.79,
+          "net": 18003,
+          "openInterest": 829377,
+          "dOi": 13435,
+          "netChangePct": 1.39,
+          "dNet": 6157
+        },
+        {
+          "iso": "2026-05-05",
+          "date": "05.05.2026",
+          "d": "05.05.",
+          "long": 110859,
+          "short": 99013,
+          "dLong": -998,
+          "dShort": -1250,
+          "longPct": 52.82,
+          "shortPct": 47.18,
+          "net": 11846,
+          "openInterest": 815942,
+          "dOi": 14512,
+          "netChangePct": 0.09,
+          "dNet": 252
+        },
+        {
+          "iso": "2026-04-28",
+          "date": "28.04.2026",
+          "d": "28.04.",
+          "long": 111857,
+          "short": 100263,
+          "dLong": -1402,
+          "dShort": 7321,
+          "longPct": 52.73,
+          "shortPct": 47.27,
+          "net": 11594,
+          "openInterest": 801430,
+          "dOi": 10808,
+          "netChangePct": -2.2,
+          "dNet": -8723
+        },
+        {
+          "iso": "2026-04-21",
+          "date": "21.04.2026",
+          "d": "21.04.",
+          "long": 113259,
+          "short": 92942,
+          "dLong": -4435,
+          "dShort": 630,
+          "longPct": 54.93,
+          "shortPct": 45.07,
+          "net": 20317,
+          "openInterest": 790622,
+          "dOi": 1794,
+          "netChangePct": -1.11,
+          "dNet": -5065
+        },
+        {
+          "iso": "2026-04-14",
+          "date": "14.04.2026",
+          "d": "14.04.",
+          "long": 117694,
+          "short": 92312,
+          "dLong": 13032,
+          "dShort": -11468,
+          "longPct": 56.04,
+          "shortPct": 43.96,
+          "net": 25382,
+          "openInterest": 788828,
+          "dOi": 13785,
+          "netChangePct": 5.83,
+          "dNet": 24500
+        },
+        {
+          "iso": "2026-04-07",
+          "date": "07.04.2026",
+          "d": "07.04.",
+          "long": 104662,
+          "short": 103780,
+          "dLong": -1629,
+          "dShort": 1436,
+          "longPct": 50.21,
+          "shortPct": 49.79,
+          "net": 882,
+          "openInterest": 775043,
+          "dOi": 806,
+          "netChangePct": -0.74,
+          "dNet": -3065
+        },
+        {
+          "iso": "2026-03-31",
+          "date": "31.03.2026",
+          "d": "31.03.",
+          "long": 106291,
+          "short": 102344,
+          "dLong": 8306,
+          "dShort": -9179,
+          "longPct": 50.95,
+          "shortPct": 49.05,
+          "net": 3947,
+          "openInterest": 774237,
+          "dOi": 9546,
+          "netChangePct": 4.18,
+          "dNet": 17485
+        },
+        {
+          "iso": "2026-03-24",
+          "date": "24.03.2026",
+          "d": "24.03.",
+          "long": 97985,
+          "short": 111523,
+          "dLong": -8933,
+          "dShort": -2347,
+          "longPct": 46.77,
+          "shortPct": 53.23,
+          "net": -13538,
+          "openInterest": 764691,
+          "dOi": 8902,
+          "netChangePct": -1.66,
+          "dNet": -6586
+        },
+        {
+          "iso": "2026-03-17",
+          "date": "17.03.2026",
+          "d": "17.03.",
+          "long": 106918,
+          "short": 113870,
+          "dLong": 1326,
+          "dShort": 13509,
+          "longPct": 48.43,
+          "shortPct": 51.57,
+          "net": -6952,
+          "openInterest": 755789,
+          "dOi": -213585,
+          "netChangePct": -2.84,
+          "dNet": -12183
+        },
+        {
+          "iso": "2026-03-10",
+          "date": "10.03.2026",
+          "d": "10.03.",
+          "long": 105592,
+          "short": 100361,
+          "dLong": -22851,
+          "dShort": 1550,
+          "longPct": 51.27,
+          "shortPct": 48.73,
+          "net": 5231,
+          "openInterest": 969374,
+          "dOi": 56085,
+          "netChangePct": -5.25,
+          "dNet": -24401
+        },
+        {
+          "iso": "2026-03-03",
+          "date": "03.03.2026",
+          "d": "03.03.",
+          "long": 128443,
+          "short": 98811,
+          "dLong": 7479,
+          "dShort": 14644,
+          "longPct": 56.52,
+          "shortPct": 43.48,
+          "net": 29632,
+          "openInterest": 913289,
+          "dOi": 2002,
+          "netChangePct": -2.45,
+          "dNet": -7165
+        },
+        {
+          "iso": "2026-02-24",
+          "date": "24.02.2026",
+          "d": "24.02.",
+          "long": 120964,
+          "short": 84167,
+          "dLong": -5538,
+          "dShort": 1214,
+          "longPct": 58.97,
+          "shortPct": 41.03,
+          "net": 36797,
+          "openInterest": 911287,
+          "dOi": -5526,
+          "netChangePct": -1.43,
+          "dNet": -6752
+        },
+        {
+          "iso": "2026-02-17",
+          "date": "17.02.2026",
+          "d": "17.02.",
+          "long": 126502,
+          "short": 82953,
+          "dLong": -6191,
+          "dShort": 464,
+          "longPct": 60.4,
+          "shortPct": 39.6,
+          "net": 43549,
+          "openInterest": 916813,
+          "dOi": -9460,
+          "netChangePct": -1.27,
+          "dNet": -6655
+        },
+        {
+          "iso": "2026-02-10",
+          "date": "10.02.2026",
+          "d": "10.02.",
+          "long": 132693,
+          "short": 82489,
+          "dLong": 8926,
+          "dShort": 777,
+          "longPct": 61.67,
+          "shortPct": 38.33,
+          "net": 50204,
+          "openInterest": 926273,
+          "dOi": 15809,
+          "netChangePct": 1.44,
+          "dNet": 8149
+        },
+        {
+          "iso": "2026-02-03",
+          "date": "03.02.2026",
+          "d": "03.02.",
+          "long": 123767,
+          "short": 81712,
+          "dLong": 8344,
+          "dShort": -7350,
+          "longPct": 60.23,
+          "shortPct": 39.77,
+          "net": 42055,
+          "openInterest": 910464,
+          "dOi": -8820,
+          "netChangePct": 3.78,
+          "dNet": 15694
+        },
+        {
+          "iso": "2026-01-27",
+          "date": "27.01.2026",
+          "d": "27.01.",
+          "long": 115423,
+          "short": 89062,
+          "dLong": 15350,
+          "dShort": -775,
+          "longPct": 56.45,
+          "shortPct": 43.55,
+          "net": 26361,
+          "openInterest": 919284,
+          "dOi": 38336,
+          "netChangePct": 3.76,
+          "dNet": 16125
+        },
+        {
+          "iso": "2026-01-20",
+          "date": "20.01.2026",
+          "d": "20.01.",
+          "long": 100073,
+          "short": 89837,
+          "dLong": -3548,
+          "dShort": 11608,
+          "longPct": 52.69,
+          "shortPct": 47.31,
+          "net": 10236,
+          "openInterest": 880948,
+          "dOi": -2724,
+          "netChangePct": -4.29,
+          "dNet": -15156
+        },
+        {
+          "iso": "2026-01-13",
+          "date": "13.01.2026",
+          "d": "13.01.",
+          "long": 103621,
+          "short": 78229,
+          "dLong": -15949,
+          "dShort": 9259,
+          "longPct": 56.98,
+          "shortPct": 43.02,
+          "net": 25392,
+          "openInterest": 883672,
+          "dOi": 1857,
+          "netChangePct": -6.44,
+          "dNet": -25208
+        },
+        {
+          "iso": "2026-01-06",
+          "date": "06.01.2026",
+          "d": "06.01.",
+          "long": 119570,
+          "short": 68970,
+          "dLong": -1889,
+          "dShort": 173,
+          "longPct": 63.42,
+          "shortPct": 36.58,
+          "net": 50600,
+          "openInterest": 881815,
+          "dOi": 12646,
+          "netChangePct": -0.42,
+          "dNet": -2062
+        },
+        {
+          "iso": "2025-12-30",
+          "date": "30.12.2025",
+          "d": "30.12.",
+          "long": 121459,
+          "short": 68797,
+          "dLong": 636,
+          "dShort": 4081,
+          "longPct": 63.84,
+          "shortPct": 36.16,
+          "net": 52662,
+          "openInterest": 869169,
+          "dOi": 2218,
+          "netChangePct": -1.28,
+          "dNet": -3445
+        },
+        {
+          "iso": "2025-12-23",
+          "date": "23.12.2025",
+          "d": "23.12.",
+          "long": 120823,
+          "short": 64716,
+          "dLong": 3886,
+          "dShort": -920,
+          "longPct": 65.12,
+          "shortPct": 34.88,
+          "net": 56107,
+          "openInterest": 866951,
+          "dOi": -120035,
+          "netChangePct": 1.07,
+          "dNet": 4806
+        },
+        {
+          "iso": "2025-12-16",
+          "date": "16.12.2025",
+          "d": "16.12.",
+          "long": 116937,
+          "short": 65636,
+          "dLong": 14168,
+          "dShort": 4472,
+          "longPct": 64.05,
+          "shortPct": 35.95,
+          "net": 51301,
+          "openInterest": 986986,
+          "dOi": 44192,
+          "netChangePct": 1.36,
+          "dNet": 9696
+        },
+        {
+          "iso": "2025-12-09",
+          "date": "09.12.2025",
+          "d": "09.12.",
+          "long": 102769,
+          "short": 61164,
+          "dLong": 11994,
+          "dShort": -10339,
+          "longPct": 62.69,
+          "shortPct": 37.31,
+          "net": 41605,
+          "openInterest": 942794,
+          "dOi": 91610,
+          "netChangePct": 6.75,
+          "dNet": 22333
+        }
+      ],
+      "tffAsset": [
+        {
+          "iso": "2026-12-01",
+          "date": "01.12.2026",
+          "d": "01.12.",
+          "long": 482677,
+          "short": 294440,
+          "dLong": 9730,
+          "dShort": -27945,
+          "longPct": 62.11,
+          "shortPct": 37.89,
+          "net": 188237,
+          "openInterest": 914133,
+          "dOi": -11956,
+          "netChangePct": 2.64,
+          "dNet": 37675
+        },
+        {
+          "iso": "2026-11-24",
+          "date": "24.11.2026",
+          "d": "24.11.",
+          "long": 472947,
+          "short": 322385,
+          "dLong": -11881,
+          "dShort": -15209,
+          "longPct": 59.47,
+          "shortPct": 40.53,
+          "net": 150562,
+          "openInterest": 926089,
+          "dOi": 60057,
+          "netChangePct": 0.52,
+          "dNet": 3328
+        },
+        {
+          "iso": "2026-11-17",
+          "date": "17.11.2026",
+          "d": "17.11.",
+          "long": 484828,
+          "short": 337594,
+          "dLong": -8888,
+          "dShort": 9355,
+          "longPct": 58.95,
+          "shortPct": 41.05,
+          "net": 147234,
+          "openInterest": 866032,
+          "dOi": 11327,
+          "netChangePct": -1.12,
+          "dNet": -18243
+        },
+        {
+          "iso": "2026-11-10",
+          "date": "10.11.2026",
+          "d": "10.11.",
+          "long": 493716,
+          "short": 328239,
+          "dLong": 8569,
+          "dShort": -11983,
+          "longPct": 60.07,
+          "shortPct": 39.93,
+          "net": 165477,
+          "openInterest": 854705,
+          "dOi": -21417,
+          "netChangePct": 1.29,
+          "dNet": 20552
+        },
+        {
+          "iso": "2026-11-03",
+          "date": "03.11.2026",
+          "d": "03.11.",
+          "long": 485147,
+          "short": 340222,
+          "dLong": -9745,
+          "dShort": 18579,
+          "longPct": 58.78,
+          "shortPct": 41.22,
+          "net": 144925,
+          "openInterest": 876122,
+          "dOi": 7934,
+          "netChangePct": -1.83,
+          "dNet": -28324
+        },
+        {
+          "iso": "2026-10-27",
+          "date": "27.10.2026",
+          "d": "27.10.",
+          "long": 494892,
+          "short": 321643,
+          "dLong": -4935,
+          "dShort": 12237,
+          "longPct": 60.61,
+          "shortPct": 39.39,
+          "net": 173249,
+          "openInterest": 868188,
+          "dOi": -9752,
+          "netChangePct": -1.16,
+          "dNet": -17172
+        },
+        {
+          "iso": "2026-10-20",
+          "date": "20.10.2026",
+          "d": "20.10.",
+          "long": 499827,
+          "short": 309406,
+          "dLong": -2849,
+          "dShort": 6648,
+          "longPct": 61.77,
+          "shortPct": 38.23,
+          "net": 190421,
+          "openInterest": 877940,
+          "dOi": 3399,
+          "netChangePct": -0.64,
+          "dNet": -9497
+        },
+        {
+          "iso": "2026-10-13",
+          "date": "13.10.2026",
+          "d": "13.10.",
+          "long": 502676,
+          "short": 302758,
+          "dLong": 3227,
+          "dShort": -6810,
+          "longPct": 62.41,
+          "shortPct": 37.59,
+          "net": 199918,
+          "openInterest": 874541,
+          "dOi": 4250,
+          "netChangePct": 0.67,
+          "dNet": 10037
+        },
+        {
+          "iso": "2026-10-06",
+          "date": "06.10.2026",
+          "d": "06.10.",
+          "long": 499449,
+          "short": 309568,
+          "dLong": -904,
+          "dShort": 29818,
+          "longPct": 61.74,
+          "shortPct": 38.26,
+          "net": 189881,
+          "openInterest": 870291,
+          "dOi": 16332,
+          "netChangePct": -2.4,
+          "dNet": -30722
+        },
+        {
+          "iso": "2026-09-29",
+          "date": "29.09.2026",
+          "d": "29.09.",
+          "long": 500353,
+          "short": 279750,
+          "dLong": 18124,
+          "dShort": 14004,
+          "longPct": 64.14,
+          "shortPct": 35.86,
+          "net": 220603,
+          "openInterest": 853959,
+          "dOi": 32270,
+          "netChangePct": -0.33,
+          "dNet": 4120
+        },
+        {
+          "iso": "2026-09-22",
+          "date": "22.09.2026",
+          "d": "22.09.",
+          "long": 482229,
+          "short": 265746,
+          "dLong": -4206,
+          "dShort": 31009,
+          "longPct": 64.47,
+          "shortPct": 35.53,
+          "net": 216483,
+          "openInterest": 821689,
+          "dOi": -98346,
+          "netChangePct": -2.98,
+          "dNet": -35215
+        },
+        {
+          "iso": "2026-09-15",
+          "date": "15.09.2026",
+          "d": "15.09.",
+          "long": 486435,
+          "short": 234737,
+          "dLong": 1992,
+          "dShort": 972,
+          "longPct": 67.45,
+          "shortPct": 32.55,
+          "net": 251698,
+          "openInterest": 920035,
+          "dOi": -22429,
+          "netChangePct": 0.0,
+          "dNet": 1020
+        },
+        {
+          "iso": "2026-09-08",
+          "date": "08.09.2026",
+          "d": "08.09.",
+          "long": 484443,
+          "short": 233765,
+          "dLong": 16189,
+          "dShort": 28764,
+          "longPct": 67.45,
+          "shortPct": 32.55,
+          "net": 250678,
+          "openInterest": 942464,
+          "dOi": 77052,
+          "netChangePct": -2.1,
+          "dNet": -12575
+        },
+        {
+          "iso": "2026-09-01",
+          "date": "01.09.2026",
+          "d": "01.09.",
+          "long": 468254,
+          "short": 205001,
+          "dLong": 6449,
+          "dShort": 4622,
+          "longPct": 69.55,
+          "shortPct": 30.45,
+          "net": 263253,
+          "openInterest": 865412,
+          "dOi": 46888,
+          "netChangePct": -0.19,
+          "dNet": 1827
+        },
+        {
+          "iso": "2026-08-25",
+          "date": "25.08.2026",
+          "d": "25.08.",
+          "long": 461805,
+          "short": 200379,
+          "dLong": 10230,
+          "dShort": -13770,
+          "longPct": 69.74,
+          "shortPct": 30.26,
+          "net": 261426,
+          "openInterest": 818524,
+          "dOi": 13584,
+          "netChangePct": 1.91,
+          "dNet": 24000
+        },
+        {
+          "iso": "2026-08-18",
+          "date": "18.08.2026",
+          "d": "18.08.",
+          "long": 451575,
+          "short": 214149,
+          "dLong": 744,
+          "dShort": -11293,
+          "longPct": 67.83,
+          "shortPct": 32.17,
+          "net": 237426,
+          "openInterest": 804940,
+          "dOi": 3056,
+          "netChangePct": 1.17,
+          "dNet": 12037
+        },
+        {
+          "iso": "2026-08-11",
+          "date": "11.08.2026",
+          "d": "11.08.",
+          "long": 450831,
+          "short": 225442,
+          "dLong": 4928,
+          "dShort": -1199,
+          "longPct": 66.66,
+          "shortPct": 33.34,
+          "net": 225389,
+          "openInterest": 801884,
+          "dOi": 1975,
+          "netChangePct": 0.36,
+          "dNet": 6127
+        },
+        {
+          "iso": "2026-08-04",
+          "date": "04.08.2026",
+          "d": "04.08.",
+          "long": 445903,
+          "short": 226641,
+          "dLong": -3288,
+          "dShort": -13224,
+          "longPct": 66.3,
+          "shortPct": 33.7,
+          "net": 219262,
+          "openInterest": 799909,
+          "dOi": -19897,
+          "netChangePct": 1.11,
+          "dNet": 9936
+        },
+        {
+          "iso": "2026-07-28",
+          "date": "28.07.2026",
+          "d": "28.07.",
+          "long": 449191,
+          "short": 239865,
+          "dLong": -9203,
+          "dShort": 10398,
+          "longPct": 65.19,
+          "shortPct": 34.81,
+          "net": 209326,
+          "openInterest": 819806,
+          "dOi": 19745,
+          "netChangePct": -1.45,
+          "dNet": -19601
+        },
+        {
+          "iso": "2026-07-21",
+          "date": "21.07.2026",
+          "d": "21.07.",
+          "long": 458394,
+          "short": 229467,
+          "dLong": -8315,
+          "dShort": 10074,
+          "longPct": 66.64,
+          "shortPct": 33.36,
+          "net": 228927,
+          "openInterest": 800061,
+          "dOi": 566,
+          "netChangePct": -1.38,
+          "dNet": -18389
+        },
+        {
+          "iso": "2026-07-14",
+          "date": "14.07.2026",
+          "d": "14.07.",
+          "long": 466709,
+          "short": 219393,
+          "dLong": -11361,
+          "dShort": -4759,
+          "longPct": 68.02,
+          "shortPct": 31.98,
+          "net": 247316,
+          "openInterest": 799495,
+          "dOi": 4662,
+          "netChangePct": -0.06,
+          "dNet": -6602
+        },
+        {
+          "iso": "2026-07-07",
+          "date": "07.07.2026",
+          "d": "07.07.",
+          "long": 478070,
+          "short": 224152,
+          "dLong": 7468,
+          "dShort": 8708,
+          "longPct": 68.08,
+          "shortPct": 31.92,
+          "net": 253918,
+          "openInterest": 794833,
+          "dOi": 4757,
+          "netChangePct": -0.52,
+          "dNet": -1240
+        },
+        {
+          "iso": "2026-06-30",
+          "date": "30.06.2026",
+          "d": "30.06.",
+          "long": 470602,
+          "short": 215444,
+          "dLong": 8309,
+          "dShort": 7881,
+          "longPct": 68.6,
+          "shortPct": 31.4,
+          "net": 255158,
+          "openInterest": 790076,
+          "dOi": 4599,
+          "netChangePct": -0.41,
+          "dNet": 428
+        },
+        {
+          "iso": "2026-06-23",
+          "date": "23.06.2026",
+          "d": "23.06.",
+          "long": 462293,
+          "short": 207563,
+          "dLong": 2271,
+          "dShort": 17885,
+          "longPct": 69.01,
+          "shortPct": 30.99,
+          "net": 254730,
+          "openInterest": 785477,
+          "dOi": -109194,
+          "netChangePct": -1.8,
+          "dNet": -15614
+        },
+        {
+          "iso": "2026-06-16",
+          "date": "16.06.2026",
+          "d": "16.06.",
+          "long": 460022,
+          "short": 189678,
+          "dLong": -2288,
+          "dShort": 8924,
+          "longPct": 70.81,
+          "shortPct": 29.19,
+          "net": 270344,
+          "openInterest": 894671,
+          "dOi": 23164,
+          "netChangePct": -1.08,
+          "dNet": -11212
+        },
+        {
+          "iso": "2026-06-09",
+          "date": "09.06.2026",
+          "d": "09.06.",
+          "long": 462310,
+          "short": 180754,
+          "dLong": 8232,
+          "dShort": 12597,
+          "longPct": 71.89,
+          "shortPct": 28.11,
+          "net": 281556,
+          "openInterest": 871507,
+          "dOi": 29083,
+          "netChangePct": -1.09,
+          "dNet": -4365
+        },
+        {
+          "iso": "2026-06-02",
+          "date": "02.06.2026",
+          "d": "02.06.",
+          "long": 454078,
+          "short": 168157,
+          "dLong": 14962,
+          "dShort": -1069,
+          "longPct": 72.98,
+          "shortPct": 27.02,
+          "net": 285921,
+          "openInterest": 842424,
+          "dOi": 18200,
+          "netChangePct": 0.8,
+          "dNet": 16031
+        },
+        {
+          "iso": "2026-05-26",
+          "date": "26.05.2026",
+          "d": "26.05.",
+          "long": 439116,
+          "short": 169226,
+          "dLong": -440,
+          "dShort": 437,
+          "longPct": 72.18,
+          "shortPct": 27.82,
+          "net": 269890,
+          "openInterest": 824224,
+          "dOi": -1795,
+          "netChangePct": -0.07,
+          "dNet": -877
+        },
+        {
+          "iso": "2026-05-19",
+          "date": "19.05.2026",
+          "d": "19.05.",
+          "long": 439556,
+          "short": 168789,
+          "dLong": -7947,
+          "dShort": 11566,
+          "longPct": 72.25,
+          "shortPct": 27.75,
+          "net": 270767,
+          "openInterest": 826019,
+          "dOi": -3358,
+          "netChangePct": -1.75,
+          "dNet": -19513
+        },
+        {
+          "iso": "2026-05-12",
+          "date": "12.05.2026",
+          "d": "12.05.",
+          "long": 447503,
+          "short": 157223,
+          "dLong": 3896,
+          "dShort": -771,
+          "longPct": 74.0,
+          "shortPct": 26.0,
+          "net": 290280,
+          "openInterest": 829377,
+          "dOi": 13435,
+          "netChangePct": 0.26,
+          "dNet": 4667
+        },
+        {
+          "iso": "2026-05-05",
+          "date": "05.05.2026",
+          "d": "05.05.",
+          "long": 443607,
+          "short": 157994,
+          "dLong": 4042,
+          "dShort": 9327,
+          "longPct": 73.74,
+          "shortPct": 26.26,
+          "net": 285613,
+          "openInterest": 815942,
+          "dOi": 14512,
+          "netChangePct": -0.99,
+          "dNet": -5285
+        },
+        {
+          "iso": "2026-04-28",
+          "date": "28.04.2026",
+          "d": "28.04.",
+          "long": 439565,
+          "short": 148667,
+          "dLong": 1029,
+          "dShort": -3478,
+          "longPct": 74.73,
+          "shortPct": 25.27,
+          "net": 290898,
+          "openInterest": 801430,
+          "dOi": 10808,
+          "netChangePct": 0.49,
+          "dNet": 4507
+        },
+        {
+          "iso": "2026-04-21",
+          "date": "21.04.2026",
+          "d": "21.04.",
+          "long": 438536,
+          "short": 152145,
+          "dLong": 3644,
+          "dShort": -12305,
+          "longPct": 74.24,
+          "shortPct": 25.76,
+          "net": 286391,
+          "openInterest": 790622,
+          "dOi": 1794,
+          "netChangePct": 1.68,
+          "dNet": 15949
+        },
+        {
+          "iso": "2026-04-14",
+          "date": "14.04.2026",
+          "d": "14.04.",
+          "long": 434892,
+          "short": 164450,
+          "dLong": 1697,
+          "dShort": -10695,
+          "longPct": 72.56,
+          "shortPct": 27.44,
+          "net": 270442,
+          "openInterest": 788828,
+          "dOi": 13785,
+          "netChangePct": 1.35,
+          "dNet": 12392
+        },
+        {
+          "iso": "2026-04-07",
+          "date": "07.04.2026",
+          "d": "07.04.",
+          "long": 433195,
+          "short": 175145,
+          "dLong": 1949,
+          "dShort": 8316,
+          "longPct": 71.21,
+          "shortPct": 28.79,
+          "net": 258050,
+          "openInterest": 775043,
+          "dOi": 806,
+          "netChangePct": -0.9,
+          "dNet": -6367
+        },
+        {
+          "iso": "2026-03-31",
+          "date": "31.03.2026",
+          "d": "31.03.",
+          "long": 431246,
+          "short": 166829,
+          "dLong": -15127,
+          "dShort": 8396,
+          "longPct": 72.11,
+          "shortPct": 27.89,
+          "net": 264417,
+          "openInterest": 774237,
+          "dOi": 9546,
+          "netChangePct": -1.69,
+          "dNet": -23523
+        },
+        {
+          "iso": "2026-03-24",
+          "date": "24.03.2026",
+          "d": "24.03.",
+          "long": 446373,
+          "short": 158433,
+          "dLong": -5807,
+          "dShort": 791,
+          "longPct": 73.8,
+          "shortPct": 26.2,
+          "net": 287940,
+          "openInterest": 764691,
+          "dOi": 8902,
+          "netChangePct": -0.35,
+          "dNet": -6598
+        },
+        {
+          "iso": "2026-03-17",
+          "date": "17.03.2026",
+          "d": "17.03.",
+          "long": 452180,
+          "short": 157642,
+          "dLong": -57568,
+          "dShort": 14193,
+          "longPct": 74.15,
+          "shortPct": 25.85,
+          "net": 294538,
+          "openInterest": 755789,
+          "dOi": -213585,
+          "netChangePct": -3.89,
+          "dNet": -71761
+        },
+        {
+          "iso": "2026-03-10",
+          "date": "10.03.2026",
+          "d": "10.03.",
+          "long": 509748,
+          "short": 143449,
+          "dLong": -9696,
+          "dShort": -5723,
+          "longPct": 78.04,
+          "shortPct": 21.96,
+          "net": 366299,
+          "openInterest": 969374,
+          "dOi": 56085,
+          "netChangePct": 0.35,
+          "dNet": -3973
+        },
+        {
+          "iso": "2026-03-03",
+          "date": "03.03.2026",
+          "d": "03.03.",
+          "long": 519444,
+          "short": 149172,
+          "dLong": -14258,
+          "dShort": 10771,
+          "longPct": 77.69,
+          "shortPct": 22.31,
+          "net": 370272,
+          "openInterest": 913289,
+          "dOi": 2002,
+          "netChangePct": -1.72,
+          "dNet": -25029
+        },
+        {
+          "iso": "2026-02-24",
+          "date": "24.02.2026",
+          "d": "24.02.",
+          "long": 533702,
+          "short": 138401,
+          "dLong": -15550,
+          "dShort": 2862,
+          "longPct": 79.41,
+          "shortPct": 20.59,
+          "net": 395301,
+          "openInterest": 911287,
+          "dOi": -5526,
+          "netChangePct": -0.8,
+          "dNet": -18412
+        },
+        {
+          "iso": "2026-02-17",
+          "date": "17.02.2026",
+          "d": "17.02.",
+          "long": 549252,
+          "short": 135539,
+          "dLong": 2653,
+          "dShort": -522,
+          "longPct": 80.21,
+          "shortPct": 19.79,
+          "net": 413713,
+          "openInterest": 916813,
+          "dOi": -9460,
+          "netChangePct": 0.14,
+          "dNet": 3175
+        },
+        {
+          "iso": "2026-02-10",
+          "date": "10.02.2026",
+          "d": "10.02.",
+          "long": 546599,
+          "short": 136061,
+          "dLong": 7152,
+          "dShort": 1053,
+          "longPct": 80.07,
+          "shortPct": 19.93,
+          "net": 410538,
+          "openInterest": 926273,
+          "dOi": 15809,
+          "netChangePct": 0.09,
+          "dNet": 6099
+        },
+        {
+          "iso": "2026-02-03",
+          "date": "03.02.2026",
+          "d": "03.02.",
+          "long": 539447,
+          "short": 135008,
+          "dLong": -11111,
+          "dShort": -12020,
+          "longPct": 79.98,
+          "shortPct": 20.02,
+          "net": 404439,
+          "openInterest": 910464,
+          "dOi": -8820,
+          "netChangePct": 1.06,
+          "dNet": 909
+        },
+        {
+          "iso": "2026-01-27",
+          "date": "27.01.2026",
+          "d": "27.01.",
+          "long": 550558,
+          "short": 147028,
+          "dLong": 6604,
+          "dShort": -5722,
+          "longPct": 78.92,
+          "shortPct": 21.08,
+          "net": 403530,
+          "openInterest": 919284,
+          "dOi": 38336,
+          "netChangePct": 0.84,
+          "dNet": 12326
+        },
+        {
+          "iso": "2026-01-20",
+          "date": "20.01.2026",
+          "d": "20.01.",
+          "long": 543954,
+          "short": 152750,
+          "dLong": -11163,
+          "dShort": 1749,
+          "longPct": 78.08,
+          "shortPct": 21.92,
+          "net": 391204,
+          "openInterest": 880948,
+          "dOi": -2724,
+          "netChangePct": -0.54,
+          "dNet": -12912
+        },
+        {
+          "iso": "2026-01-13",
+          "date": "13.01.2026",
+          "d": "13.01.",
+          "long": 555117,
+          "short": 151001,
+          "dLong": 11451,
+          "dShort": 6022,
+          "longPct": 78.62,
+          "shortPct": 21.38,
+          "net": 404116,
+          "openInterest": 883672,
+          "dOi": 1857,
+          "netChangePct": -0.33,
+          "dNet": 5429
+        },
+        {
+          "iso": "2026-01-06",
+          "date": "06.01.2026",
+          "d": "06.01.",
+          "long": 543666,
+          "short": 144979,
+          "dLong": 6328,
+          "dShort": -915,
+          "longPct": 78.95,
+          "shortPct": 21.05,
+          "net": 398687,
+          "openInterest": 881815,
+          "dOi": 12646,
+          "netChangePct": 0.3,
+          "dNet": 7243
+        },
+        {
+          "iso": "2025-12-30",
+          "date": "30.12.2025",
+          "d": "30.12.",
+          "long": 537338,
+          "short": 145894,
+          "dLong": 489,
+          "dShort": -558,
+          "longPct": 78.65,
+          "shortPct": 21.35,
+          "net": 391444,
+          "openInterest": 869169,
+          "dOi": 2218,
+          "netChangePct": 0.08,
+          "dNet": 1047
+        },
+        {
+          "iso": "2025-12-23",
+          "date": "23.12.2025",
+          "d": "23.12.",
+          "long": 536849,
+          "short": 146452,
+          "dLong": 19082,
+          "dShort": 3479,
+          "longPct": 78.57,
+          "shortPct": 21.43,
+          "net": 390397,
+          "openInterest": 866951,
+          "dOi": -120035,
+          "netChangePct": 0.21,
+          "dNet": 15603
+        },
+        {
+          "iso": "2025-12-16",
+          "date": "16.12.2025",
+          "d": "16.12.",
+          "long": 517767,
+          "short": 142973,
+          "dLong": -104,
+          "dShort": -1222,
+          "longPct": 78.36,
+          "shortPct": 21.64,
+          "net": 374794,
+          "openInterest": 986986,
+          "dOi": 44192,
+          "netChangePct": 0.14,
+          "dNet": 1118
+        },
+        {
+          "iso": "2025-12-09",
+          "date": "09.12.2025",
+          "d": "09.12.",
+          "long": 517871,
+          "short": 144195,
+          "dLong": 9004,
+          "dShort": -2919,
+          "longPct": 78.22,
+          "shortPct": 21.78,
+          "net": 373676,
+          "openInterest": 942794,
+          "dOi": 91610,
+          "netChangePct": 0.65,
+          "dNet": 11923
+        }
+      ],
       "legacy": [
         {
           "iso": "2026-12-01",
@@ -1584,6 +3252,7 @@
           "shortPct": 58.35,
           "net": -95094,
           "openInterest": 914133,
+          "dOi": -11956,
           "netChangePct": 2.08,
           "dNet": 27810
         },
@@ -1599,6 +3268,7 @@
           "shortPct": 60.43,
           "net": -122904,
           "openInterest": 926089,
+          "dOi": 60057,
           "netChangePct": 1.41,
           "dNet": 19806
         },
@@ -1614,6 +3284,7 @@
           "shortPct": 61.84,
           "net": -142710,
           "openInterest": 866032,
+          "dOi": 11327,
           "netChangePct": -0.31,
           "dNet": -6314
         },
@@ -1629,6 +3300,7 @@
           "shortPct": 61.53,
           "net": -136396,
           "openInterest": 854705,
+          "dOi": -21417,
           "netChangePct": 1.27,
           "dNet": 21395
         },
@@ -1644,6 +3316,7 @@
           "shortPct": 62.8,
           "net": -157791,
           "openInterest": 876122,
+          "dOi": 7934,
           "netChangePct": -0.91,
           "dNet": -13897
         },
@@ -1659,6 +3332,7 @@
           "shortPct": 61.89,
           "net": -143894,
           "openInterest": 868188,
+          "dOi": -9752,
           "netChangePct": -0.44,
           "dNet": -9370
         },
@@ -1674,6 +3348,7 @@
           "shortPct": 61.45,
           "net": -134524,
           "openInterest": 877940,
+          "dOi": 3399,
           "netChangePct": 0.34,
           "dNet": 3049
         },
@@ -1689,6 +3364,7 @@
           "shortPct": 61.79,
           "net": -137573,
           "openInterest": 874541,
+          "dOi": 4250,
           "netChangePct": -3.31,
           "dNet": -38241
         },
@@ -1704,6 +3380,7 @@
           "shortPct": 58.48,
           "net": -99332,
           "openInterest": 870291,
+          "dOi": 16332,
           "netChangePct": -2.62,
           "dNet": -36076
         },
@@ -1719,6 +3396,7 @@
           "shortPct": 55.86,
           "net": -63256,
           "openInterest": 853959,
+          "dOi": 32270,
           "netChangePct": -0.56,
           "dNet": -10922
         },
@@ -1734,6 +3412,7 @@
           "shortPct": 55.3,
           "net": -52334,
           "openInterest": 821689,
+          "dOi": -98346,
           "netChangePct": -2.27,
           "dNet": -25341
         },
@@ -1749,6 +3428,7 @@
           "shortPct": 53.03,
           "net": -26993,
           "openInterest": 920035,
+          "dOi": -22429,
           "netChangePct": 1.82,
           "dNet": 15623
         },
@@ -1764,6 +3444,7 @@
           "shortPct": 54.85,
           "net": -42616,
           "openInterest": 942464,
+          "dOi": 77052,
           "netChangePct": -1.96,
           "dNet": -17691
         },
@@ -1779,6 +3460,7 @@
           "shortPct": 52.89,
           "net": -24925,
           "openInterest": 865412,
+          "dOi": 46888,
           "netChangePct": 1.3,
           "dNet": 11427
         },
@@ -1794,6 +3476,7 @@
           "shortPct": 54.19,
           "net": -36352,
           "openInterest": 818524,
+          "dOi": 13584,
           "netChangePct": 2.35,
           "dNet": 22736
         },
@@ -1809,6 +3492,7 @@
           "shortPct": 56.54,
           "net": -59088,
           "openInterest": 804940,
+          "dOi": 3056,
           "netChangePct": 0.06,
           "dNet": 922
         },
@@ -1824,6 +3508,7 @@
           "shortPct": 56.6,
           "net": -60010,
           "openInterest": 801884,
+          "dOi": 1975,
           "netChangePct": -0.31,
           "dNet": -1919
         },
@@ -1839,6 +3524,7 @@
           "shortPct": 56.29,
           "net": -58091,
           "openInterest": 799909,
+          "dOi": -19897,
           "netChangePct": 1.22,
           "dNet": 14356
         },
@@ -1854,6 +3540,7 @@
           "shortPct": 57.51,
           "net": -72447,
           "openInterest": 819806,
+          "dOi": 19745,
           "netChangePct": -3.22,
           "dNet": -31109
         },
@@ -1869,6 +3556,7 @@
           "shortPct": 54.29,
           "net": -41338,
           "openInterest": 800061,
+          "dOi": 566,
           "netChangePct": -2.96,
           "dNet": -28733
         },
@@ -1884,6 +3572,7 @@
           "shortPct": 51.33,
           "net": -12605,
           "openInterest": 799495,
+          "dOi": 4662,
           "netChangePct": 0.42,
           "dNet": 3622
         },
@@ -1899,6 +3588,7 @@
           "shortPct": 51.75,
           "net": -16227,
           "openInterest": 794833,
+          "dOi": 4757,
           "netChangePct": -1.87,
           "dNet": -17326
         },
@@ -1914,6 +3604,7 @@
           "shortPct": 49.88,
           "net": 1099,
           "openInterest": 790076,
+          "dOi": 4599,
           "netChangePct": -3.13,
           "dNet": -29059
         },
@@ -1929,6 +3620,7 @@
           "shortPct": 46.75,
           "net": 30158,
           "openInterest": 785477,
+          "dOi": -109194,
           "netChangePct": -0.82,
           "dNet": -4195
         },
@@ -1944,6 +3636,7 @@
           "shortPct": 45.93,
           "net": 34353,
           "openInterest": 894671,
+          "dOi": 23164,
           "netChangePct": 2.43,
           "dNet": 20421
         },
@@ -1959,6 +3652,7 @@
           "shortPct": 48.36,
           "net": 13932,
           "openInterest": 871507,
+          "dOi": 29083,
           "netChangePct": -4.15,
           "dNet": -34934
         },
@@ -1974,6 +3668,7 @@
           "shortPct": 44.21,
           "net": 48866,
           "openInterest": 842424,
+          "dOi": 18200,
           "netChangePct": 2.26,
           "dNet": 19440
         },
@@ -1989,6 +3684,7 @@
           "shortPct": 46.47,
           "net": 29426,
           "openInterest": 824224,
+          "dOi": -1795,
           "netChangePct": -0.34,
           "dNet": -4087
         },
@@ -2004,6 +3700,7 @@
           "shortPct": 46.13,
           "net": 33513,
           "openInterest": 826019,
+          "dOi": -3358,
           "netChangePct": -1.06,
           "dNet": -6687
         },
@@ -2019,6 +3716,7 @@
           "shortPct": 45.07,
           "net": 40200,
           "openInterest": 829377,
+          "dOi": 13435,
           "netChangePct": 0.93,
           "dNet": 7998
         },
@@ -2034,6 +3732,7 @@
           "shortPct": 46.0,
           "net": 32202,
           "openInterest": 815942,
+          "dOi": 14512,
           "netChangePct": -0.48,
           "dNet": -3510
         },
@@ -2049,6 +3748,7 @@
           "shortPct": 45.52,
           "net": 35712,
           "openInterest": 801430,
+          "dOi": 10808,
           "netChangePct": -0.77,
           "dNet": -5612
         },
@@ -2064,6 +3764,7 @@
           "shortPct": 44.75,
           "net": 41324,
           "openInterest": 790622,
+          "dOi": 1794,
           "netChangePct": 2.02,
           "dNet": 15306
         },
@@ -2079,6 +3780,7 @@
           "shortPct": 46.77,
           "net": 26018,
           "openInterest": 788828,
+          "dOi": 13785,
           "netChangePct": 4.15,
           "dNet": 33559
         },
@@ -2094,6 +3796,7 @@
           "shortPct": 50.92,
           "net": -7541,
           "openInterest": 775043,
+          "dOi": 806,
           "netChangePct": -0.98,
           "dNet": -8048
         },
@@ -2109,6 +3812,7 @@
           "shortPct": 49.94,
           "net": 507,
           "openInterest": 774237,
+          "dOi": 9546,
           "netChangePct": -1.13,
           "dNet": -8772
         },
@@ -2124,6 +3828,7 @@
           "shortPct": 48.81,
           "net": 9279,
           "openInterest": 764691,
+          "dOi": 8902,
           "netChangePct": -1.42,
           "dNet": -11853
         },
@@ -2139,6 +3844,7 @@
           "shortPct": 47.39,
           "net": 21132,
           "openInterest": 755789,
+          "dOi": -213585,
           "netChangePct": -9.72,
           "dNet": -84012
         },
@@ -2154,6 +3860,7 @@
           "shortPct": 37.67,
           "net": 105144,
           "openInterest": 969374,
+          "dOi": 56085,
           "netChangePct": -2.75,
           "dNet": -31354
         },
@@ -2169,6 +3876,7 @@
           "shortPct": 34.92,
           "net": 136498,
           "openInterest": 913289,
+          "dOi": 2002,
           "netChangePct": -3.04,
           "dNet": -20358
         },
@@ -2184,6 +3892,7 @@
           "shortPct": 31.88,
           "net": 156856,
           "openInterest": 911287,
+          "dOi": -5526,
           "netChangePct": -1.33,
           "dNet": -17624
         },
@@ -2199,6 +3908,7 @@
           "shortPct": 30.55,
           "net": 174480,
           "openInterest": 916813,
+          "dOi": -9460,
           "netChangePct": -0.27,
           "dNet": -5825
         },
@@ -2214,6 +3924,7 @@
           "shortPct": 30.28,
           "net": 180305,
           "openInterest": 926273,
+          "dOi": 15809,
           "netChangePct": 1.21,
           "dNet": 16944
         },
@@ -2229,6 +3940,7 @@
           "shortPct": 31.49,
           "net": 163361,
           "openInterest": 910464,
+          "dOi": -8820,
           "netChangePct": 3.78,
           "dNet": 31227
         },
@@ -2244,6 +3956,7 @@
           "shortPct": 35.27,
           "net": 132134,
           "openInterest": 919284,
+          "dOi": 38336,
           "netChangePct": 2.0,
           "dNet": 20439
         },
@@ -2259,6 +3972,7 @@
           "shortPct": 37.27,
           "net": 111695,
           "openInterest": 880948,
+          "dOi": -2724,
           "netChangePct": -2.53,
           "dNet": -20961
         },
@@ -2274,6 +3988,7 @@
           "shortPct": 34.74,
           "net": 132656,
           "openInterest": 883672,
+          "dOi": 1857,
           "netChangePct": -3.51,
           "dNet": -30156
         },
@@ -2289,6 +4004,7 @@
           "shortPct": 31.23,
           "net": 162812,
           "openInterest": 881815,
+          "dOi": 12646,
           "netChangePct": 0.55,
           "dNet": 5347
         },
@@ -2304,6 +4020,7 @@
           "shortPct": 31.78,
           "net": 157465,
           "openInterest": 869169,
+          "dOi": 2218,
           "netChangePct": -0.53,
           "dNet": -2426
         },
@@ -2319,6 +4036,7 @@
           "shortPct": 31.25,
           "net": 159891,
           "openInterest": 866951,
+          "dOi": -120035,
           "netChangePct": 1.04,
           "dNet": 14988
         },
@@ -2334,6 +4052,7 @@
           "shortPct": 32.29,
           "net": 144903,
           "openInterest": 986986,
+          "dOi": 44192,
           "netChangePct": 0.25,
           "dNet": 6115
         },
@@ -2349,6 +4068,7 @@
           "shortPct": 32.54,
           "net": 138788,
           "openInterest": 942794,
+          "dOi": 91610,
           "netChangePct": 3.59,
           "dNet": 30335
         }
@@ -3078,1549 +4798,1115 @@
   ],
   "candles": {
     "source": "Interbank FX (EURUSD=X)",
-    "updated": "05.12.2026 19:30:02",
+    "updated": "05.12.2026 19:38:41",
     "spot": 1.08295,
     "timeframes": {
-      "1D": [
+      "1W": [
+        [
+          1701648000,
+          1.08881,
+          1.08881,
+          1.07315,
+          1.07747
+        ],
+        [
+          1702252800,
+          1.07658,
+          1.10059,
+          1.07432,
+          1.09087
+        ],
+        [
+          1702857600,
+          1.08953,
+          1.10406,
+          1.08946,
+          1.10266
+        ],
+        [
+          1703462400,
+          1.10266,
+          1.11395,
+          1.09999,
+          1.10558
+        ],
+        [
+          1704067200,
+          1.10558,
+          1.10558,
+          1.08799,
+          1.09565
+        ],
+        [
+          1704672000,
+          1.09422,
+          1.09914,
+          1.09126,
+          1.09637
+        ],
+        [
+          1705276800,
+          1.09457,
+          1.09589,
+          1.08454,
+          1.09158
+        ],
+        [
+          1705881600,
+          1.08923,
+          1.09315,
+          1.08134,
+          1.08648
+        ],
+        [
+          1706486400,
+          1.08435,
+          1.0898,
+          1.07803,
+          1.08085
+        ],
+        [
+          1707091200,
+          1.078,
+          1.07945,
+          1.07246,
+          1.07863
+        ],
+        [
+          1707696000,
+          1.07982,
+          1.08054,
+          1.06955,
+          1.07793
+        ],
+        [
+          1708300800,
+          1.07845,
+          1.08862,
+          1.07625,
+          1.08354
+        ],
+        [
+          1708905600,
+          1.08196,
+          1.08661,
+          1.07987,
+          1.08519
+        ],
+        [
+          1709510400,
+          1.08427,
+          1.0978,
+          1.08386,
+          1.09457
+        ],
+        [
+          1710115200,
+          1.0943,
+          1.09547,
+          1.08738,
+          1.09004
+        ],
+        [
+          1710720000,
+          1.08826,
+          1.09445,
+          1.08091,
+          1.08648
+        ],
+        [
+          1711324800,
+          1.08075,
+          1.08641,
+          1.07689,
+          1.08015
+        ],
+        [
+          1711926000,
+          1.07927,
+          1.08758,
+          1.07254,
+          1.08495
+        ],
+        [
+          1712530800,
+          1.08305,
+          1.08885,
+          1.06237,
+          1.06724
+        ],
+        [
+          1713135600,
+          1.06496,
+          1.06918,
+          1.06041,
+          1.06678
+        ],
+        [
+          1713740400,
+          1.06578,
+          1.07529,
+          1.06251,
+          1.07043
+        ],
+        [
+          1714345200,
+          1.07069,
+          1.08094,
+          1.06501,
+          1.07735
+        ],
+        [
+          1714950000,
+          1.07581,
+          1.07933,
+          1.07251,
+          1.07887
+        ],
+        [
+          1715554800,
+          1.07704,
+          1.08968,
+          1.07665,
+          1.08956
+        ],
+        [
+          1716159600,
+          1.08755,
+          1.08849,
+          1.08061,
+          1.08566
+        ],
+        [
+          1716764400,
+          1.08476,
+          1.08895,
+          1.0789,
+          1.08578
+        ],
+        [
+          1717369200,
+          1.0853,
+          1.09182,
+          1.0805,
+          1.08155
+        ],
+        [
+          1717974000,
+          1.07789,
+          1.08518,
+          1.06681,
+          1.07216
+        ],
+        [
+          1718578800,
+          1.07022,
+          1.07613,
+          1.06719,
+          1.07055
+        ],
+        [
+          1719183600,
+          1.06878,
+          1.0747,
+          1.06677,
+          1.07216
+        ],
+        [
+          1719788400,
+          1.07353,
+          1.08554,
+          1.07107,
+          1.08554
+        ],
+        [
+          1720393200,
+          1.0826,
+          1.09218,
+          1.08063,
+          1.09218
+        ],
+        [
+          1720998000,
+          1.08855,
+          1.09471,
+          1.08722,
+          1.08944
+        ],
+        [
+          1721602800,
+          1.08992,
+          1.09016,
+          1.08267,
+          1.08743
+        ],
+        [
+          1722207600,
+          1.08538,
+          1.09262,
+          1.07783,
+          1.09218
+        ],
+        [
+          1722812400,
+          1.09108,
+          1.10074,
+          1.08823,
+          1.09242
+        ],
+        [
+          1723417200,
+          1.09138,
+          1.10485,
+          1.09133,
+          1.10363
+        ],
+        [
+          1724022000,
+          1.1025,
+          1.12095,
+          1.10239,
+          1.12095
+        ],
+        [
+          1724626800,
+          1.11879,
+          1.12011,
+          1.1054,
+          1.10619
+        ],
+        [
+          1725231600,
+          1.10448,
+          1.11496,
+          1.10338,
+          1.10939
+        ],
+        [
+          1725836400,
+          1.10872,
+          1.11025,
+          1.10028,
+          1.10865
+        ],
+        [
+          1726441200,
+          1.10884,
+          1.11817,
+          1.10705,
+          1.11757
+        ],
+        [
+          1727046000,
+          1.11608,
+          1.12124,
+          1.10849,
+          1.11694
+        ],
+        [
+          1727650800,
+          1.11698,
+          1.12084,
+          1.09561,
+          1.0983
+        ],
+        [
+          1728255600,
+          1.09745,
+          1.09975,
+          1.09141,
+          1.09505
+        ],
+        [
+          1728860400,
+          1.09254,
+          1.09397,
+          1.08139,
+          1.08755
+        ],
+        [
+          1729465200,
+          1.08686,
+          1.08696,
+          1.07626,
+          1.08015
+        ],
+        [
+          1730073600,
+          1.07966,
+          1.09041,
+          1.07704,
+          1.08826
+        ],
+        [
+          1730678400,
+          1.08745,
+          1.09334,
+          1.06838,
+          1.07239
+        ],
+        [
+          1731283200,
+          1.07149,
+          1.07285,
+          1.04992,
+          1.05463
+        ],
+        [
+          1731888000,
+          1.05337,
+          1.06123,
+          1.03399,
+          1.04199
+        ],
+        [
+          1732492800,
+          1.04799,
+          1.05955,
+          1.04273,
+          1.05809
+        ],
+        [
+          1733097600,
+          1.05457,
+          1.06264,
+          1.04622,
+          1.05775
+        ],
+        [
+          1733702400,
+          1.05655,
+          1.05928,
+          1.04543,
+          1.05064
+        ],
+        [
+          1734307200,
+          1.05101,
+          1.05329,
+          1.03443,
+          1.04319
+        ],
+        [
+          1734912000,
+          1.04331,
+          1.04482,
+          1.03859,
+          1.04297
+        ],
+        [
+          1735516800,
+          1.04294,
+          1.04585,
+          1.02319,
+          1.03146
+        ],
+        [
+          1736121600,
+          1.03053,
+          1.04362,
+          1.02212,
+          1.02564
+        ],
+        [
+          1736726400,
+          1.02444,
+          1.03503,
+          1.01838,
+          1.03061
+        ],
+        [
+          1737331200,
+          1.02774,
+          1.05193,
+          1.02774,
+          1.05064
+        ],
+        [
+          1737936000,
+          1.04676,
+          1.05337,
+          1.03621,
+          1.03638
+        ],
+        [
+          1738540800,
+          1.02478,
+          1.04365,
+          1.0213,
+          1.03338
+        ],
+        [
+          1739145600,
+          1.03116,
+          1.05137,
+          1.02927,
+          1.04987
+        ],
+        [
+          1739750400,
+          1.04892,
+          1.05075,
+          1.04051,
+          1.04657
+        ],
+        [
+          1740355200,
+          1.04748,
+          1.05286,
+          1.0381,
+          1.0381
+        ],
+        [
+          1740960000,
+          1.04138,
+          1.08857,
+          1.03905,
+          1.08378
+        ],
+        [
+          1741564800,
+          1.08606,
+          1.09346,
+          1.08063,
+          1.09242
+        ],
+        [
+          1742169600,
+          1.08813,
+          1.09545,
+          1.08057,
+          1.08778
+        ],
+        [
+          1742774400,
+          1.08358,
+          1.08873,
+          1.07421,
+          1.08873
+        ],
+        [
+          1743375600,
+          1.08239,
+          1.11334,
+          1.07796,
+          1.09613
+        ],
+        [
+          1743980400,
+          1.09845,
+          1.14718,
+          1.08919,
+          1.13611
+        ],
+        [
+          1744585200,
+          1.13431,
+          1.14248,
+          1.12857,
+          1.13968
+        ],
+        [
+          1745190000,
+          1.15128,
+          1.15465,
+          1.13162,
+          1.13947
+        ],
+        [
+          1745794800,
+          1.13431,
+          1.14196,
+          1.1267,
+          1.13033
+        ],
+        [
+          1746399600,
+          1.13232,
+          1.13777,
+          1.11998,
+          1.12549
+        ],
+        [
+          1747004400,
+          1.12296,
+          1.12646,
+          1.10751,
+          1.11645
+        ],
+        [
+          1747609200,
+          1.11876,
+          1.13766,
+          1.11736,
+          1.13714
+        ],
+        [
+          1748214000,
+          1.13728,
+          1.14189,
+          1.12271,
+          1.13507
+        ],
+        [
+          1748818800,
+          1.13533,
+          1.14943,
+          1.13533,
+          1.14064
+        ],
+        [
+          1749423600,
+          1.14078,
+          1.16287,
+          1.13746,
+          1.15567
+        ],
+        [
+          1750028400,
+          1.15567,
+          1.16148,
+          1.14485,
+          1.1526
+        ],
+        [
+          1750633200,
+          1.15009,
+          1.17509,
+          1.14555,
+          1.17206
+        ],
+        [
+          1751238000,
+          1.17275,
+          1.18303,
+          1.17091,
+          1.17813
+        ],
+        [
+          1751842800,
+          1.17808,
+          1.17901,
+          1.16658,
+          1.16918
+        ],
+        [
+          1752447600,
+          1.16821,
+          1.17167,
+          1.1564,
+          1.16293
+        ],
+        [
+          1753052400,
+          1.16307,
+          1.17876,
+          1.16149,
+          1.17481
+        ],
+        [
+          1753657200,
+          1.17568,
+          1.17707,
+          1.13946,
+          1.15955
+        ],
+        [
+          1754262000,
+          1.15867,
+          1.16954,
+          1.153,
+          1.16496
+        ],
+        [
+          1754866800,
+          1.1648,
+          1.17306,
+          1.15911,
+          1.17082
+        ],
+        [
+          1755471600,
+          1.17066,
+          1.17303,
+          1.15836,
+          1.17233
+        ],
+        [
+          1756076400,
+          1.17096,
+          1.17198,
+          1.15747,
+          1.16863
+        ],
+        [
+          1756681200,
+          1.16918,
+          1.17592,
+          1.16098,
+          1.17233
+        ],
+        [
+          1757286000,
+          1.17132,
+          1.17804,
+          1.16689,
+          1.17371
+        ],
+        [
+          1757890800,
+          1.17265,
+          1.1873,
+          1.17171,
+          1.17911
+        ],
+        [
+          1758495600,
+          1.1737,
+          1.18201,
+          1.16594,
+          1.17082
+        ],
+        [
+          1759100400,
+          1.17082,
+          1.17788,
+          1.16857,
+          1.17426
+        ],
+        [
+          1759705200,
+          1.17125,
+          1.17316,
+          1.15492,
+          1.16198
+        ],
+        [
+          1760310000,
+          1.16024,
+          1.17284,
+          1.15452,
+          1.16618
+        ],
+        [
+          1760914800,
+          1.16575,
+          1.16768,
+          1.15777,
+          1.16279
+        ],
+        [
+          1761523200,
+          1.16317,
+          1.16686,
+          1.15238,
+          1.16009
+        ],
+        [
+          1762128000,
+          1.1528,
+          1.15899,
+          1.14701,
+          1.15714
+        ],
+        [
+          1762732800,
+          1.15545,
+          1.16537,
+          1.15437,
+          1.16293
+        ],
+        [
+          1763337600,
+          1.16147,
+          1.16171,
+          1.14921,
+          1.15168
+        ],
+        [
+          1763942400,
+          1.15079,
+          1.16158,
+          1.15028,
+          1.15969
+        ],
+        [
+          1764547200,
+          1.16021,
+          1.16822,
+          1.159,
+          1.16469
+        ],
+        [
+          1765152000,
+          1.16412,
+          1.17594,
+          1.1617,
+          1.17467
+        ],
+        [
+          1765756800,
+          1.17375,
+          1.18047,
+          1.17041,
+          1.17137
+        ],
+        [
+          1766361600,
+          1.17108,
+          1.18092,
+          1.17108,
+          1.17758
+        ],
+        [
+          1766966400,
+          1.1775,
+          1.17886,
+          1.17134,
+          1.17316
+        ],
+        [
+          1767571200,
+          1.17064,
+          1.17454,
+          1.16193,
+          1.1636
+        ],
+        [
+          1768176000,
+          1.16249,
+          1.16986,
+          1.15855,
+          1.16077
+        ],
+        [
+          1768780800,
+          1.16239,
+          1.18273,
+          1.16095,
+          1.18273
+        ],
+        [
+          1769385600,
+          1.18582,
+          1.20236,
+          1.18371,
+          1.18554
+        ],
         [
           1769990400,
           1.18504,
           1.18751,
-          1.18427,
-          1.18492
-        ],
-        [
-          1770076800,
-          1.17991,
-          1.18245,
-          1.17808,
-          1.17987
-        ],
-        [
-          1770163200,
-          1.18163,
-          1.18385,
-          1.17923,
-          1.18161
-        ],
-        [
-          1770249600,
-          1.18023,
-          1.18205,
-          1.17805,
-          1.18016
-        ],
-        [
-          1770336000,
-          1.17775,
-          1.17844,
           1.17675,
-          1.17779
+          1.18189
         ],
         [
           1770595200,
           1.18262,
-          1.18327,
-          1.18178,
-          1.18258
-        ],
-        [
-          1770681600,
-          1.19048,
           1.19285,
-          1.18902,
-          1.19041
-        ],
-        [
-          1770768000,
-          1.18879,
-          1.18961,
-          1.18814,
-          1.18896
-        ],
-        [
-          1770854400,
-          1.18754,
-          1.18906,
-          1.18533,
-          1.18761
-        ],
-        [
-          1770940800,
-          1.18697,
-          1.18794,
-          1.18488,
-          1.18684
+          1.18178,
+          1.18723
         ],
         [
           1771200000,
           1.1867,
           1.18708,
-          1.18476,
-          1.18675
-        ],
-        [
-          1771286400,
-          1.18509,
-          1.18526,
-          1.18434,
-          1.18499
-        ],
-        [
-          1771372800,
-          1.18516,
-          1.1854,
-          1.18451,
-          1.18519
-        ],
-        [
-          1771459200,
-          1.17911,
-          1.18078,
-          1.17823,
-          1.17888
-        ],
-        [
-          1771545600,
-          1.17691,
-          1.17756,
-          1.17455,
-          1.17691
+          1.1743,
+          1.17897
         ],
         [
           1771804800,
           1.18298,
-          1.18347,
-          1.18233,
-          1.18347
-        ],
-        [
-          1771891200,
-          1.17931,
-          1.17966,
+          1.18345,
           1.17673,
-          1.17938
-        ],
-        [
-          1771977600,
-          1.17755,
-          1.18079,
-          1.17714,
-          1.17752
-        ],
-        [
-          1772064000,
-          1.18154,
-          1.18301,
-          1.17824,
-          1.18152
-        ],
-        [
-          1772150400,
-          1.18034,
-          1.1824,
-          1.17905,
-          1.1803
+          1.18189
         ],
         [
           1772409600,
           1.17601,
-          1.17666,
-          1.17529,
-          1.17594
-        ],
-        [
-          1772496000,
-          1.16945,
-          1.17071,
-          1.1688,
-          1.16973
-        ],
-        [
-          1772582400,
-          1.16109,
-          1.16187,
-          1.15768,
-          1.16122
-        ],
-        [
-          1772668800,
-          1.16352,
-          1.16469,
-          1.16287,
-          1.16356
-        ],
-        [
-          1772755200,
-          1.16071,
-          1.16225,
-          1.16006,
-          1.16081
+          1.17958,
+          1.1532,
+          1.16225
         ],
         [
           1773014400,
           1.15257,
-          1.15322,
-          1.15081,
-          1.15233
-        ],
-        [
-          1773100800,
-          1.16167,
-          1.16237,
-          1.16085,
-          1.16172
-        ],
-        [
-          1773187200,
-          1.16132,
-          1.1644,
-          1.16048,
-          1.16113
-        ],
-        [
-          1773273600,
-          1.15417,
-          1.15674,
-          1.15115,
-          1.15432
-        ],
-        [
-          1773360000,
-          1.15222,
-          1.15292,
-          1.15152,
-          1.15217
+          1.16638,
+          1.14348,
+          1.14692
         ],
         [
           1773619200,
           1.14382,
-          1.14447,
+          1.15929,
           1.14157,
-          1.14351
-        ],
-        [
-          1773705600,
-          1.14978,
-          1.1506,
-          1.1467,
-          1.14995
-        ],
-        [
-          1773792000,
-          1.15391,
-          1.15567,
-          1.15326,
-          1.15395
-        ],
-        [
-          1773878400,
-          1.14629,
-          1.1471,
-          1.14451,
-          1.14645
-        ],
-        [
-          1773964800,
-          1.15757,
-          1.15812,
-          1.15692,
-          1.15776
+          1.15929
         ],
         [
           1774224000,
           1.15638,
-          1.15703,
-          1.15537,
-          1.15602
-        ],
-        [
-          1774310400,
-          1.16078,
-          1.16166,
-          1.16006,
-          1.16071
-        ],
-        [
-          1774396800,
-          1.16139,
-          1.1632,
-          1.16074,
-          1.16147
-        ],
-        [
-          1774483200,
-          1.15647,
-          1.15741,
-          1.1555,
-          1.15615
-        ],
-        [
-          1774569600,
-          1.15354,
-          1.15473,
-          1.1503,
-          1.15351
+          1.16379,
+          1.1485,
+          1.15473
         ],
         [
           1774825200,
           1.14919,
-          1.15234,
-          1.14854,
-          1.1492
-        ],
-        [
-          1774911600,
-          1.14579,
-          1.14665,
-          1.14492,
-          1.146
-        ],
-        [
-          1774998000,
-          1.15711,
-          1.15807,
-          1.15559,
-          1.15742
-        ],
-        [
-          1775084400,
-          1.15915,
-          1.15988,
-          1.15841,
-          1.15906
-        ],
-        [
-          1775170800,
-          1.15439,
-          1.15487,
-          1.15209,
-          1.15417
+          1.16266,
+          1.14439,
+          1.15221
         ],
         [
           1775430000,
           1.15119,
-          1.15184,
+          1.17412,
           1.15069,
-          1.151
-        ],
-        [
-          1775516400,
-          1.15405,
-          1.15477,
-          1.15253,
-          1.15412
-        ],
-        [
-          1775602800,
-          1.16904,
-          1.17233,
-          1.16668,
-          1.16866
-        ],
-        [
-          1775689200,
-          1.16581,
-          1.16659,
-          1.16511,
-          1.16594
-        ],
-        [
-          1775775600,
-          1.16919,
-          1.16984,
-          1.16781,
-          1.16913
+          1.17288
         ],
         [
           1776034800,
           1.16722,
-          1.16817,
+          1.18511,
           1.16715,
-          1.16752
-        ],
-        [
-          1776121200,
-          1.17635,
-          1.17754,
-          1.1757,
-          1.17689
-        ],
-        [
-          1776207600,
-          1.17982,
-          1.18106,
-          1.1774,
-          1.17994
-        ],
-        [
-          1776294000,
-          1.18078,
-          1.18238,
-          1.18013,
-          1.18092
-        ],
-        [
-          1776380400,
-          1.1779,
-          1.17892,
-          1.17729,
-          1.17827
+          1.17744
         ],
         [
           1776639600,
           1.17392,
-          1.17477,
-          1.17392,
-          1.17412
-        ],
-        [
-          1776726000,
-          1.17838,
-          1.17883,
-          1.17773,
-          1.17844
-        ],
-        [
-          1776812400,
-          1.17458,
-          1.17611,
-          1.17137,
-          1.17443
-        ],
-        [
-          1776898800,
-          1.17049,
-          1.17165,
-          1.16792,
-          1.1706
-        ],
-        [
-          1776985200,
-          1.1684,
-          1.16905,
+          1.17911,
           1.16732,
-          1.16839
+          1.17247
         ],
         [
           1777244400,
           1.17059,
-          1.17129,
-          1.17059,
-          1.17064
-        ],
-        [
-          1777330800,
-          1.17232,
-          1.17288,
-          1.17167,
-          1.17235
-        ],
-        [
-          1777417200,
-          1.17193,
-          1.1722,
-          1.16836,
-          1.17178
-        ],
-        [
-          1777503600,
-          1.16877,
-          1.16942,
+          1.17845,
           1.16562,
-          1.16847
-        ],
-        [
-          1777590000,
-          1.17302,
-          1.17367,
-          1.17193,
-          1.17291
+          1.17275
         ],
         [
           1777849200,
           1.17261,
-          1.17385,
-          1.17196,
-          1.17266
-        ],
-        [
-          1777935600,
-          1.16919,
-          1.17165,
+          1.17966,
           1.16775,
-          1.16919
-        ],
-        [
-          1778022000,
-          1.17151,
-          1.17223,
-          1.17126,
-          1.17158
-        ],
-        [
-          1778108400,
-          1.17481,
-          1.17799,
-          1.17467,
-          1.17474
-        ],
-        [
-          1778194800,
-          1.17309,
-          1.17381,
-          1.17253,
-          1.17316
+          1.17938
         ],
         [
           1778454000,
           1.17689,
           1.17897,
-          1.17494,
-          1.17689
-        ],
-        [
-          1778540400,
-          1.17756,
-          1.17799,
-          1.17691,
-          1.17799
-        ],
-        [
-          1778626800,
-          1.17363,
-          1.17426,
-          1.17289,
-          1.17354
-        ],
-        [
-          1778713200,
-          1.17178,
-          1.17215,
-          1.17095,
-          1.1716
-        ],
-        [
-          1778799600,
-          1.16625,
-          1.16645,
-          1.16556,
-          1.16621
+          1.16183,
+          1.16239
         ],
         [
           1779058800,
           1.16171,
-          1.16236,
-          1.1609,
-          1.16144
-        ],
-        [
-          1779145200,
-          1.16541,
-          1.16551,
-          1.16476,
-          1.16551
-        ],
-        [
-          1779231600,
-          1.16054,
-          1.16136,
-          1.15836,
-          1.16071
-        ],
-        [
-          1779318000,
-          1.16251,
-          1.16374,
-          1.16186,
-          1.16253
-        ],
-        [
-          1779404400,
-          1.16158,
-          1.16212,
-          1.15894,
-          1.16212
+          1.16591,
+          1.15773,
+          1.1609
         ],
         [
           1779663600,
           1.16408,
-          1.1655,
-          1.16303,
-          1.16423
-        ],
-        [
-          1779750000,
-          1.16362,
-          1.16469,
-          1.16174,
-          1.16374
-        ],
-        [
-          1779836400,
-          1.16386,
-          1.16609,
-          1.16239,
-          1.16368
-        ],
-        [
-          1779922800,
-          1.16176,
-          1.16244,
-          1.15875,
-          1.16179
-        ],
-        [
-          1780009200,
-          1.16534,
           1.16855,
-          1.16259,
-          1.16528
+          1.15875,
+          1.16604
         ],
         [
           1780268400,
           1.16481,
           1.16673,
-          1.16416,
-          1.16489
-        ],
-        [
-          1780354800,
-          1.16356,
-          1.1655,
-          1.16291,
-          1.16355
-        ],
-        [
-          1780441200,
-          1.16216,
-          1.1636,
-          1.15954,
-          1.16221
-        ],
-        [
-          1780527600,
-          1.16093,
-          1.16159,
-          1.1599,
-          1.16094
-        ],
-        [
-          1780614000,
-          1.16144,
-          1.16455,
-          1.16061,
-          1.16126
+          1.15247,
+          1.15247
         ],
         [
           1780873200,
           1.15247,
-          1.15543,
-          1.15009,
-          1.15226
-        ],
-        [
-          1780959600,
-          1.15279,
-          1.15349,
-          1.15279,
-          1.15284
-        ],
-        [
-          1781046000,
-          1.15354,
-          1.15419,
-          1.1534,
-          1.15354
-        ],
-        [
-          1781132400,
-          1.1538,
-          1.1558,
-          1.15145,
-          1.15356
-        ],
-        [
-          1781218800,
-          1.15735,
           1.15915,
-          1.1558,
-          1.15759
+          1.15009,
+          1.15768
         ],
         [
           1781478000,
           1.16064,
           1.16225,
-          1.15946,
-          1.16031
-        ],
-        [
-          1781564400,
-          1.15929,
-          1.16184,
-          1.15754,
-          1.15942
-        ],
-        [
-          1781650800,
-          1.16093,
-          1.16184,
-          1.15865,
-          1.161
-        ],
-        [
-          1781737200,
-          1.15115,
-          1.153,
-          1.15008,
-          1.15073
-        ],
-        [
-          1781823600,
-          1.14639,
-          1.14758,
-          1.14521,
-          1.14586
+          1.14183,
+          1.14797
         ],
         [
           1782082800,
           1.14637,
           1.14732,
-          1.14563,
-          1.14628
-        ],
-        [
-          1782169200,
-          1.14253,
-          1.1439,
-          1.14188,
-          1.14271
-        ],
-        [
-          1782255600,
-          1.13793,
-          1.13843,
-          1.13728,
-          1.13795
-        ],
-        [
-          1782342000,
-          1.13534,
-          1.13884,
-          1.13343,
-          1.13542
-        ],
-        [
-          1782428400,
-          1.13639,
-          1.13704,
-          1.13549,
-          1.13617
+          1.13254,
+          1.13947
         ],
         [
           1782687600,
           1.13845,
-          1.13921,
-          1.13817,
-          1.13856
-        ],
-        [
-          1782774000,
-          1.14189,
-          1.14345,
-          1.14124,
-          1.1422
-        ],
-        [
-          1782860400,
-          1.14125,
-          1.14168,
-          1.1406,
-          1.14133
-        ],
-        [
-          1782946800,
-          1.13779,
-          1.13845,
-          1.13754,
-          1.1378
-        ],
-        [
-          1783033200,
-          1.14237,
-          1.14302,
-          1.14211,
-          1.14227
+          1.14717,
+          1.13621,
+          1.14443
         ],
         [
           1783292400,
           1.14359,
-          1.14443,
-          1.14098,
-          1.14377
-        ],
-        [
-          1783378800,
-          1.14423,
-          1.14471,
-          1.1423,
-          1.14418
-        ],
-        [
-          1783465200,
-          1.14009,
-          1.14325,
-          1.13919,
-          1.14038
-        ],
-        [
-          1783551600,
-          1.14219,
-          1.14508,
-          1.14213,
-          1.1422
-        ],
-        [
-          1783638000,
-          1.14338,
           1.14626,
-          1.14184,
-          1.14334
+          1.13919,
+          1.14194
         ],
         [
           1783897200,
           1.14037,
-          1.1411,
-          1.13868,
-          1.14045
-        ],
-        [
-          1783983600,
-          1.13837,
-          1.13908,
-          1.13788,
-          1.13843
-        ],
-        [
-          1784070000,
-          1.14254,
-          1.14456,
-          1.14065,
-          1.14247
-        ],
-        [
-          1784156400,
-          1.14732,
           1.14784,
-          1.14384,
-          1.14703
-        ],
-        [
-          1784242800,
-          1.14469,
-          1.14534,
-          1.14254,
-          1.14447
+          1.13788,
+          1.14416
         ],
         [
           1784502000,
           1.14271,
           1.14495,
-          1.14052,
-          1.14277
-        ],
-        [
-          1784588400,
-          1.1416,
-          1.14286,
-          1.14033,
-          1.14181
-        ],
-        [
-          1784674800,
-          1.14017,
-          1.14211,
-          1.13996,
-          1.14038
-        ],
-        [
-          1784761200,
-          1.14127,
-          1.14377,
-          1.14052,
-          1.14117
-        ],
-        [
-          1784847600,
-          1.13762,
-          1.13999,
-          1.13675,
-          1.13768
+          1.13651,
+          1.13779
         ],
         [
           1785106800,
           1.13978,
-          1.14181,
-          1.137,
-          1.1395
-        ],
-        [
-          1785193200,
-          1.13685,
-          1.14019,
+          1.1538,
           1.13545,
-          1.13695
-        ],
-        [
-          1785279600,
-          1.13838,
-          1.14051,
-          1.13759,
-          1.13865
-        ],
-        [
-          1785366000,
-          1.14679,
-          1.14744,
-          1.14354,
-          1.14672
-        ],
-        [
-          1785452400,
-          1.1526,
-          1.1526,
-          1.1517,
-          1.15235
+          1.1538
         ],
         [
           1785711600,
           1.154,
-          1.15552,
-          1.15335,
-          1.1544
-        ],
-        [
-          1785798000,
-          1.15081,
-          1.15314,
-          1.15035,
-          1.15073
-        ],
-        [
-          1785884400,
-          1.15322,
-          1.15594,
-          1.15275,
-          1.15324
-        ],
-        [
-          1785970800,
-          1.15558,
-          1.1562,
-          1.15493,
-          1.15574
-        ],
-        [
-          1786057200,
-          1.15233,
-          1.15312,
-          1.15185,
-          1.15247
+          1.15794,
+          1.15028,
+          1.15634
         ],
         [
           1786316400,
           1.15558,
-          1.1566,
-          1.15445,
-          1.15564
-        ],
-        [
-          1786402800,
-          1.15467,
-          1.15527,
-          1.1532,
-          1.15464
-        ],
-        [
-          1786489200,
-          1.15435,
-          1.15624,
-          1.15327,
-          1.15437
-        ],
-        [
-          1786575600,
-          1.15288,
-          1.15473,
+          1.15861,
           1.15128,
-          1.153
-        ],
-        [
-          1786662000,
-          1.15342,
-          1.15419,
-          1.15326,
-          1.15354
+          1.15687
         ],
         [
           1786921200,
           1.15755,
-          1.1582,
-          1.15739,
-          1.15739
-        ],
-        [
-          1787007600,
-          1.15848,
-          1.15888,
-          1.15672,
-          1.15828
-        ],
-        [
-          1787094000,
-          1.15769,
-          1.15859,
-          1.15723,
-          1.15794
-        ],
-        [
-          1787180400,
-          1.16754,
-          1.16819,
-          1.16702,
-          1.16738
-        ],
-        [
-          1787266800,
-          1.16876,
           1.17123,
-          1.167,
-          1.16878
+          1.15672,
+          1.16891
         ],
         [
           1787526000,
           1.1685,
           1.16918,
-          1.16609,
-          1.16816
-        ],
-        [
-          1787612400,
-          1.16685,
-          1.16754,
-          1.16518,
-          1.16683
-        ],
-        [
-          1787698800,
-          1.16747,
-          1.16781,
-          1.16427,
-          1.16747
-        ],
-        [
-          1787785200,
-          1.16553,
-          1.16618,
-          1.1637,
-          1.16549
-        ],
-        [
-          1787871600,
-          1.16534,
-          1.16564,
-          1.16469,
-          1.16564
+          1.15875,
+          1.15875
         ],
         [
           1788130800,
           1.15899,
-          1.16225,
-          1.15853,
-          1.1589
-        ],
-        [
-          1788217200,
-          1.16172,
-          1.16252,
-          1.15888,
-          1.16176
-        ],
-        [
-          1788303600,
-          1.15903,
-          1.16048,
-          1.1567,
-          1.15955
-        ],
-        [
-          1788390000,
-          1.15849,
-          1.15918,
-          1.15848,
-          1.15853
-        ],
-        [
-          1788476400,
-          1.16286,
           1.16329,
-          1.16218,
-          1.16283
+          1.1567,
+          1.16212
         ],
         [
           1788735600,
           1.16136,
-          1.16352,
-          1.16077,
-          1.1614
-        ],
-        [
-          1788822000,
-          1.1628,
-          1.16358,
-          1.16091,
-          1.16276
-        ],
-        [
-          1788908400,
-          1.1629,
           1.16537,
-          1.16217,
-          1.16274
-        ],
-        [
-          1788994800,
-          1.1636,
-          1.16428,
-          1.16274,
-          1.16339
-        ],
-        [
-          1789081200,
-          1.16117,
-          1.16198,
-          1.16035,
-          1.161
+          1.15718,
+          1.1605
         ],
         [
           1789340400,
           1.15946,
           1.15955,
-          1.15874,
-          1.15939
-        ],
-        [
-          1789426800,
-          1.15483,
-          1.15527,
-          1.15275,
-          1.15485
-        ],
-        [
-          1789513200,
-          1.1537,
-          1.15556,
-          1.15308,
-          1.15376
-        ],
-        [
-          1789599600,
-          1.14682,
-          1.14978,
-          1.14567,
-          1.14699
-        ],
-        [
-          1789686000,
-          1.14749,
-          1.14943,
           1.14555,
-          1.1476
+          1.14877
         ],
         [
           1789945200,
           1.14793,
           1.14945,
-          1.14674,
-          1.14797
-        ],
-        [
-          1790031600,
-          1.14643,
-          1.14811,
-          1.14314,
-          1.14646
-        ],
-        [
-          1790118000,
-          1.14471,
-          1.14508,
-          1.14406,
-          1.14479
-        ],
-        [
-          1790204400,
-          1.13829,
-          1.13999,
           1.13604,
-          1.13819
-        ],
-        [
-          1790290800,
-          1.13736,
-          1.13813,
-          1.13687,
-          1.13748
+          1.13909
         ],
         [
           1790550000,
           1.13782,
           1.13921,
-          1.13543,
-          1.1378
-        ],
-        [
-          1790636400,
-          1.13707,
-          1.13727,
-          1.13642,
-          1.13727
-        ],
-        [
-          1790722800,
-          1.13404,
-          1.13473,
-          1.13293,
-          1.13408
-        ],
-        [
-          1790809200,
-          1.13268,
-          1.13392,
-          1.13203,
-          1.13272
-        ],
-        [
-          1790895600,
-          1.12488,
-          1.12564,
-          1.12233,
-          1.12499
+          1.12194,
+          1.12613
         ],
         [
           1791154800,
           1.12545,
-          1.12575,
-          1.1248,
-          1.12545
-        ],
-        [
-          1791241200,
-          1.12174,
-          1.12239,
-          1.12036,
-          1.12171
-        ],
-        [
-          1791327600,
-          1.12525,
-          1.12562,
-          1.1246,
-          1.12535
-        ],
-        [
-          1791414000,
-          1.12013,
-          1.1223,
-          1.11726,
-          1.12013
-        ],
-        [
-          1791500400,
-          1.12132,
-          1.12435,
-          1.11907,
-          1.1213
+          1.12759,
+          1.11623,
+          1.12057
         ],
         [
           1791759600,
           1.12049,
-          1.12196,
-          1.11982,
-          1.12047
-        ],
-        [
-          1791846000,
-          1.11601,
-          1.11667,
-          1.11549,
-          1.11602
-        ],
-        [
-          1791932400,
-          1.12032,
-          1.12145,
-          1.11967,
-          1.12045
-        ],
-        [
-          1792018800,
-          1.11963,
-          1.12028,
-          1.11866,
-          1.11951
-        ],
-        [
-          1792105200,
-          1.12121,
-          1.12197,
-          1.12089,
-          1.12132
+          1.12701,
+          1.11141,
+          1.12385
         ],
         [
           1792364400,
           1.12291,
-          1.1236,
-          1.1219,
-          1.12255
-        ],
-        [
-          1792450800,
-          1.12143,
-          1.12223,
-          1.12065,
-          1.12158
-        ],
-        [
-          1792537200,
-          1.12259,
-          1.12385,
-          1.12142,
-          1.12267
-        ],
-        [
-          1792623600,
-          1.12336,
-          1.12575,
-          1.12271,
-          1.12347
-        ],
-        [
-          1792710000,
-          1.12216,
-          1.12265,
+          1.12591,
           1.11871,
-          1.12215
+          1.12034
         ],
         [
           1792972800,
           1.12182,
           1.12271,
-          1.12111,
-          1.12176
-        ],
-        [
-          1793059200,
-          1.11753,
-          1.11782,
-          1.11673,
-          1.11738
-        ],
-        [
-          1793145600,
-          1.11309,
-          1.11408,
-          1.11132,
-          1.11297
-        ],
-        [
-          1793232000,
-          1.11541,
-          1.11744,
-          1.11476,
-          1.11557
-        ],
-        [
-          1793318400,
-          1.11844,
-          1.12147,
-          1.11763,
-          1.11828
+          1.11095,
+          1.1207
         ],
         [
           1793577600,
           1.11572,
-          1.11637,
-          1.11569,
-          1.11569
-        ],
-        [
-          1793664000,
-          1.11932,
-          1.12057,
-          1.11757,
-          1.11921
-        ],
-        [
-          1793750400,
-          1.12066,
-          1.12137,
-          1.12003,
-          1.12072
-        ],
-        [
-          1793836800,
-          1.12372,
-          1.12714,
-          1.12059,
-          1.12349
-        ],
-        [
-          1793923200,
-          1.12275,
-          1.12347,
-          1.1221,
-          1.12283
+          1.12752,
+          1.11329,
+          1.1152
         ],
         [
           1794182400,
           1.11485,
-          1.1155,
-          1.11473,
-          1.11473
-        ],
-        [
-          1794268800,
-          1.12225,
           1.12506,
-          1.1216,
-          1.12225
-        ],
-        [
-          1794355200,
-          1.11684,
-          1.11707,
-          1.11619,
-          1.11689
-        ],
-        [
-          1794441600,
-          1.10963,
-          1.11037,
-          1.10887,
-          1.10952
-        ],
-        [
-          1794528000,
-          1.10494,
-          1.10722,
-          1.10266,
-          1.10502
+          1.10254,
+          1.10254
         ],
         [
           1794787200,
           1.10262,
           1.10314,
-          1.1001,
-          1.10249
-        ],
-        [
-          1794873600,
-          1.09987,
-          1.10205,
-          1.09696,
-          1.09982
-        ],
-        [
-          1794960000,
-          1.09912,
-          1.09975,
-          1.09847,
-          1.09929
-        ],
-        [
-          1795046400,
-          1.09719,
-          1.09785,
-          1.09564,
-          1.0972
-        ],
-        [
-          1795132800,
-          1.09703,
-          1.09992,
-          1.09585,
-          1.09697
+          1.09545,
+          1.09745
         ],
         [
           1795392000,
           1.0973,
           1.10059,
-          1.0965,
-          1.09715
-        ],
-        [
-          1795478400,
-          1.09089,
-          1.09154,
-          1.08981,
-          1.09081
-        ],
-        [
-          1795564800,
-          1.09654,
-          1.0981,
-          1.09327,
-          1.09623
-        ],
-        [
-          1795651200,
-          1.09704,
-          1.09902,
-          1.09582,
-          1.09701
-        ],
-        [
-          1795737600,
-          1.09696,
-          1.09866,
-          1.09353,
-          1.09721
+          1.08844,
+          1.09517
         ],
         [
           1795996800,
           1.09324,
-          1.09333,
-          1.09259,
-          1.09333
-        ],
-        [
-          1796083200,
-          1.08842,
-          1.08907,
-          1.08536,
-          1.08829
-        ],
-        [
-          1796169600,
-          1.08579,
-          1.0873,
-          1.08331,
-          1.08585
-        ],
-        [
-          1796256000,
-          1.08426,
-          1.08441,
-          1.08086,
-          1.08441
-        ],
-        [
-          1796342400,
-          1.08129,
-          1.08196,
+          1.09324,
           1.07916,
           1.08131
+        ],
+        [
+          1796423350,
+          1.08202,
+          1.08589,
+          1.07956,
+          1.08295
         ]
       ],
       "15M": [
@@ -6165,1112 +7451,1546 @@
           1.08295
         ]
       ],
-      "1W": [
-        [
-          1701648000,
-          1.08881,
-          1.08881,
-          1.07315,
-          1.07747
-        ],
-        [
-          1702252800,
-          1.07658,
-          1.10059,
-          1.07432,
-          1.09087
-        ],
-        [
-          1702857600,
-          1.08953,
-          1.10406,
-          1.08946,
-          1.10266
-        ],
-        [
-          1703462400,
-          1.10266,
-          1.11395,
-          1.09999,
-          1.10558
-        ],
-        [
-          1704067200,
-          1.10558,
-          1.10558,
-          1.08799,
-          1.09565
-        ],
-        [
-          1704672000,
-          1.09422,
-          1.09914,
-          1.09126,
-          1.09637
-        ],
-        [
-          1705276800,
-          1.09457,
-          1.09589,
-          1.08454,
-          1.09158
-        ],
-        [
-          1705881600,
-          1.08923,
-          1.09315,
-          1.08134,
-          1.08648
-        ],
-        [
-          1706486400,
-          1.08435,
-          1.0898,
-          1.07803,
-          1.08085
-        ],
-        [
-          1707091200,
-          1.078,
-          1.07945,
-          1.07246,
-          1.07863
-        ],
-        [
-          1707696000,
-          1.07982,
-          1.08054,
-          1.06955,
-          1.07793
-        ],
-        [
-          1708300800,
-          1.07845,
-          1.08862,
-          1.07625,
-          1.08354
-        ],
-        [
-          1708905600,
-          1.08196,
-          1.08661,
-          1.07987,
-          1.08519
-        ],
-        [
-          1709510400,
-          1.08427,
-          1.0978,
-          1.08386,
-          1.09457
-        ],
-        [
-          1710115200,
-          1.0943,
-          1.09547,
-          1.08738,
-          1.09004
-        ],
-        [
-          1710720000,
-          1.08826,
-          1.09445,
-          1.08091,
-          1.08648
-        ],
-        [
-          1711324800,
-          1.08075,
-          1.08641,
-          1.07689,
-          1.08015
-        ],
-        [
-          1711926000,
-          1.07927,
-          1.08758,
-          1.07254,
-          1.08495
-        ],
-        [
-          1712530800,
-          1.08305,
-          1.08885,
-          1.06237,
-          1.06724
-        ],
-        [
-          1713135600,
-          1.06496,
-          1.06918,
-          1.06041,
-          1.06678
-        ],
-        [
-          1713740400,
-          1.06578,
-          1.07529,
-          1.06251,
-          1.07043
-        ],
-        [
-          1714345200,
-          1.07069,
-          1.08094,
-          1.06501,
-          1.07735
-        ],
-        [
-          1714950000,
-          1.07581,
-          1.07933,
-          1.07251,
-          1.07887
-        ],
-        [
-          1715554800,
-          1.07704,
-          1.08968,
-          1.07665,
-          1.08956
-        ],
-        [
-          1716159600,
-          1.08755,
-          1.08849,
-          1.08061,
-          1.08566
-        ],
-        [
-          1716764400,
-          1.08476,
-          1.08895,
-          1.0789,
-          1.08578
-        ],
-        [
-          1717369200,
-          1.0853,
-          1.09182,
-          1.0805,
-          1.08155
-        ],
-        [
-          1717974000,
-          1.07789,
-          1.08518,
-          1.06681,
-          1.07216
-        ],
-        [
-          1718578800,
-          1.07022,
-          1.07613,
-          1.06719,
-          1.07055
-        ],
-        [
-          1719183600,
-          1.06878,
-          1.0747,
-          1.06677,
-          1.07216
-        ],
-        [
-          1719788400,
-          1.07353,
-          1.08554,
-          1.07107,
-          1.08554
-        ],
-        [
-          1720393200,
-          1.0826,
-          1.09218,
-          1.08063,
-          1.09218
-        ],
-        [
-          1720998000,
-          1.08855,
-          1.09471,
-          1.08722,
-          1.08944
-        ],
-        [
-          1721602800,
-          1.08992,
-          1.09016,
-          1.08267,
-          1.08743
-        ],
-        [
-          1722207600,
-          1.08538,
-          1.09262,
-          1.07783,
-          1.09218
-        ],
-        [
-          1722812400,
-          1.09108,
-          1.10074,
-          1.08823,
-          1.09242
-        ],
-        [
-          1723417200,
-          1.09138,
-          1.10485,
-          1.09133,
-          1.10363
-        ],
-        [
-          1724022000,
-          1.1025,
-          1.12095,
-          1.10239,
-          1.12095
-        ],
-        [
-          1724626800,
-          1.11879,
-          1.12011,
-          1.1054,
-          1.10619
-        ],
-        [
-          1725231600,
-          1.10448,
-          1.11496,
-          1.10338,
-          1.10939
-        ],
-        [
-          1725836400,
-          1.10872,
-          1.11025,
-          1.10028,
-          1.10865
-        ],
-        [
-          1726441200,
-          1.10884,
-          1.11817,
-          1.10705,
-          1.11757
-        ],
-        [
-          1727046000,
-          1.11608,
-          1.12124,
-          1.10849,
-          1.11694
-        ],
-        [
-          1727650800,
-          1.11698,
-          1.12084,
-          1.09561,
-          1.0983
-        ],
-        [
-          1728255600,
-          1.09745,
-          1.09975,
-          1.09141,
-          1.09505
-        ],
-        [
-          1728860400,
-          1.09254,
-          1.09397,
-          1.08139,
-          1.08755
-        ],
-        [
-          1729465200,
-          1.08686,
-          1.08696,
-          1.07626,
-          1.08015
-        ],
-        [
-          1730073600,
-          1.07966,
-          1.09041,
-          1.07704,
-          1.08826
-        ],
-        [
-          1730678400,
-          1.08745,
-          1.09334,
-          1.06838,
-          1.07239
-        ],
-        [
-          1731283200,
-          1.07149,
-          1.07285,
-          1.04992,
-          1.05463
-        ],
-        [
-          1731888000,
-          1.05337,
-          1.06123,
-          1.03399,
-          1.04199
-        ],
-        [
-          1732492800,
-          1.04799,
-          1.05955,
-          1.04273,
-          1.05809
-        ],
-        [
-          1733097600,
-          1.05457,
-          1.06264,
-          1.04622,
-          1.05775
-        ],
-        [
-          1733702400,
-          1.05655,
-          1.05928,
-          1.04543,
-          1.05064
-        ],
-        [
-          1734307200,
-          1.05101,
-          1.05329,
-          1.03443,
-          1.04319
-        ],
-        [
-          1734912000,
-          1.04331,
-          1.04482,
-          1.03859,
-          1.04297
-        ],
-        [
-          1735516800,
-          1.04294,
-          1.04585,
-          1.02319,
-          1.03146
-        ],
-        [
-          1736121600,
-          1.03053,
-          1.04362,
-          1.02212,
-          1.02564
-        ],
-        [
-          1736726400,
-          1.02444,
-          1.03503,
-          1.01838,
-          1.03061
-        ],
-        [
-          1737331200,
-          1.02774,
-          1.05193,
-          1.02774,
-          1.05064
-        ],
-        [
-          1737936000,
-          1.04676,
-          1.05337,
-          1.03621,
-          1.03638
-        ],
-        [
-          1738540800,
-          1.02478,
-          1.04365,
-          1.0213,
-          1.03338
-        ],
-        [
-          1739145600,
-          1.03116,
-          1.05137,
-          1.02927,
-          1.04987
-        ],
-        [
-          1739750400,
-          1.04892,
-          1.05075,
-          1.04051,
-          1.04657
-        ],
-        [
-          1740355200,
-          1.04748,
-          1.05286,
-          1.0381,
-          1.0381
-        ],
-        [
-          1740960000,
-          1.04138,
-          1.08857,
-          1.03905,
-          1.08378
-        ],
-        [
-          1741564800,
-          1.08606,
-          1.09346,
-          1.08063,
-          1.09242
-        ],
-        [
-          1742169600,
-          1.08813,
-          1.09545,
-          1.08057,
-          1.08778
-        ],
-        [
-          1742774400,
-          1.08358,
-          1.08873,
-          1.07421,
-          1.08873
-        ],
-        [
-          1743375600,
-          1.08239,
-          1.11334,
-          1.07796,
-          1.09613
-        ],
-        [
-          1743980400,
-          1.09845,
-          1.14718,
-          1.08919,
-          1.13611
-        ],
-        [
-          1744585200,
-          1.13431,
-          1.14248,
-          1.12857,
-          1.13968
-        ],
-        [
-          1745190000,
-          1.15128,
-          1.15465,
-          1.13162,
-          1.13947
-        ],
-        [
-          1745794800,
-          1.13431,
-          1.14196,
-          1.1267,
-          1.13033
-        ],
-        [
-          1746399600,
-          1.13232,
-          1.13777,
-          1.11998,
-          1.12549
-        ],
-        [
-          1747004400,
-          1.12296,
-          1.12646,
-          1.10751,
-          1.11645
-        ],
-        [
-          1747609200,
-          1.11876,
-          1.13766,
-          1.11736,
-          1.13714
-        ],
-        [
-          1748214000,
-          1.13728,
-          1.14189,
-          1.12271,
-          1.13507
-        ],
-        [
-          1748818800,
-          1.13533,
-          1.14943,
-          1.13533,
-          1.14064
-        ],
-        [
-          1749423600,
-          1.14078,
-          1.16287,
-          1.13746,
-          1.15567
-        ],
-        [
-          1750028400,
-          1.15567,
-          1.16148,
-          1.14485,
-          1.1526
-        ],
-        [
-          1750633200,
-          1.15009,
-          1.17509,
-          1.14555,
-          1.17206
-        ],
-        [
-          1751238000,
-          1.17275,
-          1.18303,
-          1.17091,
-          1.17813
-        ],
-        [
-          1751842800,
-          1.17808,
-          1.17901,
-          1.16658,
-          1.16918
-        ],
-        [
-          1752447600,
-          1.16821,
-          1.17167,
-          1.1564,
-          1.16293
-        ],
-        [
-          1753052400,
-          1.16307,
-          1.17876,
-          1.16149,
-          1.17481
-        ],
-        [
-          1753657200,
-          1.17568,
-          1.17707,
-          1.13946,
-          1.15955
-        ],
-        [
-          1754262000,
-          1.15867,
-          1.16954,
-          1.153,
-          1.16496
-        ],
-        [
-          1754866800,
-          1.1648,
-          1.17306,
-          1.15911,
-          1.17082
-        ],
-        [
-          1755471600,
-          1.17066,
-          1.17303,
-          1.15836,
-          1.17233
-        ],
-        [
-          1756076400,
-          1.17096,
-          1.17198,
-          1.15747,
-          1.16863
-        ],
-        [
-          1756681200,
-          1.16918,
-          1.17592,
-          1.16098,
-          1.17233
-        ],
-        [
-          1757286000,
-          1.17132,
-          1.17804,
-          1.16689,
-          1.17371
-        ],
-        [
-          1757890800,
-          1.17265,
-          1.1873,
-          1.17171,
-          1.17911
-        ],
-        [
-          1758495600,
-          1.1737,
-          1.18201,
-          1.16594,
-          1.17082
-        ],
-        [
-          1759100400,
-          1.17082,
-          1.17788,
-          1.16857,
-          1.17426
-        ],
-        [
-          1759705200,
-          1.17125,
-          1.17316,
-          1.15492,
-          1.16198
-        ],
-        [
-          1760310000,
-          1.16024,
-          1.17284,
-          1.15452,
-          1.16618
-        ],
-        [
-          1760914800,
-          1.16575,
-          1.16768,
-          1.15777,
-          1.16279
-        ],
-        [
-          1761523200,
-          1.16317,
-          1.16686,
-          1.15238,
-          1.16009
-        ],
-        [
-          1762128000,
-          1.1528,
-          1.15899,
-          1.14701,
-          1.15714
-        ],
-        [
-          1762732800,
-          1.15545,
-          1.16537,
-          1.15437,
-          1.16293
-        ],
-        [
-          1763337600,
-          1.16147,
-          1.16171,
-          1.14921,
-          1.15168
-        ],
-        [
-          1763942400,
-          1.15079,
-          1.16158,
-          1.15028,
-          1.15969
-        ],
-        [
-          1764547200,
-          1.16021,
-          1.16822,
-          1.159,
-          1.16469
-        ],
-        [
-          1765152000,
-          1.16412,
-          1.17594,
-          1.1617,
-          1.17467
-        ],
-        [
-          1765756800,
-          1.17375,
-          1.18047,
-          1.17041,
-          1.17137
-        ],
-        [
-          1766361600,
-          1.17108,
-          1.18092,
-          1.17108,
-          1.17758
-        ],
-        [
-          1766966400,
-          1.1775,
-          1.17886,
-          1.17134,
-          1.17316
-        ],
-        [
-          1767571200,
-          1.17064,
-          1.17454,
-          1.16193,
-          1.1636
-        ],
-        [
-          1768176000,
-          1.16249,
-          1.16986,
-          1.15855,
-          1.16077
-        ],
-        [
-          1768780800,
-          1.16239,
-          1.18273,
-          1.16095,
-          1.18273
-        ],
-        [
-          1769385600,
-          1.18582,
-          1.20236,
-          1.18371,
-          1.18554
-        ],
+      "1D": [
         [
           1769990400,
           1.18504,
           1.18751,
+          1.18427,
+          1.18492
+        ],
+        [
+          1770076800,
+          1.17991,
+          1.18245,
+          1.17808,
+          1.17987
+        ],
+        [
+          1770163200,
+          1.18163,
+          1.18385,
+          1.17923,
+          1.18161
+        ],
+        [
+          1770249600,
+          1.18023,
+          1.18205,
+          1.17805,
+          1.18016
+        ],
+        [
+          1770336000,
+          1.17775,
+          1.17844,
           1.17675,
-          1.18189
+          1.17779
         ],
         [
           1770595200,
           1.18262,
-          1.19285,
+          1.18327,
           1.18178,
-          1.18723
+          1.18258
+        ],
+        [
+          1770681600,
+          1.19048,
+          1.19285,
+          1.18902,
+          1.19041
+        ],
+        [
+          1770768000,
+          1.18879,
+          1.18961,
+          1.18814,
+          1.18896
+        ],
+        [
+          1770854400,
+          1.18754,
+          1.18906,
+          1.18533,
+          1.18761
+        ],
+        [
+          1770940800,
+          1.18697,
+          1.18794,
+          1.18488,
+          1.18684
         ],
         [
           1771200000,
           1.1867,
           1.18708,
-          1.1743,
-          1.17897
+          1.18476,
+          1.18675
+        ],
+        [
+          1771286400,
+          1.18509,
+          1.18526,
+          1.18434,
+          1.18499
+        ],
+        [
+          1771372800,
+          1.18516,
+          1.1854,
+          1.18451,
+          1.18519
+        ],
+        [
+          1771459200,
+          1.17911,
+          1.18078,
+          1.17823,
+          1.17888
+        ],
+        [
+          1771545600,
+          1.17691,
+          1.17756,
+          1.17455,
+          1.17691
         ],
         [
           1771804800,
           1.18298,
-          1.18345,
+          1.18347,
+          1.18233,
+          1.18347
+        ],
+        [
+          1771891200,
+          1.17931,
+          1.17966,
           1.17673,
-          1.18189
+          1.17938
+        ],
+        [
+          1771977600,
+          1.17755,
+          1.18079,
+          1.17714,
+          1.17752
+        ],
+        [
+          1772064000,
+          1.18154,
+          1.18301,
+          1.17824,
+          1.18152
+        ],
+        [
+          1772150400,
+          1.18034,
+          1.1824,
+          1.17905,
+          1.1803
         ],
         [
           1772409600,
           1.17601,
-          1.17958,
-          1.1532,
-          1.16225
+          1.17666,
+          1.17529,
+          1.17594
+        ],
+        [
+          1772496000,
+          1.16945,
+          1.17071,
+          1.1688,
+          1.16973
+        ],
+        [
+          1772582400,
+          1.16109,
+          1.16187,
+          1.15768,
+          1.16122
+        ],
+        [
+          1772668800,
+          1.16352,
+          1.16469,
+          1.16287,
+          1.16356
+        ],
+        [
+          1772755200,
+          1.16071,
+          1.16225,
+          1.16006,
+          1.16081
         ],
         [
           1773014400,
           1.15257,
-          1.16638,
-          1.14348,
-          1.14692
+          1.15322,
+          1.15081,
+          1.15233
+        ],
+        [
+          1773100800,
+          1.16167,
+          1.16237,
+          1.16085,
+          1.16172
+        ],
+        [
+          1773187200,
+          1.16132,
+          1.1644,
+          1.16048,
+          1.16113
+        ],
+        [
+          1773273600,
+          1.15417,
+          1.15674,
+          1.15115,
+          1.15432
+        ],
+        [
+          1773360000,
+          1.15222,
+          1.15292,
+          1.15152,
+          1.15217
         ],
         [
           1773619200,
           1.14382,
-          1.15929,
+          1.14447,
           1.14157,
-          1.15929
+          1.14351
+        ],
+        [
+          1773705600,
+          1.14978,
+          1.1506,
+          1.1467,
+          1.14995
+        ],
+        [
+          1773792000,
+          1.15391,
+          1.15567,
+          1.15326,
+          1.15395
+        ],
+        [
+          1773878400,
+          1.14629,
+          1.1471,
+          1.14451,
+          1.14645
+        ],
+        [
+          1773964800,
+          1.15757,
+          1.15812,
+          1.15692,
+          1.15776
         ],
         [
           1774224000,
           1.15638,
-          1.16379,
-          1.1485,
-          1.15473
+          1.15703,
+          1.15537,
+          1.15602
+        ],
+        [
+          1774310400,
+          1.16078,
+          1.16166,
+          1.16006,
+          1.16071
+        ],
+        [
+          1774396800,
+          1.16139,
+          1.1632,
+          1.16074,
+          1.16147
+        ],
+        [
+          1774483200,
+          1.15647,
+          1.15741,
+          1.1555,
+          1.15615
+        ],
+        [
+          1774569600,
+          1.15354,
+          1.15473,
+          1.1503,
+          1.15351
         ],
         [
           1774825200,
           1.14919,
-          1.16266,
-          1.14439,
-          1.15221
+          1.15234,
+          1.14854,
+          1.1492
+        ],
+        [
+          1774911600,
+          1.14579,
+          1.14665,
+          1.14492,
+          1.146
+        ],
+        [
+          1774998000,
+          1.15711,
+          1.15807,
+          1.15559,
+          1.15742
+        ],
+        [
+          1775084400,
+          1.15915,
+          1.15988,
+          1.15841,
+          1.15906
+        ],
+        [
+          1775170800,
+          1.15439,
+          1.15487,
+          1.15209,
+          1.15417
         ],
         [
           1775430000,
           1.15119,
-          1.17412,
+          1.15184,
           1.15069,
-          1.17288
+          1.151
+        ],
+        [
+          1775516400,
+          1.15405,
+          1.15477,
+          1.15253,
+          1.15412
+        ],
+        [
+          1775602800,
+          1.16904,
+          1.17233,
+          1.16668,
+          1.16866
+        ],
+        [
+          1775689200,
+          1.16581,
+          1.16659,
+          1.16511,
+          1.16594
+        ],
+        [
+          1775775600,
+          1.16919,
+          1.16984,
+          1.16781,
+          1.16913
         ],
         [
           1776034800,
           1.16722,
-          1.18511,
+          1.16817,
           1.16715,
-          1.17744
+          1.16752
+        ],
+        [
+          1776121200,
+          1.17635,
+          1.17754,
+          1.1757,
+          1.17689
+        ],
+        [
+          1776207600,
+          1.17982,
+          1.18106,
+          1.1774,
+          1.17994
+        ],
+        [
+          1776294000,
+          1.18078,
+          1.18238,
+          1.18013,
+          1.18092
+        ],
+        [
+          1776380400,
+          1.1779,
+          1.17892,
+          1.17729,
+          1.17827
         ],
         [
           1776639600,
           1.17392,
-          1.17911,
+          1.17477,
+          1.17392,
+          1.17412
+        ],
+        [
+          1776726000,
+          1.17838,
+          1.17883,
+          1.17773,
+          1.17844
+        ],
+        [
+          1776812400,
+          1.17458,
+          1.17611,
+          1.17137,
+          1.17443
+        ],
+        [
+          1776898800,
+          1.17049,
+          1.17165,
+          1.16792,
+          1.1706
+        ],
+        [
+          1776985200,
+          1.1684,
+          1.16905,
           1.16732,
-          1.17247
+          1.16839
         ],
         [
           1777244400,
           1.17059,
-          1.17845,
+          1.17129,
+          1.17059,
+          1.17064
+        ],
+        [
+          1777330800,
+          1.17232,
+          1.17288,
+          1.17167,
+          1.17235
+        ],
+        [
+          1777417200,
+          1.17193,
+          1.1722,
+          1.16836,
+          1.17178
+        ],
+        [
+          1777503600,
+          1.16877,
+          1.16942,
           1.16562,
-          1.17275
+          1.16847
+        ],
+        [
+          1777590000,
+          1.17302,
+          1.17367,
+          1.17193,
+          1.17291
         ],
         [
           1777849200,
           1.17261,
-          1.17966,
+          1.17385,
+          1.17196,
+          1.17266
+        ],
+        [
+          1777935600,
+          1.16919,
+          1.17165,
           1.16775,
-          1.17938
+          1.16919
+        ],
+        [
+          1778022000,
+          1.17151,
+          1.17223,
+          1.17126,
+          1.17158
+        ],
+        [
+          1778108400,
+          1.17481,
+          1.17799,
+          1.17467,
+          1.17474
+        ],
+        [
+          1778194800,
+          1.17309,
+          1.17381,
+          1.17253,
+          1.17316
         ],
         [
           1778454000,
           1.17689,
           1.17897,
-          1.16183,
-          1.16239
+          1.17494,
+          1.17689
+        ],
+        [
+          1778540400,
+          1.17756,
+          1.17799,
+          1.17691,
+          1.17799
+        ],
+        [
+          1778626800,
+          1.17363,
+          1.17426,
+          1.17289,
+          1.17354
+        ],
+        [
+          1778713200,
+          1.17178,
+          1.17215,
+          1.17095,
+          1.1716
+        ],
+        [
+          1778799600,
+          1.16625,
+          1.16645,
+          1.16556,
+          1.16621
         ],
         [
           1779058800,
           1.16171,
-          1.16591,
-          1.15773,
-          1.1609
+          1.16236,
+          1.1609,
+          1.16144
+        ],
+        [
+          1779145200,
+          1.16541,
+          1.16551,
+          1.16476,
+          1.16551
+        ],
+        [
+          1779231600,
+          1.16054,
+          1.16136,
+          1.15836,
+          1.16071
+        ],
+        [
+          1779318000,
+          1.16251,
+          1.16374,
+          1.16186,
+          1.16253
+        ],
+        [
+          1779404400,
+          1.16158,
+          1.16212,
+          1.15894,
+          1.16212
         ],
         [
           1779663600,
           1.16408,
-          1.16855,
+          1.1655,
+          1.16303,
+          1.16423
+        ],
+        [
+          1779750000,
+          1.16362,
+          1.16469,
+          1.16174,
+          1.16374
+        ],
+        [
+          1779836400,
+          1.16386,
+          1.16609,
+          1.16239,
+          1.16368
+        ],
+        [
+          1779922800,
+          1.16176,
+          1.16244,
           1.15875,
-          1.16604
+          1.16179
+        ],
+        [
+          1780009200,
+          1.16534,
+          1.16855,
+          1.16259,
+          1.16528
         ],
         [
           1780268400,
           1.16481,
           1.16673,
-          1.15247,
-          1.15247
+          1.16416,
+          1.16489
+        ],
+        [
+          1780354800,
+          1.16356,
+          1.1655,
+          1.16291,
+          1.16355
+        ],
+        [
+          1780441200,
+          1.16216,
+          1.1636,
+          1.15954,
+          1.16221
+        ],
+        [
+          1780527600,
+          1.16093,
+          1.16159,
+          1.1599,
+          1.16094
+        ],
+        [
+          1780614000,
+          1.16144,
+          1.16455,
+          1.16061,
+          1.16126
         ],
         [
           1780873200,
           1.15247,
-          1.15915,
+          1.15543,
           1.15009,
-          1.15768
+          1.15226
+        ],
+        [
+          1780959600,
+          1.15279,
+          1.15349,
+          1.15279,
+          1.15284
+        ],
+        [
+          1781046000,
+          1.15354,
+          1.15419,
+          1.1534,
+          1.15354
+        ],
+        [
+          1781132400,
+          1.1538,
+          1.1558,
+          1.15145,
+          1.15356
+        ],
+        [
+          1781218800,
+          1.15735,
+          1.15915,
+          1.1558,
+          1.15759
         ],
         [
           1781478000,
           1.16064,
           1.16225,
-          1.14183,
-          1.14797
+          1.15946,
+          1.16031
+        ],
+        [
+          1781564400,
+          1.15929,
+          1.16184,
+          1.15754,
+          1.15942
+        ],
+        [
+          1781650800,
+          1.16093,
+          1.16184,
+          1.15865,
+          1.161
+        ],
+        [
+          1781737200,
+          1.15115,
+          1.153,
+          1.15008,
+          1.15073
+        ],
+        [
+          1781823600,
+          1.14639,
+          1.14758,
+          1.14521,
+          1.14586
         ],
         [
           1782082800,
           1.14637,
           1.14732,
-          1.13254,
-          1.13947
+          1.14563,
+          1.14628
+        ],
+        [
+          1782169200,
+          1.14253,
+          1.1439,
+          1.14188,
+          1.14271
+        ],
+        [
+          1782255600,
+          1.13793,
+          1.13843,
+          1.13728,
+          1.13795
+        ],
+        [
+          1782342000,
+          1.13534,
+          1.13884,
+          1.13343,
+          1.13542
+        ],
+        [
+          1782428400,
+          1.13639,
+          1.13704,
+          1.13549,
+          1.13617
         ],
         [
           1782687600,
           1.13845,
-          1.14717,
-          1.13621,
-          1.14443
+          1.13921,
+          1.13817,
+          1.13856
+        ],
+        [
+          1782774000,
+          1.14189,
+          1.14345,
+          1.14124,
+          1.1422
+        ],
+        [
+          1782860400,
+          1.14125,
+          1.14168,
+          1.1406,
+          1.14133
+        ],
+        [
+          1782946800,
+          1.13779,
+          1.13845,
+          1.13754,
+          1.1378
+        ],
+        [
+          1783033200,
+          1.14237,
+          1.14302,
+          1.14211,
+          1.14227
         ],
         [
           1783292400,
           1.14359,
-          1.14626,
+          1.14443,
+          1.14098,
+          1.14377
+        ],
+        [
+          1783378800,
+          1.14423,
+          1.14471,
+          1.1423,
+          1.14418
+        ],
+        [
+          1783465200,
+          1.14009,
+          1.14325,
           1.13919,
-          1.14194
+          1.14038
+        ],
+        [
+          1783551600,
+          1.14219,
+          1.14508,
+          1.14213,
+          1.1422
+        ],
+        [
+          1783638000,
+          1.14338,
+          1.14626,
+          1.14184,
+          1.14334
         ],
         [
           1783897200,
           1.14037,
-          1.14784,
+          1.1411,
+          1.13868,
+          1.14045
+        ],
+        [
+          1783983600,
+          1.13837,
+          1.13908,
           1.13788,
-          1.14416
+          1.13843
+        ],
+        [
+          1784070000,
+          1.14254,
+          1.14456,
+          1.14065,
+          1.14247
+        ],
+        [
+          1784156400,
+          1.14732,
+          1.14784,
+          1.14384,
+          1.14703
+        ],
+        [
+          1784242800,
+          1.14469,
+          1.14534,
+          1.14254,
+          1.14447
         ],
         [
           1784502000,
           1.14271,
           1.14495,
-          1.13651,
-          1.13779
+          1.14052,
+          1.14277
+        ],
+        [
+          1784588400,
+          1.1416,
+          1.14286,
+          1.14033,
+          1.14181
+        ],
+        [
+          1784674800,
+          1.14017,
+          1.14211,
+          1.13996,
+          1.14038
+        ],
+        [
+          1784761200,
+          1.14127,
+          1.14377,
+          1.14052,
+          1.14117
+        ],
+        [
+          1784847600,
+          1.13762,
+          1.13999,
+          1.13675,
+          1.13768
         ],
         [
           1785106800,
           1.13978,
-          1.1538,
+          1.14181,
+          1.137,
+          1.1395
+        ],
+        [
+          1785193200,
+          1.13685,
+          1.14019,
           1.13545,
-          1.1538
+          1.13695
+        ],
+        [
+          1785279600,
+          1.13838,
+          1.14051,
+          1.13759,
+          1.13865
+        ],
+        [
+          1785366000,
+          1.14679,
+          1.14744,
+          1.14354,
+          1.14672
+        ],
+        [
+          1785452400,
+          1.1526,
+          1.1526,
+          1.1517,
+          1.15235
         ],
         [
           1785711600,
           1.154,
-          1.15794,
-          1.15028,
-          1.15634
+          1.15552,
+          1.15335,
+          1.1544
+        ],
+        [
+          1785798000,
+          1.15081,
+          1.15314,
+          1.15035,
+          1.15073
+        ],
+        [
+          1785884400,
+          1.15322,
+          1.15594,
+          1.15275,
+          1.15324
+        ],
+        [
+          1785970800,
+          1.15558,
+          1.1562,
+          1.15493,
+          1.15574
+        ],
+        [
+          1786057200,
+          1.15233,
+          1.15312,
+          1.15185,
+          1.15247
         ],
         [
           1786316400,
           1.15558,
-          1.15861,
+          1.1566,
+          1.15445,
+          1.15564
+        ],
+        [
+          1786402800,
+          1.15467,
+          1.15527,
+          1.1532,
+          1.15464
+        ],
+        [
+          1786489200,
+          1.15435,
+          1.15624,
+          1.15327,
+          1.15437
+        ],
+        [
+          1786575600,
+          1.15288,
+          1.15473,
           1.15128,
-          1.15687
+          1.153
+        ],
+        [
+          1786662000,
+          1.15342,
+          1.15419,
+          1.15326,
+          1.15354
         ],
         [
           1786921200,
           1.15755,
-          1.17123,
+          1.1582,
+          1.15739,
+          1.15739
+        ],
+        [
+          1787007600,
+          1.15848,
+          1.15888,
           1.15672,
-          1.16891
+          1.15828
+        ],
+        [
+          1787094000,
+          1.15769,
+          1.15859,
+          1.15723,
+          1.15794
+        ],
+        [
+          1787180400,
+          1.16754,
+          1.16819,
+          1.16702,
+          1.16738
+        ],
+        [
+          1787266800,
+          1.16876,
+          1.17123,
+          1.167,
+          1.16878
         ],
         [
           1787526000,
           1.1685,
           1.16918,
-          1.15875,
-          1.15875
+          1.16609,
+          1.16816
+        ],
+        [
+          1787612400,
+          1.16685,
+          1.16754,
+          1.16518,
+          1.16683
+        ],
+        [
+          1787698800,
+          1.16747,
+          1.16781,
+          1.16427,
+          1.16747
+        ],
+        [
+          1787785200,
+          1.16553,
+          1.16618,
+          1.1637,
+          1.16549
+        ],
+        [
+          1787871600,
+          1.16534,
+          1.16564,
+          1.16469,
+          1.16564
         ],
         [
           1788130800,
           1.15899,
-          1.16329,
+          1.16225,
+          1.15853,
+          1.1589
+        ],
+        [
+          1788217200,
+          1.16172,
+          1.16252,
+          1.15888,
+          1.16176
+        ],
+        [
+          1788303600,
+          1.15903,
+          1.16048,
           1.1567,
-          1.16212
+          1.15955
+        ],
+        [
+          1788390000,
+          1.15849,
+          1.15918,
+          1.15848,
+          1.15853
+        ],
+        [
+          1788476400,
+          1.16286,
+          1.16329,
+          1.16218,
+          1.16283
         ],
         [
           1788735600,
           1.16136,
+          1.16352,
+          1.16077,
+          1.1614
+        ],
+        [
+          1788822000,
+          1.1628,
+          1.16358,
+          1.16091,
+          1.16276
+        ],
+        [
+          1788908400,
+          1.1629,
           1.16537,
-          1.15718,
-          1.1605
+          1.16217,
+          1.16274
+        ],
+        [
+          1788994800,
+          1.1636,
+          1.16428,
+          1.16274,
+          1.16339
+        ],
+        [
+          1789081200,
+          1.16117,
+          1.16198,
+          1.16035,
+          1.161
         ],
         [
           1789340400,
           1.15946,
           1.15955,
+          1.15874,
+          1.15939
+        ],
+        [
+          1789426800,
+          1.15483,
+          1.15527,
+          1.15275,
+          1.15485
+        ],
+        [
+          1789513200,
+          1.1537,
+          1.15556,
+          1.15308,
+          1.15376
+        ],
+        [
+          1789599600,
+          1.14682,
+          1.14978,
+          1.14567,
+          1.14699
+        ],
+        [
+          1789686000,
+          1.14749,
+          1.14943,
           1.14555,
-          1.14877
+          1.1476
         ],
         [
           1789945200,
           1.14793,
           1.14945,
+          1.14674,
+          1.14797
+        ],
+        [
+          1790031600,
+          1.14643,
+          1.14811,
+          1.14314,
+          1.14646
+        ],
+        [
+          1790118000,
+          1.14471,
+          1.14508,
+          1.14406,
+          1.14479
+        ],
+        [
+          1790204400,
+          1.13829,
+          1.13999,
           1.13604,
-          1.13909
+          1.13819
+        ],
+        [
+          1790290800,
+          1.13736,
+          1.13813,
+          1.13687,
+          1.13748
         ],
         [
           1790550000,
           1.13782,
           1.13921,
-          1.12194,
-          1.12613
+          1.13543,
+          1.1378
+        ],
+        [
+          1790636400,
+          1.13707,
+          1.13727,
+          1.13642,
+          1.13727
+        ],
+        [
+          1790722800,
+          1.13404,
+          1.13473,
+          1.13293,
+          1.13408
+        ],
+        [
+          1790809200,
+          1.13268,
+          1.13392,
+          1.13203,
+          1.13272
+        ],
+        [
+          1790895600,
+          1.12488,
+          1.12564,
+          1.12233,
+          1.12499
         ],
         [
           1791154800,
           1.12545,
-          1.12759,
-          1.11623,
-          1.12057
+          1.12575,
+          1.1248,
+          1.12545
+        ],
+        [
+          1791241200,
+          1.12174,
+          1.12239,
+          1.12036,
+          1.12171
+        ],
+        [
+          1791327600,
+          1.12525,
+          1.12562,
+          1.1246,
+          1.12535
+        ],
+        [
+          1791414000,
+          1.12013,
+          1.1223,
+          1.11726,
+          1.12013
+        ],
+        [
+          1791500400,
+          1.12132,
+          1.12435,
+          1.11907,
+          1.1213
         ],
         [
           1791759600,
           1.12049,
-          1.12701,
-          1.11141,
-          1.12385
+          1.12196,
+          1.11982,
+          1.12047
+        ],
+        [
+          1791846000,
+          1.11601,
+          1.11667,
+          1.11549,
+          1.11602
+        ],
+        [
+          1791932400,
+          1.12032,
+          1.12145,
+          1.11967,
+          1.12045
+        ],
+        [
+          1792018800,
+          1.11963,
+          1.12028,
+          1.11866,
+          1.11951
+        ],
+        [
+          1792105200,
+          1.12121,
+          1.12197,
+          1.12089,
+          1.12132
         ],
         [
           1792364400,
           1.12291,
-          1.12591,
+          1.1236,
+          1.1219,
+          1.12255
+        ],
+        [
+          1792450800,
+          1.12143,
+          1.12223,
+          1.12065,
+          1.12158
+        ],
+        [
+          1792537200,
+          1.12259,
+          1.12385,
+          1.12142,
+          1.12267
+        ],
+        [
+          1792623600,
+          1.12336,
+          1.12575,
+          1.12271,
+          1.12347
+        ],
+        [
+          1792710000,
+          1.12216,
+          1.12265,
           1.11871,
-          1.12034
+          1.12215
         ],
         [
           1792972800,
           1.12182,
           1.12271,
-          1.11095,
-          1.1207
+          1.12111,
+          1.12176
+        ],
+        [
+          1793059200,
+          1.11753,
+          1.11782,
+          1.11673,
+          1.11738
+        ],
+        [
+          1793145600,
+          1.11309,
+          1.11408,
+          1.11132,
+          1.11297
+        ],
+        [
+          1793232000,
+          1.11541,
+          1.11744,
+          1.11476,
+          1.11557
+        ],
+        [
+          1793318400,
+          1.11844,
+          1.12147,
+          1.11763,
+          1.11828
         ],
         [
           1793577600,
           1.11572,
-          1.12752,
-          1.11329,
-          1.1152
+          1.11637,
+          1.11569,
+          1.11569
+        ],
+        [
+          1793664000,
+          1.11932,
+          1.12057,
+          1.11757,
+          1.11921
+        ],
+        [
+          1793750400,
+          1.12066,
+          1.12137,
+          1.12003,
+          1.12072
+        ],
+        [
+          1793836800,
+          1.12372,
+          1.12714,
+          1.12059,
+          1.12349
+        ],
+        [
+          1793923200,
+          1.12275,
+          1.12347,
+          1.1221,
+          1.12283
         ],
         [
           1794182400,
           1.11485,
+          1.1155,
+          1.11473,
+          1.11473
+        ],
+        [
+          1794268800,
+          1.12225,
           1.12506,
-          1.10254,
-          1.10254
+          1.1216,
+          1.12225
+        ],
+        [
+          1794355200,
+          1.11684,
+          1.11707,
+          1.11619,
+          1.11689
+        ],
+        [
+          1794441600,
+          1.10963,
+          1.11037,
+          1.10887,
+          1.10952
+        ],
+        [
+          1794528000,
+          1.10494,
+          1.10722,
+          1.10266,
+          1.10502
         ],
         [
           1794787200,
           1.10262,
           1.10314,
-          1.09545,
-          1.09745
+          1.1001,
+          1.10249
+        ],
+        [
+          1794873600,
+          1.09987,
+          1.10205,
+          1.09696,
+          1.09982
+        ],
+        [
+          1794960000,
+          1.09912,
+          1.09975,
+          1.09847,
+          1.09929
+        ],
+        [
+          1795046400,
+          1.09719,
+          1.09785,
+          1.09564,
+          1.0972
+        ],
+        [
+          1795132800,
+          1.09703,
+          1.09992,
+          1.09585,
+          1.09697
         ],
         [
           1795392000,
           1.0973,
           1.10059,
-          1.08844,
-          1.09517
+          1.0965,
+          1.09715
+        ],
+        [
+          1795478400,
+          1.09089,
+          1.09154,
+          1.08981,
+          1.09081
+        ],
+        [
+          1795564800,
+          1.09654,
+          1.0981,
+          1.09327,
+          1.09623
+        ],
+        [
+          1795651200,
+          1.09704,
+          1.09902,
+          1.09582,
+          1.09701
+        ],
+        [
+          1795737600,
+          1.09696,
+          1.09866,
+          1.09353,
+          1.09721
         ],
         [
           1795996800,
           1.09324,
-          1.09324,
-          1.07916,
-          1.08131
+          1.09333,
+          1.09259,
+          1.09333
         ],
         [
-          1796423350,
-          1.08202,
-          1.08589,
-          1.07956,
-          1.08295
+          1796083200,
+          1.08842,
+          1.08907,
+          1.08536,
+          1.08829
+        ],
+        [
+          1796169600,
+          1.08579,
+          1.0873,
+          1.08331,
+          1.08585
+        ],
+        [
+          1796256000,
+          1.08426,
+          1.08441,
+          1.08086,
+          1.08441
+        ],
+        [
+          1796342400,
+          1.08129,
+          1.08196,
+          1.07916,
+          1.08131
         ]
       ],
       "1H": [
@@ -11902,7 +13622,7 @@
     }
   },
   "ratePath": {
-    "updated": "05.12.2026 19:30:26",
+    "updated": "05.12.2026 19:39:05",
     "overnight": {
       "sofr": 3.93,
       "sofrDate": "2026-12-03",
@@ -12236,7 +13956,7 @@
     ]
   },
   "fairValue": {
-    "updated": "05.12.2026 19:30:26",
+    "updated": "05.12.2026 19:39:05",
     "windowDays": 90,
     "us2ySource": "US 2Y Treasury",
     "r2": 0.89,
@@ -12966,7 +14686,7 @@
     ]
   },
   "newsTracker": {
-    "updated": "05.12.2026 19:30:03",
+    "updated": "05.12.2026 19:38:42",
     "overallBias": "EUR/USD Bearish ↓",
     "biasCls": "weak",
     "netScore": -7,
@@ -13056,6 +14776,19 @@
         "ts": 1796473976
       },
       {
+        "title": "EUR/USD unter Druck",
+        "source": "AktienCheck.de",
+        "focus": "EUR/USD",
+        "bias": "NEUTRAL",
+        "biasLabel": "Neutral →",
+        "score": 0,
+        "impact": "Mittel",
+        "reason": "Marktkommentar ohne klaren Richtungs-Katalysator für EUR/USD",
+        "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE95MHlsUUJudndCRkhOV0xfejJfa09PVWxVZWpjTlZyRnE1YlR0ZFR2WVNwUzF1N0Zpb2Y4WEdJdEpTa2t5cnFpRjYzdUlodm5Ja29EV2hIXzVfSjZEeWxoRURKSExFdE9rb3RSWTFXRQ?oc=5",
+        "date": "05.12. 12:44",
+        "ts": 1796471054
+      },
+      {
         "title": "EUR/USD: Lebenszeichen",
         "source": "AktienCheck.de",
         "focus": "EUR/USD",
@@ -13080,19 +14813,6 @@
         "url": "https://news.google.com/rss/articles/CBMilgFBVV95cUxOVW9sTmhtc0VKYmtnUjIwWVZMT3ZQLV85ZmNleVptUFR0RjVJMzVjYVFkZXczRkQ0Mnl3SE9NZ21vcGpTdFJZY3Q2Ylhkek5XYnRVUGNySnZVQ3BDMW03dFJHbUxXa3p0Ymh2b1JkNDZydHgyMERrWTBEa3FWaE5DU09xVWI3aFRzZV9JUXhXaUVCOTFJWXc?oc=5",
         "date": "05.12. 07:38",
         "ts": 1796452733
-      },
-      {
-        "title": "eurusd continues to pare ecb driven gains 2645722015",
-        "source": "FOREX.com",
-        "focus": "EUR/USD",
-        "bias": "NEUTRAL",
-        "biasLabel": "Neutral →",
-        "score": 0,
-        "impact": "Mittel",
-        "reason": "Marktkommentar ohne klaren Richtungs-Katalysator für EUR/USD",
-        "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxNT205VkY1WGxab0tKVDJRekN0dGkySVJzTFdmcHZqWS1xUGpvYS04Slp2N3A1VE9fUnBYSzg1N3lMdVZtOGlGSWowRXA4cG50V0JMNXpucFQ0NkRfdUNYeDhoSGt6eDVRQlluYVZwQ0I5ek5pQThrOGs3WmxfNkR4aGc1NFBmQjd6UngzYnY3c2dLUHRqUEVSeXhVYkh0ai14?oc=5",
-        "date": "05.12. 01:48",
-        "ts": 1796431684
       },
       {
         "title": "Euro Technical Outlook: EUR/USD November Breakdown Holds—Bears Face Exhaustion Risk",
@@ -13132,6 +14852,19 @@
         "url": "https://news.google.com/rss/articles/CBMilAFBVV95cUxPY0VGdVZkczNqWHNRVXB2SmhLQi1ZcnRUWEhHSlp5V3lGekFFSm9EUDc4T1Y3clE5REw2OERzeWYzZ2pfNlQwTHQ0bGd2T3JTdURBdnVvU0kxWTVvZFZYVHZpWDJyS0N3RUlJXzg5bF9NbVY1QlRrWnladmZnQVl6a19DVHYtLXlTWUJfMjdrcnVwSlRm?oc=5",
         "date": "05.12. 00:02",
         "ts": 1796425364
+      },
+      {
+        "title": "EUR USD likely poised for further breakdown on dollar rebound",
+        "source": "FOREX.com",
+        "focus": "USD",
+        "bias": "NEUTRAL",
+        "biasLabel": "Neutral →",
+        "score": 0,
+        "impact": "Niedrig",
+        "reason": "Marktkommentar ohne klaren Richtungs-Katalysator für EUR/USD",
+        "url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxPMWFSMDBwQUdobUxEb1NhTHBzZGVnRzJsTjBsYk53R3oxb1FURVpucE02NEl5aWRKMW1nSGVTSFdJYl8tRXZlc1hnYnNQRWwxSXZaVV9INC0zWTNrRG1GRWNLSWNZYURJS0U5YlFRWHZuZ19JY0xRZGFmSWk0TV91aFZ2bVliY1I1anZfTEphX1Y4XzBzM3ZZSk1JbURUdHp2bEpra010YjE?oc=5",
+        "date": "04.12. 23:28",
+        "ts": 1796423339
       },
       {
         "title": "Dollar retreats after US jobs data but gained for sixth straight week",
@@ -13197,24 +14930,11 @@
         "url": "https://news.google.com/rss/articles/CBMixwFBVV95cUxQYjZwV0RoOFlxRjBsRTZXZThmVTNqZlRjNy03V3drT29hYTJQVGxfQVdHLXd2U0Q1LVpPRlFOU2prdENMOFJPUlpEbk9OQW01Wk9PSk1RNl9jWGZtellmYjlSa19Kb1N5cDA0MXpOZFBMR1FhUWYtZ2JhMURQMDZMQUYwamtLRHQ0dlJLbXE3S05IRTVFY1VjTVR1RTBDeHR0TVdFSmJIV2kzNktJTWJkREtKTzQxYzhqOXVSeUdqMndmUVBveXQ0?oc=5",
         "date": "04.12. 17:30",
         "ts": 1796401810
-      },
-      {
-        "title": "Devisen: Euro erholt sich von jüngsten Verlusten - US-Arbeitsmarktdaten stützen - 04.12.26 - News",
-        "source": "Ariva",
-        "focus": "EUR",
-        "bias": "NEUTRAL",
-        "biasLabel": "Neutral →",
-        "score": 0,
-        "impact": "Niedrig",
-        "reason": "Marktkommentar ohne klaren Richtungs-Katalysator für EUR/USD",
-        "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxOMThQRjc4LTNtRU1wWi12NXlDTGVDY3NtQ1lsQkpTT2N2b3lyY0xPTGJfQmJSZ25mdE1OSHh0dnJITjljc0hQLXFndGdqeTFqTFNIWGNubW1lZTd0azZsWlFETEsydkZFdndHNW5ZcjJzVUVfcDNaeW9CcGoyVG9UMHFITGNFZDNvcGY4?oc=5",
-        "date": "04.12. 16:52",
-        "ts": 1796399559
       }
     ]
   },
   "bankReports": {
-    "updated": "05.12.2026 19:30:03",
+    "updated": "05.12.2026 19:38:42",
     "overallBias": "EUR/USD Bearish ↓",
     "biasCls": "weak",
     "netScore": -2,
@@ -13340,7 +15060,7 @@
     ]
   },
   "smt": {
-    "updated": "05.12.2026 19:30:02",
+    "updated": "05.12.2026 19:38:41",
     "dxy": {
       "symbol": "DX-Y.NYB",
       "precision": 3,

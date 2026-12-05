@@ -1546,9 +1546,9 @@ CFTC_COT_URL = "https://www.cftc.gov/dea/newcot/FinFutWk.txt"
 CFTC_COT_API_URL = (
     "https://publicreporting.cftc.gov/resource/gpe5-46if.json?"
     + urllib.parse.urlencode({
-        "$where": "contract_market_name='EURO FX'",
+        "cftc_contract_market_code": "099741",
         "$order": "report_date_as_yyyy_mm_dd DESC",
-        "$limit": 26,
+        "$limit": 53,
     })
 )
 CFTC_LEGACY_COT_API_URL = (
@@ -1562,14 +1562,16 @@ CFTC_LEGACY_COT_API_URL = (
 KRAKEN_OHLC_URL = "https://api.kraken.com/0/public/OHLC"
 
 
-def fetch_cftc_eur_legacy_cot() -> list[dict[str, Any]]:
-    """Fetches 52-week CFTC Legacy Futures Only (Non-Commercials / Large Speculators) for EURO FX (CME 099741)."""
-    rows = json.loads(http_get_text(CFTC_LEGACY_COT_API_URL, timeout=12))
-    if not isinstance(rows, list) or not rows:
-        return []
-    # Deduplicate by report date and sort descending (newest first)
+def _build_cot_group_rows(
+    raw_rows: list[dict[str, Any]],
+    long_k: str,
+    short_k: str,
+    dlong_k: str,
+    dshort_k: str,
+) -> list[dict[str, Any]]:
+    """Normalizes CFTC Socrata rows into 52 newest-first weekly positioning rows with WoW deltas and Open Interest."""
     by_iso: dict[str, dict[str, Any]] = {}
-    for r in rows:
+    for r in raw_rows:
         iso = str(r.get("report_date_as_yyyy_mm_dd") or "")[:10]
         if iso and iso not in by_iso:
             by_iso[iso] = r
@@ -1579,17 +1581,19 @@ def fetch_cftc_eur_legacy_cot() -> list[dict[str, Any]]:
     for r in ordered:
         iso = str(r.get("report_date_as_yyyy_mm_dd") or "")[:10]
         try:
-            long_c = int(float(r["noncomm_positions_long_all"]))
-            short_c = int(float(r["noncomm_positions_short_all"]))
+            long_c = int(float(r[long_k]))
+            short_c = int(float(r[short_k]))
         except (KeyError, ValueError, TypeError):
             continue
         tot = (long_c + short_c) or 1
         long_pct = round((long_c / tot) * 100.0, 2)
         short_pct = round((short_c / tot) * 100.0, 2)
-        d_long_raw = r.get("change_in_noncomm_long_all")
-        d_short_raw = r.get("change_in_noncomm_short_all")
-        d_long = int(float(d_long_raw)) if d_long_raw not in (None, "", ".") else None
-        d_short = int(float(d_short_raw)) if d_short_raw not in (None, "", ".") else None
+        dl_raw = r.get(dlong_k)
+        ds_raw = r.get(dshort_k)
+        doi_raw = r.get("change_in_open_interest_all")
+        d_long = int(float(dl_raw)) if dl_raw not in (None, "", ".") else None
+        d_short = int(float(ds_raw)) if ds_raw not in (None, "", ".") else None
+        d_oi = int(float(doi_raw)) if doi_raw not in (None, "", ".") else None
         m = re.match(r"(\d{4})-(\d{2})-(\d{2})", iso)
         date_de = f"{m.group(3)}.{m.group(2)}.{m.group(1)}" if m else iso
         parsed.append({
@@ -1604,9 +1608,9 @@ def fetch_cftc_eur_legacy_cot() -> list[dict[str, Any]]:
             "shortPct": short_pct,
             "net": long_c - short_c,
             "openInterest": int(float(r.get("open_interest_all") or 0)),
+            "dOi": d_oi,
         })
 
-    # Compute week-over-week Net Change % (delta of Long %) and backfill deltas if missing
     out: list[dict[str, Any]] = []
     for i, cur in enumerate(parsed):
         prev = parsed[i + 1] if i + 1 < len(parsed) else None
@@ -1614,23 +1618,53 @@ def fetch_cftc_eur_legacy_cot() -> list[dict[str, Any]]:
             cur["dLong"] = (cur["long"] - prev["long"]) if prev else 0
         if cur["dShort"] is None:
             cur["dShort"] = (cur["short"] - prev["short"]) if prev else 0
+        if cur["dOi"] is None:
+            cur["dOi"] = (cur["openInterest"] - prev["openInterest"]) if prev else 0
         cur["netChangePct"] = round(cur["longPct"] - prev["longPct"], 2) if prev else 0.0
         cur["dNet"] = (cur["net"] - prev["net"]) if prev else 0
         out.append(cur)
     return out[:52]
 
 
+def fetch_cftc_eur_legacy_cot() -> list[dict[str, Any]]:
+    """Fetches 52-week CFTC Legacy Futures Only (Non-Commercials / Large Speculators) for EURO FX (CME 099741)."""
+    rows = json.loads(http_get_text(CFTC_LEGACY_COT_API_URL, timeout=12))
+    if not isinstance(rows, list) or not rows:
+        return []
+    return _build_cot_group_rows(
+        rows,
+        "noncomm_positions_long_all",
+        "noncomm_positions_short_all",
+        "change_in_noncomm_long_all",
+        "change_in_noncomm_short_all",
+    )
+
+
 def fetch_cftc_eur_cot() -> dict[str, Any] | None:
-    """Fetches 26-week weekly CFTC Traders in Financial Futures (Euro FX - CME) positioning + history."""
+    """Fetches 52-week CFTC Traders in Financial Futures (Euro FX - CME 099741) for Leveraged Funds & Asset Managers."""
     try:
-        rows = json.loads(http_get_text(CFTC_COT_API_URL, timeout=10))
+        rows = json.loads(http_get_text(CFTC_COT_API_URL, timeout=12))
         if isinstance(rows, list) and rows:
+            tff_lev = _build_cot_group_rows(
+                rows,
+                "lev_money_positions_long",
+                "lev_money_positions_short",
+                "change_in_lev_money_long",
+                "change_in_lev_money_short",
+            )
+            tff_asset = _build_cot_group_rows(
+                rows,
+                "asset_mgr_positions_long",
+                "asset_mgr_positions_short",
+                "change_in_asset_mgr_long",
+                "change_in_asset_mgr_short",
+            )
             latest = rows[0]
             raw_date = str(latest.get("report_date_as_yyyy_mm_dd") or "")[:10]
             m = re.match(r"(\d{4})-(\d{2})-(\d{2})", raw_date)
             date_de = f"{m.group(3)}.{m.group(2)}.{m.group(1)}" if m else raw_date
             hist: list[dict[str, Any]] = []
-            for r in reversed(rows):
+            for r in reversed(rows[:26]):
                 iso = str(r.get("report_date_as_yyyy_mm_dd") or "")[:10]
                 if not iso:
                     continue
@@ -1653,6 +1687,8 @@ def fetch_cftc_eur_cot() -> dict[str, Any] | None:
                 "levLong": int(latest.get("lev_money_positions_long") or 0),
                 "levShort": int(latest.get("lev_money_positions_short") or 0),
                 "history": hist,
+                "tffLev": tff_lev,
+                "tffAsset": tff_asset,
             }
     except Exception:
         pass

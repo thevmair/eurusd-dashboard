@@ -775,13 +775,17 @@
       </article>
     </section>
 
-    <!-- CFTC COT Legacy Non-Commercials: Trendline Chart + Full Heatmap Table -->
-    <section class="section-bar" aria-label="CFTC COT Non-Commercials Heatmap und Trendlinie">
+    <!-- CFTC COT Positioning: Leveraged Funds, Asset Manager & Non-Commercials Heatmap + Trendline -->
+    <section class="section-bar" aria-label="CFTC COT Gruppen-Heatmap und Trendlinie">
       <div>
-        <h2 class="section-heading">CFTC COT-Daten · EUR Futures (Non-Commercials) &amp; Trendlinie</h2>
-        <p class="section-sub">Offizieller CFTC Legacy Futures-Only Report (CME Contract <code>099741</code>) — Net-Position-Trendlinie (OLS), 4W-SMA, 52W-Extremwert-Index &amp; Wochen-Heatmap.</p>
+        <h2 class="section-heading">CFTC COT-Daten · EUR Futures (Gruppen-Heatmap &amp; Trendlinie)</h2>
+        <p class="section-sub">Offizielle CFTC-Daten (CME Euro FX <code>099741</code>): <strong>TFF Leveraged Funds</strong> (Fast Money), <strong>TFF Asset Manager</strong> (Real Money) &amp; <strong>Legacy Non-Commercials</strong> inkl. OLS-Trendlinie, 4W-SMA, 52W-Index &amp; Open Interest.</p>
       </div>
       <div class="filter-group" id="cot-legacy-controls">
+        <button type="button" data-cot-group="tffLev" class="btn btn-active cot-group-btn">Leveraged Funds</button>
+        <button type="button" data-cot-group="tffAsset" class="btn cot-group-btn">Asset Manager</button>
+        <button type="button" data-cot-group="legacy" class="btn cot-group-btn">Non-Commercials</button>
+        <span class="filter-sep"></span>
         <button type="button" data-cot-metric="net" class="btn btn-active cot-metric-btn">Net Position</button>
         <button type="button" data-cot-metric="longPct" class="btn cot-metric-btn">Long %</button>
         <span class="filter-sep"></span>
@@ -792,6 +796,7 @@
     </section>
 
     <section class="panel panel-pad cot-legacy-panel" id="cot-legacy-section" aria-label="CFTC COT Heatmap und Trendlinie">
+      <div class="cot-divergence-bar" id="cot-divergence-bar"></div>
       <div class="cot-legacy-kpis" id="cot-legacy-kpis"></div>
       <div class="cot-trend-card" id="cot-legacy-chart"></div>
       <div class="cot-hm-wrap" id="cot-legacy-table"></div>

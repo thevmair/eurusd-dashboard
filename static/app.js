@@ -1173,10 +1173,30 @@ function renderMarketPulse() {
   renderCotLegacyPanel();
 }
 
+let activeCotGroup = "tffLev";
 let activeCotLegacyMetric = "net";
 let activeCotLegacyWin = 26;
 
+const COT_GROUP_META = {
+  tffLev: {
+    label: "Leveraged Funds (TFF)",
+    short: "Hedgefonds / CTAs · Fast Money",
+    report: "CFTC TFF Futures Only"
+  },
+  tffAsset: {
+    label: "Asset Manager (TFF)",
+    short: "Pensionskassen / Fonds · Real Money",
+    report: "CFTC TFF Futures Only"
+  },
+  legacy: {
+    label: "Non-Commercials (Legacy)",
+    short: "Large Speculators · Klassische Referenz",
+    report: "CFTC Legacy Futures Only"
+  }
+};
+
 function renderCotLegacyPanel() {
+  const divEl = document.getElementById("cot-divergence-bar");
   const kpiEl = document.getElementById("cot-legacy-kpis");
   const chartEl = document.getElementById("cot-legacy-chart");
   const tblEl = document.getElementById("cot-legacy-table");
@@ -1186,6 +1206,13 @@ function renderCotLegacyPanel() {
   if (ctrlEl && !ctrlEl.dataset.bound) {
     ctrlEl.dataset.bound = "1";
     ctrlEl.addEventListener("click", (e) => {
+      const gBtn = e.target.closest(".cot-group-btn");
+      if (gBtn) {
+        activeCotGroup = gBtn.dataset.cotGroup || "tffLev";
+        ctrlEl.querySelectorAll(".cot-group-btn").forEach(b => b.classList.toggle("btn-active", b === gBtn));
+        renderCotLegacyPanel();
+        return;
+      }
       const mBtn = e.target.closest(".cot-metric-btn");
       if (mBtn) {
         activeCotLegacyMetric = mBtn.dataset.cotMetric || "net";
@@ -1202,17 +1229,19 @@ function renderCotLegacyPanel() {
     });
   }
 
-  const allRows = state.marketContext?.cot?.legacy;
-  if (!Array.isArray(allRows) || allRows.length < 2) {
-    kpiEl.innerHTML = "";
-    chartEl.innerHTML = `<div style="font-size:12px; color:var(--text-muted); padding:8px 0;">CFTC Legacy COT-Daten (Non-Commercials) werden beim nächsten Live-Abruf geladen…</div>`;
-    tblEl.innerHTML = "";
-    return;
-  }
+  const cotObj = state.marketContext?.cot || {};
+  const levRows = Array.isArray(cotObj.tffLev) ? cotObj.tffLev : [];
+  const assetRows = Array.isArray(cotObj.tffAsset) ? cotObj.tffAsset : [];
+  const legacyRows = Array.isArray(cotObj.legacy) ? cotObj.legacy : [];
 
-  const rowsDesc = allRows.slice(0, Math.min(activeCotLegacyWin, allRows.length));
-  const rowsAsc = [...rowsDesc].reverse(); // oldest -> newest for chart & trendline
-  const latest = rowsDesc[0];
+  // Fall back gracefully if the selected group isn't populated yet
+  let groupKey = activeCotGroup;
+  let allRows = groupKey === "tffLev" ? levRows : groupKey === "tffAsset" ? assetRows : legacyRows;
+  if (allRows.length < 2) {
+    if (levRows.length >= 2) { groupKey = "tffLev"; allRows = levRows; }
+    else if (assetRows.length >= 2) { groupKey = "tffAsset"; allRows = assetRows; }
+    else if (legacyRows.length >= 2) { groupKey = "legacy"; allRows = legacyRows; }
+  }
 
   const fmtIntDe = (n) => Math.round(Number(n) || 0).toLocaleString("de-DE");
   const fmtSgnIntDe = (n) => {
@@ -1225,6 +1254,55 @@ function renderCotLegacyPanel() {
     if (v < 0) return `-${s}%`;
     return `${signed && v > 0 ? "+" : ""}${s}%`;
   };
+
+  // Render Fast Money (Leveraged Funds) vs Real Money (Asset Manager) Divergence Banner
+  if (divEl && levRows.length && assetRows.length) {
+    const l0 = levRows[0];
+    const a0 = assetRows[0];
+    const alignedBull = l0.net > 0 && a0.net > 0;
+    const alignedBear = l0.net < 0 && a0.net < 0;
+    let regimeBadge = "";
+    let regimeHint = "";
+    if (alignedBull) {
+      regimeBadge = `<span class="cot-div-pill">Konsens: Beide EUR-Long</span>`;
+      regimeHint = "Fast Money &amp; Real Money ziehen gemeinsam Long — stabiler struktureller Aufwärtsdruck.";
+    } else if (alignedBear) {
+      regimeBadge = `<span class="cot-div-pill bear">Konsens: Beide EUR-Short</span>`;
+      regimeHint = "Fast Money &amp; Real Money ziehen gemeinsam Short — intakter Abwärtsdruck.";
+    } else if (a0.net > 0 && l0.net < 0) {
+      regimeBadge = `<span class="cot-div-pill warn">Divergenz: Real Money Long vs. Hedgefonds Short</span>`;
+      regimeHint = "Asset Manager stützen Dips strukturell — bei positiven EUR-/schwachen US-Daten hohes Short-Covering-Potenzial der Hedgefonds.";
+    } else {
+      regimeBadge = `<span class="cot-div-pill warn">Divergenz: Hedgefonds Long vs. Real Money Short</span>`;
+      regimeHint = "Kurzfristige Hedgefonds-Longs laufen gegen langfristige Kapitalflüsse — erhöhtes Rücksetzer-Risiko an Widerständen.";
+    }
+    divEl.innerHTML = `
+      <div class="cot-div-left">
+        ${regimeBadge}
+        <span class="mono"><strong>Lev. Funds:</strong> <span style="color:${l0.net >= 0 ? '#60a5fa' : '#f87171'};">${fmtIntDe(l0.net)}</span> (${fmtPctDe(l0.longPct)} L)</span>
+        <span style="opacity:0.4;">·</span>
+        <span class="mono"><strong>Asset Mgr:</strong> <span style="color:${a0.net >= 0 ? '#60a5fa' : '#f87171'};">${fmtIntDe(a0.net)}</span> (${fmtPctDe(a0.longPct)} L)</span>
+        <span style="opacity:0.4;">·</span>
+        <span class="mono"><strong>Open Interest:</strong> ${fmtIntDe(l0.openInterest)} (${fmtSgnIntDe(l0.dOi)})</span>
+      </div>
+      <div style="font-size:11.5px; color:var(--text-muted);">${regimeHint}</div>
+    `;
+    divEl.style.display = "flex";
+  } else if (divEl) {
+    divEl.style.display = "none";
+  }
+
+  if (!Array.isArray(allRows) || allRows.length < 2) {
+    kpiEl.innerHTML = "";
+    chartEl.innerHTML = `<div style="font-size:12px; color:var(--text-muted); padding:8px 0;">CFTC COT-Daten werden beim nächsten Live-Abruf geladen…</div>`;
+    tblEl.innerHTML = "";
+    return;
+  }
+
+  const gMeta = COT_GROUP_META[groupKey] || COT_GROUP_META.tffLev;
+  const rowsDesc = allRows.slice(0, Math.min(activeCotLegacyWin, allRows.length));
+  const rowsAsc = [...rowsDesc].reverse(); // oldest -> newest for chart & trendline
+  const latest = rowsDesc[0];
 
   // Compute 52W COT Index (Percentile of latest Net Position across all available rows)
   const allNets = allRows.map(r => Number(r.net));
@@ -1267,7 +1345,7 @@ function renderCotLegacyPanel() {
   // 1) KPI Strip
   kpiEl.innerHTML = `
     <div class="cot-kpi-card">
-      <span class="cot-kpi-label">Net Position (${escHtml(latest.date)})</span>
+      <span class="cot-kpi-label">${escHtml(gMeta.label)} · Net (${escHtml(latest.date)})</span>
       <span class="cot-kpi-val mono" style="color:${latest.net >= 0 ? '#60a5fa' : '#f87171'};">${fmtIntDe(latest.net)}</span>
       <span class="cot-kpi-sub mono">WoW: <strong style="color:${latest.dNet >= 0 ? 'var(--strong)' : 'var(--weak)'};">${fmtSgnIntDe(latest.dNet)}</strong> Kontrakte</span>
     </div>
@@ -1345,7 +1423,10 @@ function renderCotLegacyPanel() {
 
   chartEl.innerHTML = `
     <div class="cot-trend-head">
-      <strong style="color:var(--text);">${isPct ? "Long-Anteil (%) &amp; lineare Trendlinie" : "Net Position (Kontrakte) &amp; lineare Trendlinie"} — letzte ${n} Wochen</strong>
+      <div>
+        <strong style="color:var(--text);">${escHtml(gMeta.label)} · ${isPct ? "Long-Anteil (%)" : "Net Position (Kontrakte)"} &amp; Trendlinie (${n}W)</strong>
+        <span style="margin-left:8px; color:var(--text-muted); font-size:11px;">${escHtml(gMeta.short)}</span>
+      </div>
       <div class="cot-trend-legend mono">
         <span class="cot-leg-item"><span class="cot-leg-line" style="background:#60a5fa;"></span>${isPct ? "Long %" : "Net Position"}</span>
         <span class="cot-leg-item"><span class="cot-leg-line" style="background:#38bdf8; opacity:0.8;"></span>4W-SMA</span>
@@ -1397,10 +1478,11 @@ function renderCotLegacyPanel() {
       hoverDot.style.display = "block";
 
       tipEl.innerHTML = `
-        <div style="font-weight:700; color:#f8fafc; margin-bottom:2px;">Stichtag ${escHtml(r.date)}</div>
+        <div style="font-weight:700; color:#f8fafc; margin-bottom:2px;">${escHtml(gMeta.label)} · ${escHtml(r.date)}</div>
         <div>Net: <strong style="color:${r.net >= 0 ? '#60a5fa' : '#f87171'};">${fmtIntDe(r.net)}</strong> (${fmtPctDe(r.netChangePct, true)} WoW)</div>
         <div>Long: <strong style="color:#93c5fd;">${fmtIntDe(r.long)}</strong> (${fmtPctDe(r.longPct)}) · Δ ${fmtSgnIntDe(r.dLong)}</div>
         <div>Short: <strong style="color:#fca5a5;">${fmtIntDe(r.short)}</strong> (${fmtPctDe(r.shortPct)}) · Δ ${fmtSgnIntDe(r.dShort)}</div>
+        <div style="color:#cbd5e1;">Open Interest: <strong>${fmtIntDe(r.openInterest)}</strong> (Δ ${fmtSgnIntDe(r.dOi || 0)})</div>
       `;
       tipEl.style.display = "block";
       const rect = svgEl.getBoundingClientRect();
@@ -1420,7 +1502,7 @@ function renderCotLegacyPanel() {
     });
   }
 
-  // 3) 9-Column Heatmap Table (Date | Net Change % | Long | Short | Δ Long | Δ Short | Long % | Short % | Net Position)
+  // 3) 10-Column Heatmap Table (Date | Net Change % | Long | Short | Δ Long | Δ Short | Long % | Short % | Net Position | Open Interest)
   const blendRgb = (a, b, t) => {
     const c = Math.max(0, Math.min(1, t));
     const r = Math.round(a[0] + (b[0] - a[0]) * c);
@@ -1433,6 +1515,8 @@ function renderCotLegacyPanel() {
   const BLUE_HI = [52, 84, 204];
   const RED_MID = [165, 52, 56];
   const RED_HI = [220, 74, 74];
+  const TEAL_MID = [25, 62, 74];
+  const TEAL_HI = [32, 96, 108];
 
   const maxAbsChg = Math.max(1.5, ...rowsDesc.map(r => Math.abs(r.netChangePct)));
   const minLong = Math.min(...rowsDesc.map(r => r.long));
@@ -1442,6 +1526,8 @@ function renderCotLegacyPanel() {
   const maxAbsDL = Math.max(5000, ...rowsDesc.map(r => Math.abs(r.dLong)));
   const maxAbsDS = Math.max(5000, ...rowsDesc.map(r => Math.abs(r.dShort)));
   const maxAbsNet = Math.max(50000, ...rowsDesc.map(r => Math.abs(r.net)));
+  const minOi = Math.min(...rowsDesc.map(r => r.openInterest || 0));
+  const maxOi = Math.max(...rowsDesc.map(r => r.openInterest || 0));
 
   const normRange = (v, lo, hi) => (hi > lo ? (v - lo) / (hi - lo) : 0.5);
 
@@ -1468,6 +1554,10 @@ function renderCotLegacyPanel() {
       ? blendRgb(BASE, BLUE_HI, 0.25 + 0.72 * Math.min(1, r.net / maxAbsNet))
       : blendRgb(BASE, RED_HI, 0.25 + 0.72 * Math.min(1, Math.abs(r.net) / maxAbsNet));
 
+    const oiBg = blendRgb(TEAL_MID, TEAL_HI, 0.15 + 0.85 * normRange(r.openInterest || 0, minOi, maxOi));
+    const dOi = Number(r.dOi) || 0;
+    const dOiTxt = dOi !== 0 ? ` <span style="opacity:0.75; font-size:10.5px;">(${dOi > 0 ? "+" : ""}${(dOi / 1000).toFixed(0)}K)</span>` : "";
+
     return `
       <tr>
         <td class="mono">${escHtml(r.date)}</td>
@@ -1479,6 +1569,7 @@ function renderCotLegacyPanel() {
         <td class="mono" style="background:${lPctBg};">${fmtPctDe(r.longPct)}</td>
         <td class="mono" style="background:${sPctBg};">${fmtPctDe(r.shortPct)}</td>
         <td class="mono" style="background:${netBg}; font-weight:700;">${fmtIntDe(r.net)}</td>
+        <td class="mono" style="background:${oiBg};">${fmtIntDe(r.openInterest)}${dOiTxt}</td>
       </tr>
     `;
   }).join("");
@@ -1496,6 +1587,7 @@ function renderCotLegacyPanel() {
           <th>Long %</th>
           <th>Short %</th>
           <th>Net Position</th>
+          <th>Open Interest</th>
         </tr>
       </thead>
       <tbody>${bodyRowsHtml}</tbody>
