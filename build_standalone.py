@@ -44,11 +44,17 @@ async function fetchDirectCorsUpdates(baseData) {
           const prevFedSched = data.centralBanks?.USD?.schedule;
           const prevRp6 = data.ratePath?.last6Days;
           const prevFv6 = data.fairValue?.last6Days;
+          const prevCot = data.marketContext?.cot || {};
           Object.assign(data, fresh);
           if (!data.centralBanks?.EUR?.schedule && prevEcbSched) data.centralBanks.EUR.schedule = prevEcbSched;
           if (!data.centralBanks?.USD?.schedule && prevFedSched) data.centralBanks.USD.schedule = prevFedSched;
           if (data.ratePath && !data.ratePath.last6Days && prevRp6) data.ratePath.last6Days = prevRp6;
           if (data.fairValue && !data.fairValue.last6Days && prevFv6) data.fairValue.last6Days = prevFv6;
+          if (data.marketContext?.cot) {
+            if (!data.marketContext.cot.tffLev && prevCot.tffLev) data.marketContext.cot.tffLev = prevCot.tffLev;
+            if (!data.marketContext.cot.tffAsset && prevCot.tffAsset) data.marketContext.cot.tffAsset = prevCot.tffAsset;
+            if (!data.marketContext.cot.legacy && prevCot.legacy) data.marketContext.cot.legacy = prevCot.legacy;
+          }
           okSources.add("auto");
         }
       }
@@ -196,38 +202,95 @@ async function fetchDirectCorsUpdates(baseData) {
     }
   } catch (_) {}
 
-  // 6. Direct live CFTC 26-Week Euro FX COT (CORS * enabled)
+  // 6. Direct live CFTC 52-Week Euro FX COT: TFF (Leveraged Funds + Asset Manager) & Legacy Non-Commercials (CORS * enabled)
   try {
-    const q = encodeURIComponent("contract_market_name='EURO FX'");
-    const r = await fetch(`https://publicreporting.cftc.gov/resource/gpe5-46if.json?$where=${q}&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=26`);
-    if (r.ok) {
-      const rows = await r.json();
-      if (Array.isArray(rows) && rows.length && data.marketContext) {
-        const latest = rows[0];
-        const iso = String(latest.report_date_as_yyyy_mm_dd || "").slice(0, 10);
-        const m = iso.match(/(\d{4})-(\d{2})-(\d{2})/);
-        const dateDe = m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
-        const hist = rows.slice().reverse().map(x => {
-          const xi = String(x.report_date_as_yyyy_mm_dd || "").slice(0, 10);
-          const xm = xi.match(/\d{4}-(\d{2})-(\d{2})/);
-          return {
-            d: xm ? `${xm[2]}.${xm[1]}.` : xi,
-            iso: xi,
-            lev: Number(((Number(x.lev_money_positions_long) - Number(x.lev_money_positions_short)) / 1000).toFixed(1)),
-            am: Number(((Number(x.asset_mgr_positions_long) - Number(x.asset_mgr_positions_short)) / 1000).toFixed(1))
-          };
-        });
-        data.marketContext.cot = {
-          date: dateDe,
-          openInterest: Number(latest.open_interest_all || 0),
-          assetLong: Number(latest.asset_mgr_positions_long || 0),
-          assetShort: Number(latest.asset_mgr_positions_short || 0),
-          levLong: Number(latest.lev_money_positions_long || 0),
-          levShort: Number(latest.lev_money_positions_short || 0),
-          history: hist
-        };
-        okSources.add("cftc");
+    const buildCotGroupRows = (rawRows, longK, shortK, dLongK, dShortK) => {
+      const byIso = new Map();
+      for (const r of rawRows) {
+        const iso = String(r.report_date_as_yyyy_mm_dd || "").slice(0, 10);
+        if (iso && !byIso.has(iso)) byIso.set(iso, r);
       }
+      const ordered = [...byIso.keys()].sort().reverse().map(k => byIso.get(k));
+      const parsed = [];
+      for (const r of ordered) {
+        const iso = String(r.report_date_as_yyyy_mm_dd || "").slice(0, 10);
+        const longC = Math.round(Number(r[longK]));
+        const shortC = Math.round(Number(r[shortK]));
+        if (Number.isNaN(longC) || Number.isNaN(shortC)) continue;
+        const tot = (longC + shortC) || 1;
+        const longPct = Number(((longC / tot) * 100).toFixed(2));
+        const shortPct = Number(((shortC / tot) * 100).toFixed(2));
+        const m = iso.match(/(\d{4})-(\d{2})-(\d{2})/);
+        const dlRaw = r[dLongK], dsRaw = r[dShortK], doiRaw = r.change_in_open_interest_all;
+        parsed.push({
+          iso,
+          date: m ? `${m[3]}.${m[2]}.${m[1]}` : iso,
+          d: m ? `${m[3]}.${m[2]}.` : iso,
+          long: longC,
+          short: shortC,
+          dLong: (dlRaw !== undefined && dlRaw !== null && dlRaw !== "" && dlRaw !== ".") ? Math.round(Number(dlRaw)) : null,
+          dShort: (dsRaw !== undefined && dsRaw !== null && dsRaw !== "" && dsRaw !== ".") ? Math.round(Number(dsRaw)) : null,
+          longPct,
+          shortPct,
+          net: longC - shortC,
+          openInterest: Math.round(Number(r.open_interest_all || 0)),
+          dOi: (doiRaw !== undefined && doiRaw !== null && doiRaw !== "" && doiRaw !== ".") ? Math.round(Number(doiRaw)) : null
+        });
+      }
+      return parsed.map((cur, i) => {
+        const prev = parsed[i + 1] || null;
+        return {
+          ...cur,
+          dLong: cur.dLong !== null ? cur.dLong : (prev ? cur.long - prev.long : 0),
+          dShort: cur.dShort !== null ? cur.dShort : (prev ? cur.short - prev.short : 0),
+          dOi: cur.dOi !== null ? cur.dOi : (prev ? cur.openInterest - prev.openInterest : 0),
+          netChangePct: prev ? Number((cur.longPct - prev.longPct).toFixed(2)) : 0,
+          dNet: prev ? cur.net - prev.net : 0
+        };
+      }).slice(0, 52);
+    };
+
+    const [tffRows, legRows] = await Promise.all([
+      fetch("https://publicreporting.cftc.gov/resource/gpe5-46if.json?cftc_contract_market_code=099741&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=53").then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch("https://publicreporting.cftc.gov/resource/6dca-aqww.json?cftc_contract_market_code=099741&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=53").then(r => r.ok ? r.json() : null).catch(() => null)
+    ]);
+
+    const prevCot = data.marketContext?.cot || {};
+    if (Array.isArray(tffRows) && tffRows.length && data.marketContext) {
+      const latest = tffRows[0];
+      const iso = String(latest.report_date_as_yyyy_mm_dd || "").slice(0, 10);
+      const m = iso.match(/(\d{4})-(\d{2})-(\d{2})/);
+      const dateDe = m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
+      const hist = tffRows.slice(0, 26).reverse().map(x => {
+        const xi = String(x.report_date_as_yyyy_mm_dd || "").slice(0, 10);
+        const xm = xi.match(/\d{4}-(\d{2})-(\d{2})/);
+        return {
+          d: xm ? `${xm[2]}.${xm[1]}.` : xi,
+          iso: xi,
+          lev: Number(((Number(x.lev_money_positions_long) - Number(x.lev_money_positions_short)) / 1000).toFixed(1)),
+          am: Number(((Number(x.asset_mgr_positions_long) - Number(x.asset_mgr_positions_short)) / 1000).toFixed(1))
+        };
+      });
+      data.marketContext.cot = {
+        ...prevCot,
+        date: dateDe,
+        openInterest: Number(latest.open_interest_all || 0),
+        assetLong: Number(latest.asset_mgr_positions_long || 0),
+        assetShort: Number(latest.asset_mgr_positions_short || 0),
+        levLong: Number(latest.lev_money_positions_long || 0),
+        levShort: Number(latest.lev_money_positions_short || 0),
+        history: hist,
+        tffLev: buildCotGroupRows(tffRows, "lev_money_positions_long", "lev_money_positions_short", "change_in_lev_money_long", "change_in_lev_money_short"),
+        tffAsset: buildCotGroupRows(tffRows, "asset_mgr_positions_long", "asset_mgr_positions_short", "change_in_asset_mgr_long", "change_in_asset_mgr_short")
+      };
+      okSources.add("cftc");
+    }
+    if (Array.isArray(legRows) && legRows.length && data.marketContext) {
+      data.marketContext.cot = {
+        ...(data.marketContext.cot || prevCot),
+        legacy: buildCotGroupRows(legRows, "noncomm_positions_long_all", "noncomm_positions_short_all", "change_in_noncomm_long_all", "change_in_noncomm_short_all")
+      };
+      okSources.add("cftc");
     }
   } catch (_) {}
 
