@@ -1249,6 +1249,193 @@ a.news-title:hover {
   height: 100%;
 }
 
+/* CFTC COT Legacy Non-Commercials Panel: KPIs + Trendline Chart + Heatmap Table */
+.cot-legacy-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cot-legacy-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cot-kpi-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cot-kpi-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cot-kpi-val {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.cot-kpi-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.cot-trend-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px 10px;
+  position: relative;
+}
+
+.cot-trend-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.cot-trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+}
+
+.cot-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cot-leg-line {
+  display: inline-block;
+  width: 14px;
+  height: 2.5px;
+  border-radius: 2px;
+}
+
+.cot-leg-dash {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed #f59e0b;
+}
+
+.cot-trend-svg-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.cot-trend-svg {
+  width: 100%;
+  height: 215px;
+  display: block;
+}
+
+.cot-trend-tip {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  pointer-events: none;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  z-index: 4;
+  display: none;
+  max-width: 280px;
+}
+
+.cot-hm-wrap {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: auto;
+  max-height: 430px;
+  background: #141923;
+}
+
+.cot-hm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  min-width: 760px;
+}
+
+.cot-hm-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #1b2230;
+  color: #cbd5e1;
+  font-weight: 600;
+  font-size: 11.5px;
+  padding: 9px 10px;
+  text-align: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+}
+
+.cot-hm-table thead th:first-child {
+  text-align: left;
+  padding-left: 14px;
+}
+
+.cot-hm-table tbody td {
+  padding: 7px 10px;
+  text-align: center;
+  color: #f8fafc;
+  font-weight: 500;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.45);
+  white-space: nowrap;
+  transition: filter 0.12s ease;
+}
+
+.cot-hm-table tbody td:first-child {
+  text-align: left;
+  padding-left: 14px;
+  background: #171d28;
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+.cot-hm-table tbody tr:hover td {
+  filter: brightness(1.14);
+}
+
+@media (max-width: 900px) {
+  .cot-legacy-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .cot-legacy-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Multi-Timeframe Live Candlestick Analysis (W · D · 4H · 1H · 15M) */
 .mtf-panel {
   padding: 18px 20px;

@@ -775,6 +775,28 @@
       </article>
     </section>
 
+    <!-- CFTC COT Legacy Non-Commercials: Trendline Chart + Full Heatmap Table -->
+    <section class="section-bar" aria-label="CFTC COT Non-Commercials Heatmap und Trendlinie">
+      <div>
+        <h2 class="section-heading">CFTC COT-Daten · EUR Futures (Non-Commercials) &amp; Trendlinie</h2>
+        <p class="section-sub">Offizieller CFTC Legacy Futures-Only Report (CME Contract <code>099741</code>) — Net-Position-Trendlinie (OLS), 4W-SMA, 52W-Extremwert-Index &amp; Wochen-Heatmap.</p>
+      </div>
+      <div class="filter-group" id="cot-legacy-controls">
+        <button type="button" data-cot-metric="net" class="btn btn-active cot-metric-btn">Net Position</button>
+        <button type="button" data-cot-metric="longPct" class="btn cot-metric-btn">Long %</button>
+        <span class="filter-sep"></span>
+        <button type="button" data-cot-win="12" class="btn cot-win-btn">12W</button>
+        <button type="button" data-cot-win="26" class="btn btn-active cot-win-btn">26W</button>
+        <button type="button" data-cot-win="52" class="btn cot-win-btn">52W</button>
+      </div>
+    </section>
+
+    <section class="panel panel-pad cot-legacy-panel" id="cot-legacy-section" aria-label="CFTC COT Heatmap und Trendlinie">
+      <div class="cot-legacy-kpis" id="cot-legacy-kpis"></div>
+      <div class="cot-trend-card" id="cot-legacy-chart"></div>
+      <div class="cot-hm-wrap" id="cot-legacy-table"></div>
+    </section>
+
     <!-- Main Section: Strength List EUR & USD -->
     <section class="section-bar" aria-label="Kennzahlen-Filter">
       <div>

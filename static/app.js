@@ -1169,6 +1169,338 @@ function renderMarketPulse() {
     </div>
     ${buildCotCurveSvg(cot.history)}
   `;
+
+  renderCotLegacyPanel();
+}
+
+let activeCotLegacyMetric = "net";
+let activeCotLegacyWin = 26;
+
+function renderCotLegacyPanel() {
+  const kpiEl = document.getElementById("cot-legacy-kpis");
+  const chartEl = document.getElementById("cot-legacy-chart");
+  const tblEl = document.getElementById("cot-legacy-table");
+  const ctrlEl = document.getElementById("cot-legacy-controls");
+  if (!kpiEl || !chartEl || !tblEl) return;
+
+  if (ctrlEl && !ctrlEl.dataset.bound) {
+    ctrlEl.dataset.bound = "1";
+    ctrlEl.addEventListener("click", (e) => {
+      const mBtn = e.target.closest(".cot-metric-btn");
+      if (mBtn) {
+        activeCotLegacyMetric = mBtn.dataset.cotMetric || "net";
+        ctrlEl.querySelectorAll(".cot-metric-btn").forEach(b => b.classList.toggle("btn-active", b === mBtn));
+        renderCotLegacyPanel();
+        return;
+      }
+      const wBtn = e.target.closest(".cot-win-btn");
+      if (wBtn) {
+        activeCotLegacyWin = Number(wBtn.dataset.cotWin) || 26;
+        ctrlEl.querySelectorAll(".cot-win-btn").forEach(b => b.classList.toggle("btn-active", b === wBtn));
+        renderCotLegacyPanel();
+      }
+    });
+  }
+
+  const allRows = state.marketContext?.cot?.legacy;
+  if (!Array.isArray(allRows) || allRows.length < 2) {
+    kpiEl.innerHTML = "";
+    chartEl.innerHTML = `<div style="font-size:12px; color:var(--text-muted); padding:8px 0;">CFTC Legacy COT-Daten (Non-Commercials) werden beim nächsten Live-Abruf geladen…</div>`;
+    tblEl.innerHTML = "";
+    return;
+  }
+
+  const rowsDesc = allRows.slice(0, Math.min(activeCotLegacyWin, allRows.length));
+  const rowsAsc = [...rowsDesc].reverse(); // oldest -> newest for chart & trendline
+  const latest = rowsDesc[0];
+
+  const fmtIntDe = (n) => Math.round(Number(n) || 0).toLocaleString("de-DE");
+  const fmtSgnIntDe = (n) => {
+    const v = Math.round(Number(n) || 0);
+    return `${v > 0 ? "+" : ""}${v.toLocaleString("de-DE")}`;
+  };
+  const fmtPctDe = (n, signed = false) => {
+    const v = Number(n) || 0;
+    const s = Math.abs(v).toFixed(2).replace(".", ",");
+    if (v < 0) return `-${s}%`;
+    return `${signed && v > 0 ? "+" : ""}${s}%`;
+  };
+
+  // Compute 52W COT Index (Percentile of latest Net Position across all available rows)
+  const allNets = allRows.map(r => Number(r.net));
+  const min52 = Math.min(...allNets);
+  const max52 = Math.max(...allNets);
+  const cotIndex52 = max52 > min52 ? Math.round(((latest.net - min52) / (max52 - min52)) * 100) : 50;
+  const cotIdxTone = cotIndex52 <= 20
+    ? { lbl: "Extrem Short (Squeeze-Potenzial)", col: "var(--strong)" }
+    : cotIndex52 >= 80
+      ? { lbl: "Extrem Long (Überkauft-Risiko)", col: "var(--weak)" }
+      : { lbl: "Neutrales Regime", col: "var(--text-secondary)" };
+
+  // Compute OLS linear regression trendline on active series
+  const vals = rowsAsc.map(r => activeCotLegacyMetric === "longPct" ? Number(r.longPct) : Number(r.net));
+  const n = vals.length;
+  const meanX = (n - 1) / 2;
+  const meanY = vals.reduce((a, b) => a + b, 0) / n;
+  let num = 0, den = 0;
+  for (let i = 0; i < n; i++) {
+    num += (i - meanX) * (vals[i] - meanY);
+    den += (i - meanX) * (i - meanX);
+  }
+  const slope = den > 0 ? num / den : 0;
+  const intercept = meanY - slope * meanX;
+  const trendVals = vals.map((_, i) => intercept + slope * i);
+
+  // 4-week moving average
+  const sma4 = vals.map((_, i) => {
+    const start = Math.max(0, i - 3);
+    const slice = vals.slice(start, i + 1);
+    return slice.reduce((a, b) => a + b, 0) / slice.length;
+  });
+
+  const slopeTxt = activeCotLegacyMetric === "longPct"
+    ? `${slope >= 0 ? "+" : ""}${slope.toFixed(2).replace(".", ",")}% / Woche`
+    : `${slope >= 0 ? "+" : ""}${(slope / 1000).toFixed(1).replace(".", ",")}K / Woche`;
+  const trendDirLbl = slope > 0 ? "Aufwärtstrend (EUR-Aufbau)" : slope < 0 ? "Abwärtstrend (EUR-Abbau)" : "Seitwärts";
+  const trendDirCol = slope >= 0 ? "var(--strong)" : "var(--weak)";
+
+  // 1) KPI Strip
+  kpiEl.innerHTML = `
+    <div class="cot-kpi-card">
+      <span class="cot-kpi-label">Net Position (${escHtml(latest.date)})</span>
+      <span class="cot-kpi-val mono" style="color:${latest.net >= 0 ? '#60a5fa' : '#f87171'};">${fmtIntDe(latest.net)}</span>
+      <span class="cot-kpi-sub mono">WoW: <strong style="color:${latest.dNet >= 0 ? 'var(--strong)' : 'var(--weak)'};">${fmtSgnIntDe(latest.dNet)}</strong> Kontrakte</span>
+    </div>
+    <div class="cot-kpi-card">
+      <span class="cot-kpi-label">Long % / Short %</span>
+      <span class="cot-kpi-val mono">${fmtPctDe(latest.longPct)} / ${fmtPctDe(latest.shortPct)}</span>
+      <span class="cot-kpi-sub mono">Net Change: <strong style="color:${latest.netChangePct >= 0 ? '#60a5fa' : '#f87171'};">${fmtPctDe(latest.netChangePct, true)}</strong></span>
+    </div>
+    <div class="cot-kpi-card">
+      <span class="cot-kpi-label">${allRows.length}W COT-Index (Perzentil)</span>
+      <span class="cot-kpi-val mono" style="color:${cotIdxTone.col};">${cotIndex52} / 100</span>
+      <span class="cot-kpi-sub">${cotIdxTone.lbl}</span>
+    </div>
+    <div class="cot-kpi-card">
+      <span class="cot-kpi-label">OLS-Trendlinie (${n}W)</span>
+      <span class="cot-kpi-val mono" style="color:${trendDirCol};">${slopeTxt}</span>
+      <span class="cot-kpi-sub">${trendDirLbl}</span>
+    </div>
+  `;
+
+  // 2) Interactive SVG Trendline Chart
+  const W = 920, H = 215;
+  const padL = 62, padR = 18, padT = 16, padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const isPct = activeCotLegacyMetric === "longPct";
+  const refVal = isPct ? 50 : 0;
+
+  let minV = Math.min(refVal, ...vals, ...trendVals);
+  let maxV = Math.max(refVal, ...vals, ...trendVals);
+  const span = Math.max(isPct ? 10 : 25000, maxV - minV);
+  minV -= span * 0.1;
+  maxV += span * 0.1;
+
+  const xAt = (i) => padL + (i / (n - 1)) * plotW;
+  const yAt = (v) => padT + (1 - (v - minV) / (maxV - minV)) * plotH;
+  const yRef = yAt(refVal);
+
+  const linePath = (arr) => arr.map((v, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(" ");
+  const mainD = linePath(vals);
+  const smaD = linePath(sma4);
+  const areaD = `${mainD} L${xAt(n - 1).toFixed(1)},${yRef.toFixed(1)} L${xAt(0).toFixed(1)},${yRef.toFixed(1)} Z`;
+
+  const yTicks = 4;
+  const gridLines = [];
+  for (let t = 0; t <= yTicks; t++) {
+    const v = minV + ((maxV - minV) * t) / yTicks;
+    const y = yAt(v);
+    const lbl = isPct ? `${v.toFixed(0)}%` : `${Math.round(v / 1000)}K`;
+    gridLines.push(
+      `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-width="1" />` +
+      `<text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="10.5" font-family="var(--font-mono)">${lbl}</text>`
+    );
+  }
+
+  // X-axis date ticks (~6 evenly spaced labels)
+  const xStep = Math.max(1, Math.floor((n - 1) / 5));
+  const xTicksHtml = [];
+  for (let i = 0; i < n; i += xStep) {
+    xTicksHtml.push(`<text x="${xAt(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="var(--font-mono)">${escHtml(rowsAsc[i].d)}</text>`);
+  }
+  if ((n - 1) % xStep !== 0) {
+    xTicksHtml.push(`<text x="${xAt(n - 1).toFixed(1)}" y="${H - 6}" text-anchor="end" fill="#cbd5e1" font-size="10.5" font-family="var(--font-mono)">${escHtml(rowsAsc[n - 1].d)}</text>`);
+  }
+
+  const lastX = xAt(n - 1).toFixed(1);
+  const lastY = yAt(vals[n - 1]).toFixed(1);
+  const lastDotCol = vals[n - 1] >= refVal ? "#60a5fa" : "#f87171";
+
+  const hitTargets = rowsAsc.map((r, i) => {
+    const x = xAt(i);
+    const colW = Math.max(8, plotW / Math.max(1, n - 1));
+    return `<rect class="cot-hit" data-idx="${i}" x="${(x - colW / 2).toFixed(1)}" y="${padT}" width="${colW.toFixed(1)}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
+  }).join("");
+
+  chartEl.innerHTML = `
+    <div class="cot-trend-head">
+      <strong style="color:var(--text);">${isPct ? "Long-Anteil (%) &amp; lineare Trendlinie" : "Net Position (Kontrakte) &amp; lineare Trendlinie"} — letzte ${n} Wochen</strong>
+      <div class="cot-trend-legend mono">
+        <span class="cot-leg-item"><span class="cot-leg-line" style="background:#60a5fa;"></span>${isPct ? "Long %" : "Net Position"}</span>
+        <span class="cot-leg-item"><span class="cot-leg-line" style="background:#38bdf8; opacity:0.8;"></span>4W-SMA</span>
+        <span class="cot-leg-item"><span class="cot-leg-dash"></span>OLS-Trendlinie (${slopeTxt})</span>
+      </div>
+    </div>
+    <div class="cot-trend-svg-wrap">
+      <div class="cot-trend-tip mono" id="cot-trend-tip"></div>
+      <svg class="cot-trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="CFTC COT Trendlinie">
+        <defs>
+          <clipPath id="cot-clip-pos"><rect x="${padL}" y="${padT}" width="${plotW}" height="${Math.max(0, yRef - padT).toFixed(1)}" /></clipPath>
+          <clipPath id="cot-clip-neg"><rect x="${padL}" y="${yRef.toFixed(1)}" width="${plotW}" height="${Math.max(0, padT + plotH - yRef).toFixed(1)}" /></clipPath>
+        </defs>
+        ${gridLines.join("")}
+        <path d="${areaD}" fill="rgba(59, 130, 246, 0.20)" clip-path="url(#cot-clip-pos)" />
+        <path d="${areaD}" fill="rgba(239, 68, 68, 0.22)" clip-path="url(#cot-clip-neg)" />
+        <line x1="${padL}" y1="${yRef.toFixed(1)}" x2="${W - padR}" y2="${yRef.toFixed(1)}" stroke="rgba(226,232,240,0.45)" stroke-width="1.2" stroke-dasharray="4 4" />
+        <path d="${smaD}" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.72" stroke-linejoin="round" />
+        <line x1="${xAt(0).toFixed(1)}" y1="${yAt(trendVals[0]).toFixed(1)}" x2="${xAt(n - 1).toFixed(1)}" y2="${yAt(trendVals[n - 1]).toFixed(1)}" stroke="#f59e0b" stroke-width="2.2" stroke-dasharray="7 5" />
+        <path d="${mainD}" fill="none" stroke="#93c5fd" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+        <circle cx="${lastX}" cy="${lastY}" r="4.2" fill="${lastDotCol}" stroke="#0f172a" stroke-width="1.8" />
+        <line id="cot-hover-line" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="rgba(248,250,252,0.45)" stroke-width="1" stroke-dasharray="2 2" style="display:none;" />
+        <circle id="cot-hover-dot" cx="0" cy="0" r="4.5" fill="#f59e0b" stroke="#0f172a" stroke-width="1.8" style="display:none;" />
+        ${xTicksHtml.join("")}
+        ${hitTargets}
+      </svg>
+    </div>
+  `;
+
+  // Bind hover tooltip on SVG
+  const tipEl = document.getElementById("cot-trend-tip");
+  const hoverLine = document.getElementById("cot-hover-line");
+  const hoverDot = document.getElementById("cot-hover-dot");
+  const svgEl = chartEl.querySelector(".cot-trend-svg");
+  if (svgEl && tipEl && hoverLine && hoverDot) {
+    svgEl.addEventListener("mousemove", (e) => {
+      const hit = e.target.closest(".cot-hit");
+      if (!hit) return;
+      const idx = Number(hit.dataset.idx);
+      const r = rowsAsc[idx];
+      if (!r) return;
+      const cx = xAt(idx).toFixed(1);
+      const cy = yAt(vals[idx]).toFixed(1);
+      hoverLine.setAttribute("x1", cx);
+      hoverLine.setAttribute("x2", cx);
+      hoverLine.style.display = "block";
+      hoverDot.setAttribute("cx", cx);
+      hoverDot.setAttribute("cy", cy);
+      hoverDot.style.display = "block";
+
+      tipEl.innerHTML = `
+        <div style="font-weight:700; color:#f8fafc; margin-bottom:2px;">Stichtag ${escHtml(r.date)}</div>
+        <div>Net: <strong style="color:${r.net >= 0 ? '#60a5fa' : '#f87171'};">${fmtIntDe(r.net)}</strong> (${fmtPctDe(r.netChangePct, true)} WoW)</div>
+        <div>Long: <strong style="color:#93c5fd;">${fmtIntDe(r.long)}</strong> (${fmtPctDe(r.longPct)}) · Δ ${fmtSgnIntDe(r.dLong)}</div>
+        <div>Short: <strong style="color:#fca5a5;">${fmtIntDe(r.short)}</strong> (${fmtPctDe(r.shortPct)}) · Δ ${fmtSgnIntDe(r.dShort)}</div>
+      `;
+      tipEl.style.display = "block";
+      const rect = svgEl.getBoundingClientRect();
+      const relX = e.clientX - rect.left;
+      if (relX > rect.width * 0.58) {
+        tipEl.style.left = "10px";
+        tipEl.style.right = "auto";
+      } else {
+        tipEl.style.left = "auto";
+        tipEl.style.right = "10px";
+      }
+    });
+    svgEl.addEventListener("mouseleave", () => {
+      tipEl.style.display = "none";
+      hoverLine.style.display = "none";
+      hoverDot.style.display = "none";
+    });
+  }
+
+  // 3) 9-Column Heatmap Table (Date | Net Change % | Long | Short | Δ Long | Δ Short | Long % | Short % | Net Position)
+  const blendRgb = (a, b, t) => {
+    const c = Math.max(0, Math.min(1, t));
+    const r = Math.round(a[0] + (b[0] - a[0]) * c);
+    const g = Math.round(a[1] + (b[1] - a[1]) * c);
+    const bl = Math.round(a[2] + (b[2] - a[2]) * c);
+    return `rgb(${r}, ${g}, ${bl})`;
+  };
+  const BASE = [26, 31, 43];
+  const BLUE_MID = [42, 66, 160];
+  const BLUE_HI = [52, 84, 204];
+  const RED_MID = [165, 52, 56];
+  const RED_HI = [220, 74, 74];
+
+  const maxAbsChg = Math.max(1.5, ...rowsDesc.map(r => Math.abs(r.netChangePct)));
+  const minLong = Math.min(...rowsDesc.map(r => r.long));
+  const maxLong = Math.max(...rowsDesc.map(r => r.long));
+  const minShort = Math.min(...rowsDesc.map(r => r.short));
+  const maxShort = Math.max(...rowsDesc.map(r => r.short));
+  const maxAbsDL = Math.max(5000, ...rowsDesc.map(r => Math.abs(r.dLong)));
+  const maxAbsDS = Math.max(5000, ...rowsDesc.map(r => Math.abs(r.dShort)));
+  const maxAbsNet = Math.max(50000, ...rowsDesc.map(r => Math.abs(r.net)));
+
+  const normRange = (v, lo, hi) => (hi > lo ? (v - lo) / (hi - lo) : 0.5);
+
+  const bodyRowsHtml = rowsDesc.map(r => {
+    const chgBg = r.netChangePct >= 0
+      ? blendRgb(BASE, BLUE_HI, 0.16 + 0.72 * Math.min(1, Math.abs(r.netChangePct) / maxAbsChg))
+      : blendRgb(BASE, RED_HI, 0.16 + 0.72 * Math.min(1, Math.abs(r.netChangePct) / maxAbsChg));
+
+    const longBg = blendRgb(BLUE_MID, BLUE_HI, 0.18 + 0.82 * normRange(r.long, minLong, maxLong));
+    const shortBg = blendRgb(RED_MID, RED_HI, 0.18 + 0.82 * normRange(r.short, minShort, maxShort));
+
+    const dLongBg = r.dLong >= 0
+      ? blendRgb(BASE, BLUE_HI, 0.25 + 0.70 * Math.min(1, r.dLong / maxAbsDL))
+      : blendRgb(BASE, [48, 54, 68], 0.35 + 0.50 * Math.min(1, Math.abs(r.dLong) / maxAbsDL));
+
+    const dShortBg = r.dShort >= 0
+      ? blendRgb(BASE, RED_HI, 0.25 + 0.72 * Math.min(1, r.dShort / maxAbsDS))
+      : blendRgb(BASE, [48, 54, 68], 0.35 + 0.50 * Math.min(1, Math.abs(r.dShort) / maxAbsDS));
+
+    const lPctBg = blendRgb(BLUE_MID, BLUE_HI, Math.min(1, Math.max(0, (r.longPct - 25) / 50)));
+    const sPctBg = blendRgb(RED_MID, RED_HI, Math.min(1, Math.max(0, (r.shortPct - 25) / 50)));
+
+    const netBg = r.net >= 0
+      ? blendRgb(BASE, BLUE_HI, 0.25 + 0.72 * Math.min(1, r.net / maxAbsNet))
+      : blendRgb(BASE, RED_HI, 0.25 + 0.72 * Math.min(1, Math.abs(r.net) / maxAbsNet));
+
+    return `
+      <tr>
+        <td class="mono">${escHtml(r.date)}</td>
+        <td class="mono" style="background:${chgBg};">${fmtPctDe(r.netChangePct)}</td>
+        <td class="mono" style="background:${longBg};">${fmtIntDe(r.long)}</td>
+        <td class="mono" style="background:${shortBg};">${fmtIntDe(r.short)}</td>
+        <td class="mono" style="background:${dLongBg};">${fmtIntDe(r.dLong)}</td>
+        <td class="mono" style="background:${dShortBg};">${fmtIntDe(r.dShort)}</td>
+        <td class="mono" style="background:${lPctBg};">${fmtPctDe(r.longPct)}</td>
+        <td class="mono" style="background:${sPctBg};">${fmtPctDe(r.shortPct)}</td>
+        <td class="mono" style="background:${netBg}; font-weight:700;">${fmtIntDe(r.net)}</td>
+      </tr>
+    `;
+  }).join("");
+
+  tblEl.innerHTML = `
+    <table class="cot-hm-table">
+      <thead>
+        <tr>
+          <th>Date &#9662;</th>
+          <th>Net Change %</th>
+          <th>Long Contracts</th>
+          <th>Short Contracts</th>
+          <th>&Delta; Long Contracts</th>
+          <th>&Delta; Short Contracts</th>
+          <th>Long %</th>
+          <th>Short %</th>
+          <th>Net Position</th>
+        </tr>
+      </thead>
+      <tbody>${bodyRowsHtml}</tbody>
+    </table>
+  `;
 }
 
 // ============================================================================

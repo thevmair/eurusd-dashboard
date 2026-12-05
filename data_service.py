@@ -1551,7 +1551,73 @@ CFTC_COT_API_URL = (
         "$limit": 26,
     })
 )
+CFTC_LEGACY_COT_API_URL = (
+    "https://publicreporting.cftc.gov/resource/6dca-aqww.json?"
+    + urllib.parse.urlencode({
+        "cftc_contract_market_code": "099741",
+        "$order": "report_date_as_yyyy_mm_dd DESC",
+        "$limit": 53,
+    })
+)
 KRAKEN_OHLC_URL = "https://api.kraken.com/0/public/OHLC"
+
+
+def fetch_cftc_eur_legacy_cot() -> list[dict[str, Any]]:
+    """Fetches 52-week CFTC Legacy Futures Only (Non-Commercials / Large Speculators) for EURO FX (CME 099741)."""
+    rows = json.loads(http_get_text(CFTC_LEGACY_COT_API_URL, timeout=12))
+    if not isinstance(rows, list) or not rows:
+        return []
+    # Deduplicate by report date and sort descending (newest first)
+    by_iso: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        iso = str(r.get("report_date_as_yyyy_mm_dd") or "")[:10]
+        if iso and iso not in by_iso:
+            by_iso[iso] = r
+    ordered = [by_iso[k] for k in sorted(by_iso.keys(), reverse=True)]
+
+    parsed: list[dict[str, Any]] = []
+    for r in ordered:
+        iso = str(r.get("report_date_as_yyyy_mm_dd") or "")[:10]
+        try:
+            long_c = int(float(r["noncomm_positions_long_all"]))
+            short_c = int(float(r["noncomm_positions_short_all"]))
+        except (KeyError, ValueError, TypeError):
+            continue
+        tot = (long_c + short_c) or 1
+        long_pct = round((long_c / tot) * 100.0, 2)
+        short_pct = round((short_c / tot) * 100.0, 2)
+        d_long_raw = r.get("change_in_noncomm_long_all")
+        d_short_raw = r.get("change_in_noncomm_short_all")
+        d_long = int(float(d_long_raw)) if d_long_raw not in (None, "", ".") else None
+        d_short = int(float(d_short_raw)) if d_short_raw not in (None, "", ".") else None
+        m = re.match(r"(\d{4})-(\d{2})-(\d{2})", iso)
+        date_de = f"{m.group(3)}.{m.group(2)}.{m.group(1)}" if m else iso
+        parsed.append({
+            "iso": iso,
+            "date": date_de,
+            "d": _fmt_day_de(iso),
+            "long": long_c,
+            "short": short_c,
+            "dLong": d_long,
+            "dShort": d_short,
+            "longPct": long_pct,
+            "shortPct": short_pct,
+            "net": long_c - short_c,
+            "openInterest": int(float(r.get("open_interest_all") or 0)),
+        })
+
+    # Compute week-over-week Net Change % (delta of Long %) and backfill deltas if missing
+    out: list[dict[str, Any]] = []
+    for i, cur in enumerate(parsed):
+        prev = parsed[i + 1] if i + 1 < len(parsed) else None
+        if cur["dLong"] is None:
+            cur["dLong"] = (cur["long"] - prev["long"]) if prev else 0
+        if cur["dShort"] is None:
+            cur["dShort"] = (cur["short"] - prev["short"]) if prev else 0
+        cur["netChangePct"] = round(cur["longPct"] - prev["longPct"], 2) if prev else 0.0
+        cur["dNet"] = (cur["net"] - prev["net"]) if prev else 0
+        out.append(cur)
+    return out[:52]
 
 
 def fetch_cftc_eur_cot() -> dict[str, Any] | None:
@@ -2843,6 +2909,7 @@ def fetch_all_live() -> dict[str, Any]:
         "eurostat_ppi": lambda: fetch_eurostat_latest("sts_inppd_m?geo=EA21&nace_r2=B-E36&s_adj=NSA&unit=PCH_PRE&sinceTimePeriod=2026-06"),
         "bls_us_macro": lambda: fetch_bls_us_macro(),
         "cftc_cot": lambda: fetch_cftc_eur_cot(),
+        "cftc_legacy": lambda: fetch_cftc_eur_legacy_cot(),
         "kraken_ohlc": lambda: fetch_kraken_ohlc_all(),
         "smt_ohlc": lambda: fetch_smt_reference_ohlc(),
         "fred_bundle": lambda: _fetch_fred_bundle(),
@@ -2942,9 +3009,14 @@ def fetch_all_live() -> dict[str, Any]:
         if len(pts) >= 2:
             mc["yields"]["de10yPrev"] = round(pts[-2][1], 2)
 
-    # Merge CFTC COT Euro FX Positioning
+    # Merge CFTC COT Euro FX Positioning (TFF + Legacy Non-Commercials)
+    prev_cot_legacy = (mc.get("cot") or {}).get("legacy") or []
     if "cftc_cot" in results:
         mc["cot"] = results["cftc_cot"]
+    if "cftc_legacy" in results:
+        mc.setdefault("cot", {})["legacy"] = results["cftc_legacy"]
+    elif prev_cot_legacy:
+        mc.setdefault("cot", {})["legacy"] = prev_cot_legacy
 
     # Merge Eurostat GDP (+ 6-quarter history), Unemployment & PPI (EA21)
     if "eurostat_gdp" in results:
