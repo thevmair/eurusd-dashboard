@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EUR/USD Makro- &amp; Währungsstärke-App</title>
+  <meta name="description" content="Live EUR/USD Trading Dashboard mit aktuellem EZB- und Fed-Leitzins, Zinswahrscheinlichkeiten, Makro-Kennzahlenliste (Stark/Schwach), ForexFactory-Kalender und Zentralbank-News." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="/static/lightweight-charts.min.js"></script>
+</head>
+<body class="pin-locked">
+  <!-- 6-Digit PIN Lock Screen Overlay -->
+  <div id="pin-lock-overlay" class="pin-overlay" role="dialog" aria-modal="true" aria-labelledby="pin-title">
+    <div id="pin-card" class="pin-card">
+      <div class="pin-icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+      <div class="eyebrow" style="text-align:center;">Geschützter Zugang</div>
+      <h2 id="pin-title" class="pin-title">EUR/USD Pro Trading-Cockpit</h2>
+      <p class="pin-sub">Bitte 6-stelligen PIN-Code eingeben (Tastatur oder Ziffernfeld)</p>
+
+      <div id="pin-dots" class="pin-dots" aria-label="PIN Eingabefortschritt">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+
+      <div id="pin-error" class="pin-error" role="alert"></div>
+
+      <div class="pin-keypad" aria-label="Ziffernfeld">
+        <button type="button" class="pin-key" data-key="1">1</button>
+        <button type="button" class="pin-key" data-key="2">2</button>
+        <button type="button" class="pin-key" data-key="3">3</button>
+        <button type="button" class="pin-key" data-key="4">4</button>
+        <button type="button" class="pin-key" data-key="5">5</button>
+        <button type="button" class="pin-key" data-key="6">6</button>
+        <button type="button" class="pin-key" data-key="7">7</button>
+        <button type="button" class="pin-key" data-key="8">8</button>
+        <button type="button" class="pin-key" data-key="9">9</button>
+        <button type="button" class="pin-key pin-key-alt" data-key="clear">Leeren</button>
+        <button type="button" class="pin-key" data-key="0">0</button>
+        <button type="button" class="pin-key pin-key-alt" data-key="back" aria-label="Löschen">⌫</button>
+      </div>
+
+      <label class="pin-remember">
+        <input id="pin-remember-session" type="checkbox" checked />
+        <span>In dieser Browser-Sitzung entsperrt lassen</span>
+      </label>
+    </div>
+  </div>
+
+  <main class="app-shell">
+
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="brand-row">
+          <h1 class="brand-title">EUR/USD Makro- &amp; Währungsstärke-App</h1>
+          <div class="spot-pill mono" title="Aktueller EUR/USD EZB-Referenzkurs">
+            <span>EUR/USD</span>
+            <strong id="spot-rate">1.0935</strong>
+            <span>EZB-Ref</span>
+          </div>
+        </div>
+        <div class="meta-line">
+          <span id="live-status" class="live-indicator loading">
+            <span class="live-dot"></span>
+            <span id="live-status-text">Lade Live-Daten…</span>
+          </span>
+          <span>·</span>
+          <span>Stand: <strong id="data-timestamp" class="mono">—</strong></span>
+          <span>·</span>
+          <span>Auto-Refresh in <strong id="refresh-countdown" class="mono">10:00</strong></span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-refresh" type="button" class="btn btn-primary">Jetzt aktualisieren</button>
+        <button id="btn-scenario" type="button" class="btn">Szenario-Modus: Aus</button>
+        <button id="btn-export-html" type="button" class="btn btn-download">Als Standalone-Page öffnen</button>
+        <button id="btn-theme" type="button" class="btn">Hell / Dunkel</button>
+        <button id="btn-lock-app" type="button" class="btn" title="Dashboard sofort mit PIN sperren">Sperren</button>
+      </div>
+    </header>
+
+    <!-- Scenario Banner -->
+    <div id="scenario-banner" class="scenario-bar">
+      <div>
+        <strong>Szenario-Modus aktiv:</strong> Ändere Leitzinsen, Zinswahrscheinlichkeiten oder Kennzahlen (Aktuell / Prognose) direkt in der Tabelle — Währungsstärke und EUR/USD-Signal reagieren in Echtzeit.
+      </div>
+      <button id="btn-reset-live" type="button" class="btn">Live-Werte wiederherstellen</button>
+    </div>
+
+    <!-- Top Row: EZB | EUR/USD Signal | Fed -->
+    <section class="hero-grid" aria-label="Zentralbanken und Gesamtsignal">
+
+      <!-- EZB Card -->
+      <article class="panel panel-pad">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">Eurozone · EZB</div>
+            <h2 class="panel-title">Aktueller EZB-Leitzins</h2>
+          </div>
+          <span id="ecb-stance" class="stance-chip">Hawkish</span>
+        </div>
+
+        <div class="rate-row">
+          <div>
+            <div id="ecb-deposit" class="rate-figure mono">2.50%</div>
+            <div class="rate-sub">Einlagenfazilität (Leitzins)</div>
+            <div id="ecb-rate-edit-wrap" class="hidden" style="margin-top:8px;">
+              <label style="font-size:11.5px; color:var(--text-muted); margin-right:6px;">Einlage %:</label>
+              <input id="input-ecb-rate" type="number" step="0.25" min="-1" max="15" class="edit-input" />
+            </div>
+          </div>
+          <div class="rate-details mono">
+            <div>Hauptrefi: <strong id="ecb-mrr">2.65%</strong></div>
+            <div>Spitzenrefi: <strong id="ecb-mlfr">2.90%</strong></div>
+          </div>
+        </div>
+
+        <div class="prob-section">
+          <div class="prob-header">
+            <strong>Zinswahrscheinlichkeit (ECB-Watch)</strong>
+            <span id="ecb-meeting" class="mono">17. Dez 2026</span>
+          </div>
+          <div id="ecb-probs"></div>
+          <div id="ecb-schedule" class="cb-schedule"></div>
+        </div>
+      </article>
+
+      <!-- Center: Currency Strength & EUR/USD Bias -->
+      <article class="panel panel-pad">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">Währungsstärke-Vergleich</div>
+            <h2 class="panel-title">EUR vs. USD Fundamental-Signal</h2>
+          </div>
+          <span id="pair-bias-badge" class="signal-badge bearish">EUR/USD Bearish</span>
+        </div>
+
+        <div class="strength-pair">
+          <div class="strength-box">
+            <div class="strength-box-top">
+              <span class="ccy-code mono">EUR</span>
+              <span id="eur-label" style="font-weight:600;">Neutral</span>
+            </div>
+            <div class="strength-val">
+              <strong id="eur-score" class="mono">—</strong>
+              <span>/ 100</span>
+            </div>
+            <div class="bar-track">
+              <div id="eur-bar" class="bar-fill" style="width:50%; background:var(--eur);"></div>
+            </div>
+          </div>
+
+          <div class="strength-box">
+            <div class="strength-box-top">
+              <span class="ccy-code mono">USD</span>
+              <span id="usd-label" style="font-weight:600;">Stark</span>
+            </div>
+            <div class="strength-val">
+              <strong id="usd-score" class="mono">—</strong>
+              <span>/ 100</span>
+            </div>
+            <div class="bar-track">
+              <div id="usd-bar" class="bar-fill" style="width:50%; background:var(--usd);"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metric-kv">
+          <span>Zinsdifferenz (EZB vs. Fed Mitte)</span>
+          <strong id="rate-spread" class="mono">—</strong>
+        </div>
+        <div class="metric-kv">
+          <span>Stärke-Spread (EUR − USD)</span>
+          <strong id="score-spread" class="mono">—</strong>
+        </div>
+
+        <div class="tug-wrap">
+          <div class="tug-labels">
+            <span>EUR/USD Short (USD stärker)</span>
+            <span>EUR/USD Long (EUR stärker)</span>
+          </div>
+          <div class="tug-track">
+            <div class="tug-center"></div>
+            <div id="tug-fill" class="tug-fill" style="left:50%; width:0%;"></div>
+          </div>
+        </div>
+
+        <p id="signal-summary" class="signal-summary">Berechne aktuelles Fundamentalklima…</p>
+      </article>
+
+      <!-- Fed Card -->
+      <article class="panel panel-pad">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">USA · Federal Reserve</div>
+            <h2 class="panel-title">Aktueller Fed-Leitzins</h2>
+          </div>
+          <span id="fed-stance" class="stance-chip">Stark Hawkish</span>
+        </div>
+
+        <div class="rate-row">
+          <div>
+            <div id="fed-range" class="rate-figure mono">3.75–4.00%</div>
+            <div class="rate-sub">Federal Funds Target Range</div>
+            <div id="fed-rate-edit-wrap" class="hidden" style="margin-top:8px;">
+              <label style="font-size:11.5px; color:var(--text-muted); margin-right:6px;">Fed Mitte %:</label>
+              <input id="input-fed-rate" type="number" step="0.25" min="0" max="15" class="edit-input" />
+            </div>
+          </div>
+          <div class="rate-details mono">
+            <div>Effektiv (DFF): <strong id="fed-eff">3.88%</strong></div>
+            <div>Mittelwert: <strong id="fed-mid">3.88%</strong></div>
+          </div>
+        </div>
+
+        <div class="prob-section">
+          <div class="prob-header">
+            <strong>Zinswahrscheinlichkeit (CME FedWatch)</strong>
+            <span id="fed-meeting" class="mono">09. Dez 2026</span>
+          </div>
+          <div id="fed-probs"></div>
+          <div id="fed-schedule" class="cb-schedule"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Kurzfristige Zinserwartungen & 12M Zinspfad (Fed Funds Futures · EZB OIS · SOFR · 3M–2Y) -->
+    <section id="rate-path-panel" class="panel rp-panel" aria-label="Kurzfristige Zinserwartungen und 12-Monats-Zinspfad">
+      <div class="section-head">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h2 class="section-title">Kurzfristige Zinserwartungen &amp; 12M-Zinspfad · Fed Futures vs. EZB OIS · 3M–2Y</h2>
+            <button type="button" id="btn-rp-info" class="info-icon-btn" aria-expanded="false" aria-controls="rp-info-box" title="Erklärung anzeigen: Wie werden Zinspfad & Rate-Repricing im Trading genutzt?">i</button>
+          </div>
+          <p class="section-sub">Eingepreiste Zinsschritte über die nächsten 12 Monate (CME Fed Funds Futures ZQ vs. EZB OIS-Pfad), 5T-Rate-Repricing, SOFR/EFFR &amp; Short-End-Kurve</p>
+        </div>
+        <div class="filter-group">
+          <span id="rp-bias-pill" class="status-pill neutral"><span class="status-dot"></span>Lade Zinspfad…</span>
+          <span id="rp-updated-badge" class="stance-chip mono">Stand: —</span>
+          <button type="button" id="btn-rp-history" class="btn btn-xs" aria-expanded="false" aria-controls="rp-history-box">6-Tage-Verlauf &#9662;</button>
+          <button type="button" id="btn-refresh-rates" class="btn btn-xs">Zinserwartungen aktualisieren</button>
+        </div>
+      </div>
+
+      <!-- Aufklappbare Info-Box (über Klick auf das "i") -->
+      <div id="rp-info-box" class="stfv-info-box hidden" role="region" aria-label="Erklärung zu kurzfristigen Zinserwartungen und 12M-Zinspfad">
+        <div class="stfv-info-head">
+          <strong>Wie nutzt du den 12M-Zinspfad &amp; das Rate-Repricing im EUR/USD-Trading?</strong>
+          <button type="button" id="btn-rp-info-close" class="btn btn-xs">Schließen ✕</button>
+        </div>
+        <div class="stfv-info-grid">
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">1. Was zeigt der 12M-Zinspfad?</div>
+            <p>Während der Hero-Bereich nur das <strong>nächste einzelne Meeting</strong> zeigt, bildet dieser Bereich die gesamte <strong>12-Monats-Erwartung</strong> aus echten Zinsderivaten ab: <strong>CME Fed Funds Futures (ZQ)</strong> für die Fed vs. <strong>EZB OIS-Meetings</strong> — inkl. eingepreister 25-bps-Schritte und erwarteter <strong>Terminal Rate</strong> (Zinsgipfel).</p>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">2. Wichtigster Treiber: 5T-Rate-Repricing</div>
+            <ul>
+              <li><strong style="color:var(--weak);">Netto-Repricing negativ (EZB &minus; Fed &lt; 0):</strong> Der Markt preist die Fed schneller nach oben (oder die EZB tiefer) → <strong>starker USD-Impuls / EUR/USD Abwärtsdruck ↓</strong>.</li>
+              <li><strong style="color:var(--strong);">Netto-Repricing positiv (EZB &minus; Fed &gt; 0):</strong> Die EZB holt beim Zinspfad auf (oder Fed wird dovisher gepreist) → <strong>EUR/USD Aufwärtsimpuls ↑</strong>.</li>
+            </ul>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">3. Overnight-Anker &amp; 3M–2Y Short-End-Kurve</div>
+            <p><strong>SOFR &amp; EFFR</strong> zeigen den realen US-Geldmarkt im Vergleich zur EZB-Einlagenfazilität (<strong>DFR</strong>). Im Tab <strong>„3M–2Y Kurve“</strong> siehst du die gesamte Kurzfrist-Zinsdifferenz: <strong>Weitet sich der negative Spread aus</strong>, dominiert der USD; <strong>engt er sich ein</strong>, stützt das EUR/USD.</p>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">4. Konkrete Nutzung im Setup</div>
+            <p>Nutze den Zinspfad als <strong>Richtungs-Kompass</strong> (fließt direkt in die Konfluenz-Ampel <strong>Zinspfad/2Y</strong> ein): Handle bevorzugt Setups <strong>in Richtung des relativen 5T-Repricings</strong> — besonders nach CPI-, NFP-, Fed- oder EZB-Releases, wenn der Zinsmarkt schlagartig neu einpreist.</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="rp-summary" class="rp-summary-line">Lade Live-Zinspfade (CME Fed Funds Futures, EZB OIS, NY Fed SOFR &amp; 3M–2Y Kurve)…</div>
+
+      <div id="rp-kpi-grid" class="rp-kpi-grid"></div>
+
+      <!-- Aufklappbarer 6-Tage-Verlauf der 4 Zinspfad-Kennzahlen -->
+      <div id="rp-history-box" class="stfv-info-box hidden" role="region" aria-label="6-Tage-Verlauf der kurzfristigen Zinserwartungen">
+        <div class="stfv-info-head">
+          <strong>6-Tage-Verlauf &middot; Fed 12M-Pfad, EZB 12M-Pfad, Netto-Pfad &amp; Overnight/1Y-Spread</strong>
+          <button type="button" id="btn-rp-history-close" class="btn btn-xs">Schließen ✕</button>
+        </div>
+        <div id="rp-history-summary" class="mono" style="font-size:11.5px; color:var(--text-muted); margin-bottom:10px; line-height:1.5;"></div>
+        <div id="rp-history-table" class="table-wrap"></div>
+      </div>
+
+      <div class="rp-main-grid">
+        <div class="rp-box">
+          <div class="rp-box-head">
+            <strong style="font-size:12.5px;">Eingepreister 12M-Zinspfad (%) · Fed vs. EZB</strong>
+            <div class="chart-legend mono" style="font-size:10.5px;">
+              <span><i class="legend-dot" style="background:var(--usd);"></i>Fed ZQ-Futures</span>
+              <span><i class="legend-dot" style="background:var(--eur);"></i>EZB OIS</span>
+              <span><i class="legend-dot" style="background:var(--text-muted); opacity:0.6;"></i>EZB vor 1W</span>
+            </div>
+          </div>
+          <div id="rp-path-svg" class="rp-svg-wrap"></div>
+        </div>
+
+        <div class="rp-box">
+          <div class="rp-box-head">
+            <strong id="rp-table-title" style="font-size:12.5px;">Meeting- &amp; Futures-Zinspfad (12M)</strong>
+            <div class="filter-group">
+              <button type="button" class="btn btn-xs btn-active rp-tab-btn" data-rptab="meetings">Zinspfad (Fed &amp; EZB)</button>
+              <button type="button" class="btn btn-xs rp-tab-btn" data-rptab="curve">3M–2Y Kurve</button>
+            </div>
+          </div>
+          <div id="rp-table-wrap" class="table-wrap" style="max-height:245px; overflow-y:auto;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EUR/USD Short-Term Fair Value (STFV · 90T-OLS Regressionsmodell) -->
+    <section id="stfv-panel" class="panel rp-panel" aria-label="EUR/USD Short-Term Fair Value Modell">
+      <div class="section-head">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h2 class="section-title">EUR/USD Short-Term Fair Value (STFV · 90T-OLS)</h2>
+            <button type="button" id="btn-stfv-info" class="info-icon-btn" aria-expanded="false" aria-controls="stfv-info-box" title="Erklärung anzeigen: Wie wird der Fair Value im Trading genutzt?">i</button>
+          </div>
+          <p class="section-sub">Theoretischer Kurzfrist-Wert aus rollierender 90-Tage-Regression (DE–US 2Y-Zinsspread, Euro Stoxx 50 / S&amp;P 500, Brent Rohöl &amp; VIX)</p>
+        </div>
+        <div class="filter-group">
+          <span id="stfv-val-pill" class="status-pill neutral"><span class="status-dot"></span>Berechne STFV…</span>
+          <span id="stfv-updated-badge" class="stance-chip mono">Stand: —</span>
+          <button type="button" id="btn-stfv-history" class="btn btn-xs" aria-expanded="false" aria-controls="stfv-history-box">6-Tage-Verlauf &#9662;</button>
+          <button type="button" id="btn-refresh-stfv" class="btn btn-xs">Fair Value aktualisieren</button>
+        </div>
+      </div>
+
+      <!-- Aufklappbare Info-Box (über Klick auf das "i") -->
+      <div id="stfv-info-box" class="stfv-info-box hidden" role="region" aria-label="Erklärung zur Nutzung des Short-Term Fair Value">
+        <div class="stfv-info-head">
+          <strong>Wie nutzt du den Short-Term Fair Value (STFV) im EUR/USD-Trading?</strong>
+          <button type="button" id="btn-stfv-info-close" class="btn btn-xs">Schließen ✕</button>
+        </div>
+        <div class="stfv-info-grid">
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">1. Was berechnet das Modell?</div>
+            <p>Über eine rollierende <strong>90-Tage-OLS-Regression</strong> berechnet das Modell täglich den fundamental gerechtfertigten EUR/USD-Kurs aus den 4 wichtigsten Kurzfrist-Treibern: <strong>DE–US 2Y-Zinsspread</strong>, <strong>Aktien-Relative-Stärke (Euro Stoxx / S&amp;P)</strong>, <strong>Brent Rohöl</strong> (Terms of Trade) und <strong>CBOE VIX</strong>.</p>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">2. So liest du den Z-Score (&sigma;)</div>
+            <ul>
+              <li><strong style="color:var(--strong);">Z &lt; &minus;1,5&sigma; (Unterbewertet):</strong> USD-Schub statistisch überdehnt → <strong>keinen Shorts mehr hinterherlaufen</strong>, stattdessen gezielt nach <strong>SSL-Sweeps / Long-Reversals</strong> suchen.</li>
+              <li><strong>&minus;1,0&sigma; bis +1,0&sigma; (Fair):</strong> Spot läuft im Einklang mit den Makro-Faktoren → Trend-Pullbacks in Richtung Konfluenz-Ampel handeln.</li>
+              <li><strong style="color:var(--weak);">Z &gt; +1,5&sigma; (Überbewertet):</strong> EUR/USD kurzfristig zu teuer → <strong>keine Longs chasen</strong>, auf <strong>BSL-Sweeps / Short-Reversals</strong> achten.</li>
+            </ul>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">3. Pflicht-Check: Modellgüte (R&sup2;)</div>
+            <ul>
+              <li><strong style="color:var(--strong);">R&sup2; &ge; 0,60 (Hoch):</strong> Modell erklärt den Kurs sehr stark → Abweichungen ernst nehmen.</li>
+              <li><strong style="color:var(--neutral);">R&sup2; 0,40–0,59 (Mittel):</strong> Als ergänzenden Filter nutzen.</li>
+              <li><strong style="color:var(--weak);">R&sup2; &lt; 0,40 (Niedrig):</strong> Sonderfaktoren/Politik dominieren → <strong>Chart-Technik priorisieren</strong>.</li>
+            </ul>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">4. Goldene Trading-Regel</div>
+            <p>Der Fair Value ist ein <strong>Übertreibungs- &amp; Risiko-Filter</strong>, niemals ein blindes Sofort-Einstiegssignal. Ein Paar kann bei Schocks mehrere Tage überdehnt bleiben — nutze ihn zur <strong>Setup-Auswahl &amp; Positionsgröße</strong> und warte immer auf den technischen Trigger im <strong>5M / 15M / 1H-Chart</strong> (Turtle Soup, FVG, SMT).</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="stfv-action-hint" class="rp-summary-line">Lade 90-Tage-Regressionsmodell…</div>
+
+      <div id="stfv-kpi-grid" class="rp-kpi-grid"></div>
+
+      <!-- Aufklappbarer 6-Tage-Verlauf der 4 STFV-Kennzahlen -->
+      <div id="stfv-history-box" class="stfv-info-box hidden" role="region" aria-label="6-Tage-Verlauf der Short-Term Fair Value Kennzahlen">
+        <div class="stfv-info-head">
+          <strong>6-Tage-Verlauf &middot; Fair Value (STFV), Abweichung, Z-Score &amp; Modellgüte (R&sup2;)</strong>
+          <button type="button" id="btn-stfv-history-close" class="btn btn-xs">Schließen ✕</button>
+        </div>
+        <div id="stfv-history-summary" class="mono" style="font-size:11.5px; color:var(--text-muted); margin-bottom:10px; line-height:1.5;"></div>
+        <div id="stfv-history-table" class="table-wrap"></div>
+      </div>
+
+      <div class="rp-main-grid">
+        <div class="rp-box">
+          <div class="rp-box-head">
+            <strong style="font-size:12.5px;">EUR/USD Spot vs. Short-Term Fair Value (65T · &plusmn;1,5&sigma;-Band)</strong>
+            <div class="chart-legend mono" style="font-size:10.5px;">
+              <span><i class="legend-dot" style="background:var(--text);"></i>Spot</span>
+              <span><i class="legend-dot" style="background:var(--accent);"></i>Fair Value</span>
+              <span><i class="legend-dot" style="background:var(--accent); opacity:0.25;"></i>&plusmn;1,5&sigma; Band</span>
+            </div>
+          </div>
+          <div id="stfv-chart-svg" class="rp-svg-wrap"></div>
+        </div>
+
+        <div class="rp-box">
+          <div class="rp-box-head">
+            <strong style="font-size:12.5px;">Treiber-Zerlegung (90T-OLS · Pips je +1&sigma;-Impuls)</strong>
+            <span id="stfv-meta-tag" class="mono" style="font-size:10.5px; color:var(--text-muted);">90 Handelstage</span>
+          </div>
+          <div id="stfv-drivers-list" class="stfv-drivers-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EUR/USD Trade-Cockpit: 7-Pillar Konfluenz-Ampel · Killzones · News-Schutzschild · DXY/GBP SMT-Divergenz -->
+    <section id="trade-cockpit" class="panel cockpit-panel" aria-label="EUR/USD Trade-Cockpit und Konfluenz-Ampel">
+      <div id="confluence-scorecard" class="scorecard-bar">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+          <span id="sc-readiness-pill" class="status-pill neutral"><span class="status-dot"></span>Berechne 7-Säulen-Konfluenz…</span>
+          <strong id="sc-sizing-hint" style="font-size:12.5px; color:var(--text);">—</strong>
+        </div>
+        <div id="sc-pillars-row" class="pillar-row mono"></div>
+      </div>
+
+      <div class="cockpit-3col">
+        <!-- 1. Live Session & Killzone Timer + Asia/London Liquidity -->
+        <div id="cockpit-session" class="cockpit-box">
+          <div class="sub-box-top">
+            <strong style="color:var(--text); font-size:12.5px;">Sessions &amp; Killzones (MEZ)</strong>
+            <span id="kz-clock" class="mono" style="font-weight:700; color:var(--text);">--:--:--</span>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span id="kz-active-pill" class="status-pill neutral"><span class="status-dot"></span>—</span>
+            <span id="kz-countdown" class="mono" style="font-size:11.5px; color:var(--text-secondary);">—</span>
+          </div>
+          <div id="kz-session-levels" class="mono" style="font-size:11px; color:var(--text-muted); display:flex; flex-wrap:wrap; gap:8px;">
+            Asia / London Levels werden aus 15M-Kerzen berechnet…
+          </div>
+        </div>
+
+        <!-- 2. ForexFactory High-Impact News-Schutzschild -->
+        <div id="cockpit-news-shield" class="cockpit-box">
+          <div class="sub-box-top">
+            <strong style="color:var(--text); font-size:12.5px;">News-Schutzschild (Red-Folder)</strong>
+            <span id="shield-pill" class="status-pill strong"><span class="status-dot"></span>Freie Fahrt</span>
+          </div>
+          <div id="shield-next-event" style="font-size:12.5px; font-weight:600; color:var(--text);">Prüfe ForexFactory High-Impact Events…</div>
+          <div id="shield-detail" class="mono" style="font-size:11px; color:var(--text-muted);">Warnung automatisch &lt; 60 Min. vor High-Impact EUR/USD News.</div>
+        </div>
+
+        <!-- 3. DXY & GBP/USD SMT-Divergenz (Smart Money Technique) -->
+        <div id="cockpit-smt" class="cockpit-box">
+          <div class="sub-box-top">
+            <strong style="color:var(--text); font-size:12.5px;">SMT-Divergenz (DXY &amp; GBP/USD)</strong>
+            <span id="smt-overall-pill" class="status-pill neutral"><span class="status-dot"></span>Scanne…</span>
+          </div>
+          <div id="smt-rows" style="display:flex; flex-direction:column; gap:5px;">
+            <div class="smt-mini-row mono"><span>DXY / GBP Referenzdaten werden geladen…</span></div>
+          </div>
+          <div id="smt-note" style="font-size:11px; color:var(--text-muted);">Prüft 15M &amp; 1H Swing-Divergenzen zwischen EUR/USD, DXY und GBP/USD.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Best-Of EUR/USD 3-Day Trading Briefing: Gestern · Heute · Morgen + FX-Desk Deep-Dive -->
+    <section id="bestof-briefing" class="panel bestof-panel" aria-label="Best-Of EUR/USD Tages-Briefing für Gestern, Heute und Morgen">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">EUR/USD Best-Of Briefing · Gestern · Heute · Morgen</h2>
+          <p class="section-sub">3-Tage-Überblick + tiefes FX-Desk Briefing: Konkrete Marktbedeutung (Trend vs. Momentum), kausale Treiber von heute &amp; gestern sowie Devil's-Advocate Risiko-Check</p>
+        </div>
+        <div class="filter-group">
+          <span id="bestof-date-range" class="stance-chip mono">—</span>
+          <button type="button" id="btn-bestof-deepdive" class="btn btn-xs btn-active" aria-expanded="true" aria-controls="bestof-deepdive">Desk Deep-Dive: An</button>
+        </div>
+      </div>
+
+      <div id="bestof-grid" class="bestof-3col">
+        <article class="bestof-card" id="bestof-yesterday">
+          <div style="color:var(--text-muted); font-size:12px;">Lade Rückblick (Gestern)…</div>
+        </article>
+        <article class="bestof-card today-card" id="bestof-today">
+          <div style="color:var(--text-muted); font-size:12px;">Lade Live-Briefing (Heute)…</div>
+        </article>
+        <article class="bestof-card" id="bestof-tomorrow">
+          <div style="color:var(--text-muted); font-size:12px;">Lade Vorschau (Morgen)…</div>
+        </article>
+      </div>
+
+      <!-- Institutional FX-Desk Deep-Dive Analysis (dynamically synthesized from all live feeds) -->
+      <div id="bestof-deepdive" class="bestof-deepdive" aria-label="Tiefes FX-Desk Briefing">
+        <div style="color:var(--text-muted); font-size:12px;">Erstelle institutionelles FX-Desk Deep-Dive Briefing…</div>
+      </div>
+    </section>
+
+    <!-- Live Multi-Timeframe Candlestick Analysis (Weekly · Daily · 4H · 1H · 15M) -->
+    <section class="section-bar" aria-label="Live Candlestick Multi-Timeframe Analyse">
+      <div>
+        <h2 class="section-heading">Live EUR/USD Candlestick-Analyse · Weekly · Daily · 4H · 1H · 15M · 5M</h2>
+        <p class="section-sub">Automatische Trend-, Struktur- (HH/HL vs. LH/LL), EMA 20/50-, RSI-, Kerzenmuster-, Session-Liquidity (Asia/London) &amp; Turtle-Soup-Analyse.</p>
+      </div>
+      <div class="filter-group">
+        <span id="mtf-updated-badge" class="stance-chip mono">Live-Feed…</span>
+        <button id="btn-refresh-candles" type="button" class="btn">Charts aktualisieren</button>
+      </div>
+    </section>
+
+    <section class="panel mtf-panel" aria-label="Multi-Timeframe Candlestick Matrix und Live Chart">
+      <div id="mtf-confluence" class="confluence-banner"></div>
+      <div id="mtf-cards" class="mtf-cards"></div>
+      <div class="candle-stage">
+        <div class="candle-stage-head">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+            <strong id="active-tf-title" style="font-size:13.5px; color:var(--text);">EUR/USD · 4H Live Candlesticks</strong>
+            <span id="active-tf-badge" class="status-pill neutral">—</span>
+          </div>
+          <div class="tv-btn-group">
+            <button id="tv-toggle-ema20" type="button" class="btn btn-xs btn-active">EMA 20</button>
+            <button id="tv-toggle-ema50" type="button" class="btn btn-xs btn-active">EMA 50</button>
+            <button id="tv-toggle-sr" type="button" class="btn btn-xs btn-active">Support / Res</button>
+            <button id="tv-toggle-ts" type="button" class="btn btn-xs btn-active">Turtle Soup / HTF Liq</button>
+            <button id="tv-toggle-ts-all" type="button" class="btn btn-xs" title="Zwischen den letzten 3 Liquidity Sweeps und allen historischen Sweeps umschalten">Sweeps: Letzte 3</button>
+            <span class="filter-sep"></span>
+            <button id="btn-ts-alarm" type="button" class="btn btn-xs btn-alarm-on" title="Akustischen &amp; visuellen Alarm bei HTF Liquidity Sweep umschalten">Alarm: Ein</button>
+            <button id="btn-ts-test" type="button" class="btn btn-xs" title="Alarm-Ton &amp; Hinweis testen">Test</button>
+            <span class="filter-sep"></span>
+            <button id="tv-zoom-in" type="button" class="btn btn-xs mono" title="Hineinzoomen">+</button>
+            <button id="tv-zoom-out" type="button" class="btn btn-xs mono" title="Herauszoomen">−</button>
+            <button id="tv-zoom-reset" type="button" class="btn btn-xs">Auto-Fit</button>
+          </div>
+        </div>
+        <div id="ts-strip" class="ts-strip">
+          <div id="ts-alert-banner" class="ts-alert-banner"></div>
+          <div id="ts-pools-row" class="ts-pools-row mono"></div>
+        </div>
+        <div class="chart-controls-bar">
+          <div id="tv-ohlc-bar" class="ohlc-live-bar mono">Fahre mit der Maus über eine Kerze für O / H / L / C…</div>
+          <div class="chart-hint-line">
+            <span>Ziehen = Bewegen · Mausrad = Zoomen · Preisachse ziehen = Skalieren</span>
+          </div>
+        </div>
+        <div id="tv-candle-chart" class="tv-chart-host"></div>
+        <div class="candle-readout">
+          <div id="active-tf-summary" style="flex:1; min-width:260px;">Lade Live-Kerzen…</div>
+          <div id="active-tf-levels" class="candle-levels mono"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EUR/USD Entry-Signale & Einstiegstipps (4H · 1H · 15M · 5M) -->
+    <section id="entry-signals-section" class="panel entry-signals-panel" aria-label="EUR/USD Einstiegstipps und Signale für 5M, 15M, 1H und 4H">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">EUR/USD Einstiegstipps &amp; Trade-Signale (4H · 1H · 15M · 5M)</h2>
+          <p class="section-sub">Kombiniert 4H/1H-Trendstruktur, Fair Value Gaps (FVG), EMA 20/50 Pullbacks, Turtle Soup Sweeps, Kerzen-Trigger &amp; SMT zu konkreten Einstiegszonen inkl. SL, TP &amp; 1-Klick-Übernahme in den Rechner</p>
+        </div>
+        <div class="filter-group">
+          <span id="es-master-pill" class="status-pill neutral"><span class="status-dot"></span>Analysiere 4H · 1H · 15M · 5M…</span>
+          <button id="btn-es-apply-master" type="button" class="btn btn-xs btn-primary">Bestes Setup in Rechner →</button>
+        </div>
+      </div>
+
+      <div id="es-master-plan" class="es-master-box">
+        <div style="color:var(--text-muted); font-size:12.5px;">Berechne Multi-Timeframe Einstiegstipps (4H · 1H · 15M · 5M)…</div>
+      </div>
+
+      <div id="es-cards-grid" class="es-cards-grid"></div>
+
+      <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">
+        Hinweis: Regelbasierte technische Auswertung (Trend, FVG, Liquidity Sweep, EMA-Pullback, RSI) als Entscheidungshilfe — keine Anlageberatung. Immer auf Kerzenschluss &amp; News-Schutzschild achten.
+      </div>
+    </section>
+
+    <!-- Execution & Setup-Journal: Live Position Size / R:R Calculator + 1-Click Setup-Journal -->
+    <section class="exec-journal-grid" aria-label="Positionsgrößen-Rechner und Setup-Journal">
+      <!-- Left: Position Size & R:R Calculator -->
+      <article id="risk-calc-card" class="panel panel-pad pulse-stack">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div>
+            <div class="eyebrow">Risk-Management &amp; Execution</div>
+            <h3 class="panel-title">Positionsgrößen- &amp; R:R-Rechner (EUR/USD)</h3>
+          </div>
+          <div class="tv-btn-group">
+            <button id="calc-dir-long" type="button" class="btn btn-xs">LONG</button>
+            <button id="calc-dir-short" type="button" class="btn btn-xs btn-active">SHORT</button>
+          </div>
+        </div>
+
+        <div class="calc-form-grid">
+          <div class="calc-field">
+            <label for="calc-balance">Kontogröße</label>
+            <input id="calc-balance" type="number" class="calc-input" value="10000" min="100" step="500" />
+          </div>
+          <div class="calc-field">
+            <label for="calc-ccy">Kontowährung</label>
+            <select id="calc-ccy" class="calc-input">
+              <option value="EUR" selected>EUR (€)</option>
+              <option value="USD">USD ($)</option>
+            </select>
+          </div>
+          <div class="calc-field">
+            <label for="calc-risk-pct">Risiko (%)</label>
+            <input id="calc-risk-pct" type="number" class="calc-input" value="1.0" min="0.1" max="10" step="0.1" />
+          </div>
+          <div class="calc-field">
+            <label for="calc-entry">Entry-Kurs</label>
+            <input id="calc-entry" type="number" class="calc-input" step="0.00005" />
+          </div>
+          <div class="calc-field">
+            <label for="calc-sl">Stop-Loss</label>
+            <input id="calc-sl" type="number" class="calc-input" step="0.00005" />
+          </div>
+          <div class="calc-field">
+            <label for="calc-tp">Take-Profit</label>
+            <input id="calc-tp" type="number" class="calc-input" step="0.00005" />
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <button data-risk="0.5" type="button" class="btn btn-xs calc-risk-chip">0.5%</button>
+          <button data-risk="1" type="button" class="btn btn-xs btn-active calc-risk-chip">1.0%</button>
+          <button data-risk="1.5" type="button" class="btn btn-xs calc-risk-chip">1.5%</button>
+          <button data-risk="2" type="button" class="btn btn-xs calc-risk-chip">2.0%</button>
+          <span class="filter-sep"></span>
+          <button id="btn-calc-sweep-sl" type="button" class="btn btn-xs" title="Entry auf Live-Spot und Stop-Loss hinter letztem Sweep / Swing + ATR setzen">1-Klick Sweep-SL + ATR</button>
+          <button id="btn-calc-htf-tp" type="button" class="btn btn-xs" title="Take-Profit auf nächsten gegenüberliegenden HTF-Liquidity-Pool (PDH/PDL/PWH/PWL) setzen">1-Klick HTF-Pool TP</button>
+        </div>
+
+        <div class="calc-out-grid mono">
+          <div class="calc-kpi"><span>Positionsgröße</span><strong id="calc-out-lots">— Lots</strong></div>
+          <div class="calc-kpi"><span>Risiko (€/$)</span><strong id="calc-out-risk" style="color:var(--weak);">—</strong></div>
+          <div class="calc-kpi"><span>SL / TP (Pips)</span><strong id="calc-out-pips">—</strong></div>
+          <div class="calc-kpi"><span>R:R / Pot. Gewinn</span><strong id="calc-out-rr" style="color:var(--strong);">—</strong></div>
+        </div>
+        <div id="calc-note" style="font-size:11px; color:var(--text-muted);">1 Standard-Lot EUR/USD = 100.000 Einheiten (~10 $/Pip).</div>
+      </article>
+
+      <!-- Right: 1-Click Setup-Journal (localStorage) -->
+      <article id="journal-card" class="panel panel-pad pulse-stack">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div>
+            <div class="eyebrow">Performance-Tracking (Lokal im Browser)</div>
+            <h3 class="panel-title">1-Klick EUR/USD Setup-Journal</h3>
+          </div>
+          <div class="tv-btn-group">
+            <button id="btn-journal-csv" type="button" class="btn btn-xs">CSV Export</button>
+            <button id="btn-journal-clear" type="button" class="btn btn-xs" title="Alle Einträge löschen">Leeren</button>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <input id="journal-note-input" type="text" class="calc-input" style="flex:1; min-width:180px; font-family:var(--font-sans);" placeholder="Notiz (z. B. PDH Sweep + Bearish SMT in London Killzone)…" />
+          <button id="btn-log-setup" type="button" class="btn btn-primary">Aktuelles Setup loggen</button>
+        </div>
+
+        <div id="journal-stats" class="journal-stats mono">
+          <span>Trades: <strong>0</strong></span>
+          <span>Winrate: <strong>—</strong></span>
+          <span>Netto-R: <strong>0.0 R</strong></span>
+        </div>
+
+        <div class="journal-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Zeit / Session</th>
+                <th>Setup &amp; Konfluenz</th>
+                <th class="num">Lots / R:R</th>
+                <th class="num">Ergebnis</th>
+              </tr>
+            </thead>
+            <tbody id="journal-tbody">
+              <tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:16px;">Noch keine Setups geloggt — klicke oben auf „Aktuelles Setup loggen“.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- 6-Month Historical Trends: CPI · NFP · GDP (EUR & USD) -->
+    <section class="section-bar" aria-label="Verlauf letzte 6 Monate">
+      <div>
+        <h2 class="section-heading">Verlauf der letzten 6 Monate · CPI · NFP · GDP (EUR vs. USD)</h2>
+        <p class="section-sub">Historische Dynamik von Inflation, Arbeitsmarkt und Wirtschaftswachstum — automatisch aktualisiert aus FRED &amp; Eurostat.</p>
+      </div>
+    </section>
+
+    <section class="history-grid" aria-label="Historische Makro-Charts">
+      <!-- CPI Chart -->
+      <article class="panel chart-card">
+        <div class="chart-head">
+          <div>
+            <h3>CPI / Inflation (6 Monate)</h3>
+            <div class="chart-sub" id="cpi-chart-sub">EUR HVPI YoY vs. USD Core PCE YoY (%)</div>
+          </div>
+          <div class="chart-toggle" role="group" aria-label="CPI Modus">
+            <button id="cpi-mode-yoy" type="button" class="active">YoY %</button>
+            <button id="cpi-mode-mom" type="button">US MoM</button>
+          </div>
+        </div>
+        <div class="chart-legend" id="cpi-legend"></div>
+        <div class="chart-svg-wrap" id="chart-cpi"></div>
+        <div class="chart-footer" id="cpi-footer"></div>
+      </article>
+
+      <!-- NFP / Labor Chart -->
+      <article class="panel chart-card">
+        <div class="chart-head">
+          <div>
+            <h3>NFP &amp; Arbeitsmarkt (6 Monate)</h3>
+            <div class="chart-sub" id="nfp-chart-sub">US Non-Farm Payrolls (Tsd. Stellen)</div>
+          </div>
+          <div class="chart-toggle" role="group" aria-label="Arbeitsmarkt Modus">
+            <button id="nfp-mode-nfp" type="button" class="active">NFP</button>
+            <button id="nfp-mode-unemp" type="button">EUR/USD %</button>
+          </div>
+        </div>
+        <div class="chart-legend" id="nfp-legend"></div>
+        <div class="chart-svg-wrap" id="chart-nfp"></div>
+        <div class="chart-footer" id="nfp-footer"></div>
+      </article>
+
+      <!-- GDP Chart -->
+      <article class="panel chart-card">
+        <div class="chart-head">
+          <div>
+            <h3>GDP / BIP (6 Quartale)</h3>
+            <div class="chart-sub">EUR BIP QoQ (%) vs. USD BIP QoQ ann. (%)</div>
+          </div>
+          <span class="stance-chip mono">QoQ</span>
+        </div>
+        <div class="chart-legend" id="gdp-legend"></div>
+        <div class="chart-svg-wrap" id="chart-gdp"></div>
+        <div class="chart-footer" id="gdp-footer"></div>
+      </article>
+    </section>
+
+    <!-- Market Pulse: 1) Yield Spreads & VIX  |  2) Leading Indicators (PMI, Jobless Claims, COT) -->
+    <section class="section-bar" aria-label="Anleihe-Spreads, Risk-Sentiment und Frühindikatoren">
+      <div>
+        <h2 class="section-heading">Anleihe-Spreads, VIX &amp; Frühindikatoren (PMI · Claims · COT)</h2>
+        <p class="section-sub">Tägliche Zinserwartungs-Spreads, Risk-On/Risk-Off-Stimmung, Einkaufsmanagerindizes und institutionelle EUR-Positionierung.</p>
+      </div>
+    </section>
+
+    <section class="pulse-grid" aria-label="Yield Spreads, VIX und Frühindikatoren">
+      <!-- Card 1: DE vs US 2Y/10Y Yield Spreads + VIX -->
+      <article class="panel panel-pad pulse-stack">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div>
+            <div class="eyebrow">Anleihemärkte &amp; Risk-Sentiment</div>
+            <h3 class="panel-title">DE vs. US Yield Spreads (2Y / 10Y) &amp; VIX</h3>
+          </div>
+          <span id="yield-asof" class="stance-chip mono">—</span>
+        </div>
+
+        <div class="yield-grid" id="yield-spreads-box"></div>
+        <div class="sub-box" id="vix-box"></div>
+      </article>
+
+      <!-- Card 2: Leading Indicators (PMI + US Jobless Claims + CFTC COT EUR) -->
+      <article class="panel panel-pad pulse-stack">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div>
+            <div class="eyebrow">Frühindikatoren &amp; Positionierung</div>
+            <h3 class="panel-title">PMI · US Jobless Claims · CFTC COT (EUR)</h3>
+          </div>
+          <span id="pmi-period-badge" class="stance-chip mono">Nov 2026</span>
+        </div>
+
+        <div class="sub-box" id="pmi-box"></div>
+        <div class="sub-box" id="claims-box"></div>
+        <div class="sub-box" id="cot-box"></div>
+      </article>
+    </section>
+
+    <!-- Main Section: Strength List EUR & USD -->
+    <section class="section-bar" aria-label="Kennzahlen-Filter">
+      <div>
+        <h2 class="section-heading">Währungsstärke-Liste · Alle EUR &amp; USD Kennzahlen</h2>
+        <p class="section-sub">Automatische Einstufung in <strong>Stark / Neutral / Schwach</strong> aus Leitzins, Zinswahrscheinlichkeit, GDP, CPI, PCE/PCI, PPI, Arbeitslosenrate &amp; NFP.</p>
+      </div>
+      <div class="filter-group">
+        <button data-ccy="ALL" class="btn btn-active filter-ccy">Alle</button>
+        <button data-ccy="EUR" class="btn filter-ccy">Nur EUR</button>
+        <button data-ccy="USD" class="btn filter-ccy">Nur USD</button>
+        <span class="filter-sep"></span>
+        <button data-sig="ALL" class="btn btn-active filter-sig">Alle Status</button>
+        <button data-sig="STRONG" class="btn filter-sig">Nur Stark</button>
+        <button data-sig="WEAK" class="btn filter-sig">Nur Schwach</button>
+      </div>
+    </section>
+
+    <section id="dual-tables" class="dual-grid">
+      <!-- EUR Table -->
+      <article id="eur-table-card" class="panel">
+        <div class="table-card-head">
+          <div class="table-card-title">
+            <span class="ccy-tag mono">EUR</span>
+            <h3>Eurozone / EZB Indikatoren</h3>
+          </div>
+          <span id="eur-table-badge" class="mono" style="font-size:12px; font-weight:700;">—</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kennzahl</th>
+                <th class="num">Aktuell</th>
+                <th class="num">Prognose</th>
+                <th class="num">Vorher</th>
+                <th class="num">Währung</th>
+              </tr>
+            </thead>
+            <tbody id="eur-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- USD Table -->
+      <article id="usd-table-card" class="panel">
+        <div class="table-card-head">
+          <div class="table-card-title">
+            <span class="ccy-tag mono">USD</span>
+            <h3>USA / Federal Reserve Indikatoren</h3>
+          </div>
+          <span id="usd-table-badge" class="mono" style="font-size:12px; font-weight:700;">—</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kennzahl</th>
+                <th class="num">Aktuell</th>
+                <th class="num">Prognose</th>
+                <th class="num">Vorher</th>
+                <th class="num">Währung</th>
+              </tr>
+            </thead>
+            <tbody id="usd-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- Category Breakdown -->
+    <section class="cat-grid" id="category-grid" aria-label="Makro-Kategorien im Direktvergleich"></section>
+
+    <!-- EUR/USD Live News & Directional Bias Tracker -->
+    <section id="eurusd-news-tracker" class="panel news-tracker-panel" aria-label="EUR/USD Live News und Bias Tracker">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">EUR/USD Live News &amp; Bias Tracker</h2>
+          <p class="section-sub">Filtert aktuelle EUR/USD-, EZB- &amp; Fed-Schlagzeilen (ForexLive, Investing.com, FX-News) und bewertet, in welche Richtung die News EUR/USD drücken</p>
+        </div>
+        <div class="filter-group">
+          <span id="nt-overall-pill" class="status-pill neutral"><span class="status-dot"></span>Analysiere Newsflow…</span>
+          <button data-ntfilter="ALL" type="button" class="btn btn-xs btn-active nt-filter-btn">Alle</button>
+          <button data-ntfilter="BULLISH" type="button" class="btn btn-xs nt-filter-btn">Bullish ↑</button>
+          <button data-ntfilter="BEARISH" type="button" class="btn btn-xs nt-filter-btn">Bearish ↓</button>
+          <button data-ntfilter="HIGH" type="button" class="btn btn-xs nt-filter-btn">High Impact</button>
+          <span class="filter-sep"></span>
+          <span id="nt-updated-badge" class="mono" style="font-size:11.5px; color:var(--text-muted);">—</span>
+          <button id="btn-refresh-news" type="button" class="btn btn-xs">News aktualisieren</button>
+        </div>
+      </div>
+
+      <div class="nt-summary-box">
+        <div class="nt-summary-top">
+          <div id="nt-summary-text" style="color:var(--text-secondary);">Lade aktuelle EUR/USD-Nachrichten…</div>
+          <div id="nt-counts-line" class="mono" style="font-size:11.5px; color:var(--text-muted);">—</div>
+        </div>
+        <div class="nt-split-track" aria-hidden="true">
+          <div id="nt-bar-bull" class="nt-split-bull" style="width:33%;"></div>
+          <div id="nt-bar-neut" class="nt-split-neut" style="width:34%;"></div>
+          <div id="nt-bar-bear" class="nt-split-bear" style="width:33%;"></div>
+        </div>
+      </div>
+
+      <div id="news-tracker-grid" class="nt-grid">
+        <div style="color:var(--text-muted); font-size:12.5px; padding:12px;">Lade EUR/USD News &amp; Bias-Bewertung…</div>
+      </div>
+    </section>
+
+    <!-- Institutional Bank Reports & Currency Impact Consensus -->
+    <section id="bank-reports-section" class="panel news-tracker-panel" aria-label="Institutionelle Bankreports und Währungs-Impact">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Bankreports &amp; Währungs-Impact (EUR / USD)</h2>
+          <p class="section-sub">Aktuelle FX-Research-Einschätzungen großer Investmentbanken (Goldman Sachs, J.P. Morgan, BofA, ING, UBS, HSBC, Commerzbank, Danske, Scotiabank) inkl. Kursziel &amp; Auswirkung auf EUR und USD</p>
+        </div>
+        <div class="filter-group">
+          <span id="br-consensus-pill" class="status-pill neutral"><span class="status-dot"></span>Lade Banken-Konsens…</span>
+          <span id="br-avg-target" class="ccy-tag mono hidden" style="font-size:11.5px;">Ø Ziel: —</span>
+          <button data-brfilter="ALL" type="button" class="btn btn-xs btn-active br-filter-btn">Alle</button>
+          <button data-brfilter="BULLISH" type="button" class="btn btn-xs br-filter-btn">EUR/USD ↑</button>
+          <button data-brfilter="BEARISH" type="button" class="btn btn-xs br-filter-btn">EUR/USD ↓</button>
+          <button data-brfilter="NEUTRAL" type="button" class="btn btn-xs br-filter-btn">Range</button>
+          <span class="filter-sep"></span>
+          <span id="br-updated-badge" class="mono" style="font-size:11.5px; color:var(--text-muted);">—</span>
+          <button id="btn-refresh-banks" type="button" class="btn btn-xs">Bankreports aktualisieren</button>
+        </div>
+      </div>
+
+      <div class="nt-summary-box">
+        <div class="nt-summary-top">
+          <div id="br-summary-text" style="color:var(--text-secondary);">Lade aktuelle Bank-Research-Berichte…</div>
+          <div id="br-counts-line" class="mono" style="font-size:11.5px; color:var(--text-muted);">—</div>
+        </div>
+        <div class="nt-split-track" aria-hidden="true">
+          <div id="br-bar-bull" class="nt-split-bull" style="width:33%;"></div>
+          <div id="br-bar-neut" class="nt-split-neut" style="width:34%;"></div>
+          <div id="br-bar-bear" class="nt-split-bear" style="width:33%;"></div>
+        </div>
+      </div>
+
+      <div class="scanner-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Bank / Datum</th>
+              <th>Report &amp; Kernaussage</th>
+              <th class="num">EUR/USD Ziel</th>
+              <th>Währungs-Impact</th>
+              <th class="num">EUR/USD Bias</th>
+            </tr>
+          </thead>
+          <tbody id="bank-reports-tbody">
+            <tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:20px;">Lade aktuelle Bankreports…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Lower Row: Live ForexFactory Calendar + Official Fed/ECB RSS News -->
+    <section class="lower-grid" aria-label="ForexFactory Kalender und Zentralbank-News">
+      <!-- ForexFactory Calendar -->
+      <article class="panel">
+        <div class="table-card-head">
+          <div class="table-card-title">
+            <h3>ForexFactory Live-Wirtschaftskalender (Diese Woche · MEZ)</h3>
+            <span id="cal-status-count" class="mono" style="font-size:11px; color:var(--text-muted);">—</span>
+          </div>
+          <div class="filter-group">
+            <select id="cal-time-filter" class="select-sm" aria-label="Zeitraum filtern">
+              <option value="ALL" selected>Alle (Vergangene markiert)</option>
+              <option value="UPCOMING">Nur kommende</option>
+              <option value="PAST">Nur vergangene</option>
+            </select>
+            <select id="cal-ccy" class="select-sm" aria-label="Währung filtern">
+              <option value="ALL">EUR &amp; USD</option>
+              <option value="EUR">Nur EUR</option>
+              <option value="USD">Nur USD</option>
+            </select>
+            <select id="cal-impact" class="select-sm" aria-label="Impact filtern">
+              <option value="ALL">Alle Impacts</option>
+              <option value="High">High Impact</option>
+              <option value="Medium" selected>Medium + High</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap cal-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Datum / MEZ</th>
+                <th>Whrg.</th>
+                <th>Impact</th>
+                <th>Event</th>
+                <th class="num">Actual</th>
+                <th class="num">Forecast</th>
+                <th class="num">Previous</th>
+              </tr>
+            </thead>
+            <tbody id="cal-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Live Fed & ECB News -->
+      <article class="panel">
+        <div class="table-card-head">
+          <div class="table-card-title">
+            <h3>Live Fed &amp; EZB Meldungen</h3>
+          </div>
+          <span style="font-size:11.5px; color:var(--text-muted);">Offizielle RSS-Feeds</span>
+        </div>
+        <div id="news-list" class="news-list"></div>
+      </article>
+    </section>
+
+    <!-- Collapsible Weighting & Live Source Health -->
+    <details class="settings-details">
+      <summary>
+        <span>Gewichtung anpassen &amp; Live-Datenquellen-Status</span>
+        <span id="sources-summary-count" class="mono" style="font-size:12px; color:var(--text-muted);">—</span>
+      </summary>
+      <div class="settings-body">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <strong style="font-size:13px;">Kategorie-Gewichtung</strong>
+            <span id="weight-sum" class="mono" style="font-size:12px; color:var(--text-muted);">100%</span>
+          </div>
+          <div id="weight-controls"></div>
+        </div>
+        <div>
+          <strong style="font-size:13px; display:block; margin-bottom:10px;">Verbundene Live-Datenquellen</strong>
+          <div id="sources-list" class="source-grid"></div>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:12px; line-height:1.5;">
+            Das Backend aktualisiert ForexFactory, EZB Data Portal, FRED, Eurostat, FedWatch-Odds und Fed/EZB-RSS automatisch alle 10 Minuten im Hintergrund.
+          </p>
+        </div>
+      </div>
+    </details>
+
+    <!-- Standalone Export Modal -->
+    <div id="export-modal" class="hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:999; display:flex; align-items:center; justify-content:center; padding:16px;">
+      <div class="panel panel-pad" style="max-width:680px; width:100%; max-height:90vh; overflow:auto; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+          <h3 style="margin:0; font-size:16px;">Standalone-Page für deinen Browser / GitHub Pages</h3>
+          <button id="btn-close-export" type="button" class="btn">Schließen</button>
+        </div>
+        <p style="margin:0; font-size:12.5px; color:var(--text-secondary); line-height:1.5;">
+          Kopiere den kompletten Code mit 1 Klick und füge ihn entweder lokal in eine Datei <strong>eurusd.html</strong> ein (Doppelklick öffnet im Browser) oder direkt auf GitHub Pages:
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button id="btn-copy-html" type="button" class="btn btn-primary">Kompletten HTML-Code kopieren</button>
+          <a href="https://github.com/thevmair/eurusd-dashboard/edit/main/index.html" target="_blank" rel="noopener noreferrer" class="btn">1. Auf GitHub aktualisieren (index.html)</a>
+          <a href="https://thevmair.github.io/eurusd-dashboard/" target="_blank" rel="noopener noreferrer" class="btn">2. Live-Seite öffnen</a>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; padding-top:6px; border-top:1px solid var(--border-subtle);">
+          <button id="btn-copy-gh-setup" type="button" class="btn btn-download">Auto-Update Setup kopieren (setup_repo.py)</button>
+          <a href="https://github.com/thevmair/eurusd-dashboard/new/main?filename=setup_repo.py" target="_blank" rel="noopener noreferrer" class="btn">Auf GitHub einfügen (setup_repo.py)</a>
+        </div>
+        <div id="copy-status" style="font-size:12px; color:var(--strong); min-height:18px;"></div>
+        <textarea id="export-textarea" readonly rows="8" style="width:100%; font-family:var(--font-mono); font-size:11px; background:var(--bg); color:var(--text-secondary); border:1px solid var(--border); border-radius:6px; padding:8px;"></textarea>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

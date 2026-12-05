@@ -1,0 +1,36 @@
+name: Update EUR/USD Macro Data
+
+on:
+  schedule:
+    # Jeden Werktag (Mo-Fr) 5x täglich: 06:00, 10:00, 14:00, 18:00, 22:00 MEZ
+    - cron: "0 5,9,13,17,21 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch live EUR/USD macro data and rebuild data.json & index.html
+        run: |
+          python3 build_standalone.py --live
+          cp docs/data.json data.json
+          cp docs/index.html index.html
+
+      - name: Commit and push updated data
+        run: |
+          git config user.name "EURUSD Macro Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data.json index.html docs/data.json docs/index.html
+          git diff --staged --quiet || git commit -m "Auto-update live EUR/USD macro data & rate probabilities"
+          git push

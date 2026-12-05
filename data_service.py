@@ -1,0 +1,2957 @@
+#!/usr/bin/env python3
+"""
+Parallel Live Data Service for the EUR/USD Macro & Currency Strength Web App.
+Fetches live data concurrently from:
+  - ForexFactory Weekly Economic Calendar JSON (EUR & USD)
+  - ECB Data Portal REST API (DFR, MRR, MLFR, EUR/USD Reference Rate)
+  - Eurostat Dissemination API (Eurozone Q3 GDP QoQ, Industrial PPI)
+  - FRED Public CSV Feeds (Fed Funds Target Range, Effective Rate, US GDP, CPI, Core PCE, Unemployment, NFP)
+  - CentralBankWatch / ECB-Watch (Market-implied rate hike/hold/cut odds)
+  - Federal Reserve & ECB Official Press Release RSS Feeds
+"""
+
+from __future__ import annotations
+
+import csv
+import html
+import io
+import json
+import math
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from typing import Any
+
+CACHE_PATH = Path(__file__).resolve().parent / ".live_cache.json"
+
+USER_AGENT = "Mozilla/5.0 (compatible; EURUSD-Macro-App/1.0)"
+TIMEOUT_SEC = 10
+
+FF_CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+FRED_CSV_BASE = "https://fred.stlouisfed.org/graph/fredgraph.csv?id="
+ECB_API_BASE = "https://data-api.ecb.europa.eu/service/data/"
+EUROSTAT_BASE = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
+FED_RSS_URL = "https://www.federalreserve.gov/feeds/press_monetary.xml"
+ECB_RSS_URL = "https://www.ecb.europa.eu/rss/press.html"
+CBW_FED_URL = "https://centralbank.watch/federal-reserve/"
+CBW_ECB_URL = "https://centralbank.watch/european-central-bank/"
+FOREXLIVE_RSS_URL = "https://www.forexlive.com/feed/news"
+INVESTING_FX_RSS_URL = "https://www.investing.com/rss/news_1.rss"
+GNEWS_EURUSD_EN_URL = "https://news.google.com/rss/search?q=EUR%2FUSD+OR+ECB+OR+%22Federal+Reserve%22+euro+dollar+when:2d&hl=en-US&gl=US&ceid=US:en"
+GNEWS_EURUSD_DE_URL = "https://news.google.com/rss/search?q=EUR%2FUSD+OR+EZB+OR+Fed+Euro+Dollar+when:3d&hl=de&gl=DE&ceid=DE:de"
+BANK_REPORT_RSS_1 = (
+    "https://news.google.com/rss/search?q="
+    + urllib.parse.quote('("Goldman Sachs" OR "J.P. Morgan" OR "JP Morgan" OR "Deutsche Bank" OR "Commerzbank" OR "Danske Bank" OR "ING" OR "Rabobank" OR "MUFG" OR "Nordea") ("EUR/USD" OR "Euro" OR "US Dollar" OR "ECB") when:21d')
+    + "&hl=en-US&gl=US&ceid=US:en"
+)
+BANK_REPORT_RSS_2 = (
+    "https://news.google.com/rss/search?q="
+    + urllib.parse.quote('("Bank of America" OR "BofA" OR "Morgan Stanley" OR "Citibank" OR "Citi" OR "Barclays" OR "UBS" OR "HSBC" OR "SocGen" OR "Credit Agricole" OR "Scotiabank" OR "TD Securities" OR "Wells Fargo" OR "Nomura") ("EUR/USD" OR "Euro" OR "US Dollar") when:21d')
+    + "&hl=en-US&gl=US&ceid=US:en"
+)
+ING_THINK_RSS_URL = "https://think.ing.com/rss/"
+
+
+def http_get_text(url: str, timeout: int = TIMEOUT_SEC) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read().decode("utf-8", errors="replace")
+
+
+def fetch_fred_series(series_id: str, last_n: int = 15) -> list[tuple[str, float]]:
+    text = http_get_text(f"{FRED_CSV_BASE}{series_id}")
+    rows: list[tuple[str, float]] = []
+    reader = csv.reader(io.StringIO(text))
+    next(reader, None)
+    for row in reader:
+        if len(row) >= 2 and row[1] not in ("", "."):
+            try:
+                rows.append((row[0], float(row[1])))
+            except ValueError:
+                continue
+    return rows[-last_n:]
+
+
+def fetch_ecb_series(flow_ref: str, key: str, last_n: int = 4) -> list[tuple[str, float]]:
+    url = f"{ECB_API_BASE}{flow_ref}/{key}?format=csvdata&lastNObservations={last_n}"
+    text = http_get_text(url)
+    rows: list[tuple[str, float]] = []
+    reader = csv.DictReader(io.StringIO(text))
+    for r in reader:
+        tp = r.get("TIME_PERIOD")
+        val = r.get("OBS_VALUE")
+        if tp and val not in (None, ""):
+            try:
+                rows.append((tp, float(val)))
+            except ValueError:
+                continue
+    return rows
+
+
+def fetch_ecb_yield_curve_batch(last_n: int = 95) -> dict[str, list[tuple[str, float]]]:
+    """Fetches ECB AAA Eurozone 3M, 6M, 1Y, 2Y & 10Y yields in ONE single HTTP call (avoids burst rate limits)."""
+    url = f"{ECB_API_BASE}YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_3M+SR_6M+SR_1Y+SR_2Y+SR_10Y?format=csvdata&lastNObservations={last_n}"
+    text = ""
+    for _ in range(2):
+        try:
+            text = http_get_text(url, timeout=14)
+            if text:
+                break
+        except Exception:
+            continue
+    if not text:
+        return {}
+    key_map = {
+        "SR_3M": "eur3m",
+        "SR_6M": "eur6m",
+        "SR_1Y": "eur1y",
+        "SR_2Y": "eur2y",
+        "SR_10Y": "eur10y",
+    }
+    buckets: dict[str, list[tuple[str, float]]] = {v: [] for v in key_map.values()}
+    for r in csv.DictReader(io.StringIO(text)):
+        dt = r.get("DATA_TYPE_FM") or ""
+        tp = r.get("TIME_PERIOD") or ""
+        val = r.get("OBS_VALUE")
+        mapped = key_map.get(dt)
+        if mapped and tp and val not in (None, ""):
+            try:
+                buckets[mapped].append((tp, float(val)))
+            except ValueError:
+                continue
+    out: dict[str, list[tuple[str, float]]] = {}
+    for k, arr in buckets.items():
+        arr.sort(key=lambda x: x[0])
+        if arr:
+            out[k] = arr[-last_n:]
+    return out
+
+
+def fetch_eurostat_latest(query: str) -> list[tuple[str, float]]:
+    raw = json.loads(http_get_text(f"{EUROSTAT_BASE}{query}"))
+    values = raw.get("value") or {}
+    time_dim = raw.get("dimension", {}).get("time", {}).get("category", {}).get("index", {})
+    if not values or not time_dim:
+        return []
+    # Map index position -> period label
+    idx_to_period = {int(v): k for k, v in time_dim.items()}
+    pairs: list[tuple[str, float]] = []
+    for k_str, val in values.items():
+        idx = int(k_str)
+        if idx in idx_to_period and val is not None:
+            pairs.append((idx_to_period[idx], float(val)))
+    pairs.sort(key=lambda x: x[0])
+    return pairs
+
+
+def fetch_bls_us_macro() -> dict[str, list[tuple[str, float]]]:
+    """Fetches official U.S. Bureau of Labor Statistics (BLS Public API v1) NFP, UNRATE & CPI-U series."""
+    yr = datetime.now().year
+    payload = json.dumps({
+        "seriesid": ["CES0000000001", "LNS14000000", "CUSR0000SA0"],
+        "startyear": str(yr - 1),
+        "endyear": str(yr),
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.bls.gov/publicAPI/v1/timeseries/data/",
+        data=payload,
+        headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        raw = json.loads(resp.read().decode("utf-8", errors="replace"))
+    if raw.get("status") != "REQUEST_SUCCEEDED":
+        return {}
+    id_map = {
+        "CES0000000001": "bls_payems",
+        "LNS14000000": "bls_unrate",
+        "CUSR0000SA0": "bls_cpi",
+    }
+    out: dict[str, list[tuple[str, float]]] = {}
+    for s in (raw.get("Results") or {}).get("series") or []:
+        key = id_map.get(s.get("seriesID") or "")
+        if not key:
+            continue
+        pts: list[tuple[str, float]] = []
+        for row in s.get("data") or []:
+            p = str(row.get("period") or "")
+            if not p.startswith("M") or p == "M13":
+                continue
+            try:
+                pts.append((f"{row['year']}-{p[1:]}", float(row["value"])))
+            except (KeyError, ValueError, TypeError):
+                continue
+        pts.sort(key=lambda x: x[0])
+        if pts:
+            out[key] = pts[-18:]
+    return out
+
+
+MYFXBOOK_CAL_RSS_URL = "https://www.myfxbook.com/rss/forex-economic-calendar-events"
+
+
+def _norm_cal_key(title: str) -> str:
+    """Normalizes economic calendar titles across ForexFactory and Myfxbook for matching."""
+    t = html.unescape(title or "").lower()
+    # Strip country prefixes used by Myfxbook
+    for pfx in ("united states ", "euro area ", "eurozone ", "germany ", "german ", "france ", "french ", "italy ", "italian ", "spain ", "spanish "):
+        if t.startswith(pfx):
+            t = t[len(pfx):]
+    # Canonicalize common aliases
+    repl = [
+        ("initial jobless claims", "unemployment claims"),
+        ("continuing jobless claims", "continuing claims"),
+        ("jobless claims", "unemployment claims"),
+        ("challenger job cuts", "challenger job cuts"),
+        ("factory orders mom", "factory orders"),
+        ("factory orders m/m", "factory orders"),
+        ("ppi mom", "ppi"),
+        ("ppi m/m", "ppi"),
+        ("cpi mom", "cpi"),
+        ("cpi m/m", "cpi"),
+        ("core cpi mom", "core cpi"),
+        ("core cpi m/m", "core cpi"),
+        ("retail sales mom", "retail sales"),
+        ("retail sales m/m", "retail sales"),
+        ("non farm payrolls", "non-farm employment change"),
+        ("nonfarm payrolls", "non-farm employment change"),
+        ("s&p global services pmi final", "final services pmi"),
+        ("s&p global manufacturing pmi final", "final manufacturing pmi"),
+        ("ism services prices", "ism services prices"),
+        ("ism manufacturing prices", "ism manufacturing prices"),
+    ]
+    t = re.sub(r"\s+", " ", t).strip()
+    for a, b in repl:
+        if t == a or t.startswith(a + " "):
+            t = b
+            break
+    t = re.sub(r"\b(m/m|y/y|q/q|mom|yoy|qoq|final|flash|preliminary|prelim)\b", "", t)
+    t = re.sub(r"[^a-z0-9]+", " ", t).strip()
+    return t
+
+
+def fetch_myfxbook_calendar_actuals() -> list[dict[str, Any]]:
+    """Fetches real published Actual/Consensus/Previous calendar releases from Myfxbook RSS."""
+    xml_text = http_get_text(MYFXBOOK_CAL_RSS_URL, timeout=10)
+    root = ET.fromstring(xml_text)
+    out: list[dict[str, Any]] = []
+    for item in root.iter():
+        if not item.tag.endswith("item"):
+            continue
+        title = html.unescape((item.findtext("title") or "").strip())
+        pub = (item.findtext("pubDate") or "").strip()
+        desc = html.unescape(item.findtext("description") or "")
+        low_t = title.lower()
+        ccy = ""
+        if low_t.startswith("united states "):
+            ccy = "USD"
+        elif any(low_t.startswith(p) for p in ("euro area ", "eurozone ", "germany ", "france ", "italy ", "spain ")):
+            ccy = "EUR"
+        if not ccy:
+            continue
+        # Parse HTML table data cells: [Time left, Impact icon, Previous, Consensus, Actual]
+        tds = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", m)).strip() for m in re.findall(r"<td[^>]*>(.*?)</td>", desc, re.S | re.I)]
+        if len(tds) < 5:
+            continue
+        prev_v = tds[-3]
+        cons_v = tds[-2]
+        act_v = tds[-1]
+        if not act_v or act_v in ("-", "—", "n/a"):
+            continue
+        try:
+            dt = parsedate_to_datetime(pub)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            dt_utc = dt.astimezone(timezone.utc)
+        except Exception:
+            continue
+        out.append({
+            "ccy": ccy,
+            "title": title,
+            "norm": _norm_cal_key(title),
+            "utcDate": dt_utc.strftime("%Y-%m-%d"),
+            "utcHour": dt_utc.hour,
+            "dtUtc": dt_utc,
+            "actual": act_v,
+            "forecast": cons_v or "—",
+            "previous": prev_v or "—",
+        })
+    return out
+
+
+def enrich_calendar_with_actuals(
+    events: list[dict[str, str]],
+    mfx_rows: list[dict[str, Any]],
+) -> list[dict[str, str]]:
+    """Enriches ForexFactory events (live or cached) with real published Actuals from Myfxbook RSS."""
+    cet_tz = timezone(timedelta(hours=1))
+    now_utc = datetime.now(timezone.utc)
+    day_names = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+    matched_mfx_idx: set[int] = set()
+    existing_keys: set[str] = set()
+    out: list[dict[str, str]] = []
+
+    for ev in events:
+        item = dict(ev)
+        ccy = (item.get("ccy") or "").upper()
+        title = item.get("title") or ""
+        sort_key = item.get("sortKey") or ""
+        dt_utc: datetime | None = None
+        try:
+            dt_utc = datetime.fromisoformat(sort_key.replace("Z", "+00:00")).astimezone(timezone.utc)
+        except Exception:
+            dt_utc = None
+
+        cur_act = (item.get("actual") or "").strip()
+        needs_actual = cur_act in ("", "Offen", "Vergangen", "—")
+        if needs_actual and dt_utc and mfx_rows:
+            ff_norm = _norm_cal_key(title)
+            ff_day = dt_utc.strftime("%Y-%m-%d")
+            low_ff = title.lower()
+            ff_is_yoy = ("y/y" in low_ff or "yoy" in low_ff)
+            ff_is_mom = ("m/m" in low_ff or "mom" in low_ff)
+            best_i = -1
+            for idx, mr in enumerate(mfx_rows):
+                if mr["ccy"] != ccy or mr["utcDate"] != ff_day:
+                    continue
+                if abs(mr["utcHour"] - dt_utc.hour) > 1:
+                    continue
+                low_mr = mr["title"].lower()
+                # Keep YoY vs MoM strictly separated (e.g., Euro Area PPI MoM 1.7% vs YoY 13.1%)
+                if ff_is_mom and ("yoy" in low_mr or "y/y" in low_mr):
+                    continue
+                if ff_is_yoy and ("mom" in low_mr or "m/m" in low_mr):
+                    continue
+                if mr["norm"] == ff_norm or (ff_norm and mr["norm"] and (ff_norm in mr["norm"] or mr["norm"] in ff_norm)):
+                    sub_kw = ("ism", "prices", "employment", "new orders", "business activity", "ex transportation", "4-week", "4 week")
+                    if any(bool(re.search(rf"\b{re.escape(k)}\b", low_mr)) != bool(re.search(rf"\b{re.escape(k)}\b", low_ff)) for k in sub_kw):
+                        continue
+                    nat_kw = ("spanish", "spain", "italian", "italy", "french", "france", "german", "germany")
+                    if any(bool(re.search(rf"\b{re.escape(k)}\b", low_mr)) != bool(re.search(rf"\b{re.escape(k)}\b", low_ff)) for k in nat_kw):
+                        continue
+                    best_i = idx
+                    break
+            if best_i >= 0:
+                matched_mfx_idx.add(best_i)
+                m_row = mfx_rows[best_i]
+                item["actual"] = m_row["actual"]
+                if (item.get("forecast") or "—") == "—" and m_row["forecast"] != "—":
+                    item["forecast"] = m_row["forecast"]
+                # Align previous unit if Actual is in K/M/B while FF previous was in % (e.g., Challenger Job Cuts)
+                if ("%" in str(item.get("previous") or "")) and ("%" not in str(m_row["actual"])) and m_row["previous"] != "—":
+                    item["previous"] = m_row["previous"]
+                    item["title"] = re.sub(r"\s+y/y$", "", item["title"], flags=re.I)
+
+        # Never leave past events labeled "Offen"
+        if (item.get("actual") or "").strip() in ("", "Offen"):
+            is_past = bool(dt_utc and dt_utc < now_utc)
+            is_speech = any(w in title.lower() for w in ("speaks", "speech", "press conference", "testifies", "meeting"))
+            item["actual"] = ("—" if is_speech else "Vergangen") if is_past else "Offen"
+
+        existing_keys.add(f"{ccy}|{(sort_key or '')[:10]}|{title.lower()}")
+        out.append(item)
+
+    # Inject key published US ISM sub-components (Employment, Prices, New Orders) if not already present
+    key_sub_titles = ("ism services employment", "ism services prices", "ism services new orders", "ism manufacturing employment", "ism manufacturing prices")
+    for idx, mr in enumerate(mfx_rows):
+        if idx in matched_mfx_idx:
+            continue
+        low_t = mr["title"].lower()
+        if any(k in low_t for k in key_sub_titles):
+            clean_t = re.sub(r"^United States\s+", "", mr["title"]).strip()
+            dedup_k = f"{mr['ccy']}|{mr['utcDate']}|{clean_t.lower()}"
+            if dedup_k in existing_keys:
+                continue
+            existing_keys.add(dedup_k)
+            cet = mr["dtUtc"].astimezone(cet_tz)
+            out.append({
+                "date": f"{day_names[cet.weekday()]} {cet.strftime('%d.%m')}",
+                "time": f"{cet.hour:02d}:{cet.minute:02d}",
+                "ccy": mr["ccy"],
+                "impact": "Medium",
+                "title": clean_t,
+                "actual": mr["actual"],
+                "forecast": mr["forecast"],
+                "previous": mr["previous"],
+                "sortKey": mr["dtUtc"].isoformat(),
+            })
+
+    out.sort(key=lambda x: x.get("sortKey") or "")
+    return out
+
+
+def fetch_forexfactory_calendar() -> list[dict[str, str]]:
+    raw = json.loads(http_get_text(FF_CALENDAR_URL))
+    cet_tz = timezone(timedelta(hours=1))
+    now_utc = datetime.now(timezone.utc)
+    day_names = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+    events: list[dict[str, str]] = []
+
+    for ev in raw:
+        ccy = (ev.get("country") or "").upper()
+        if ccy not in ("EUR", "USD"):
+            continue
+        date_str = ev.get("date", "")
+        title = html.unescape(ev.get("title") or "")
+        day_label, time_label, sort_key = date_str[:10], date_str[11:16], date_str
+        dt_utc: datetime | None = None
+        try:
+            dt = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
+            dt_utc = dt.astimezone(timezone.utc)
+            cet = dt.astimezone(cet_tz)
+            day_label = f"{day_names[cet.weekday()]} {cet.strftime('%d.%m')}"
+            time_label = f"{cet.hour:02d}:{cet.minute:02d}"
+            sort_key = dt.isoformat()
+        except ValueError:
+            pass
+
+        actual_val = (ev.get("actual") or "").strip()
+        if not actual_val:
+            is_past = bool(dt_utc and dt_utc < now_utc)
+            is_speech = any(w in title.lower() for w in ("speaks", "speech", "press conference", "testifies", "meeting"))
+            actual_val = ("—" if is_speech else "Vergangen") if is_past else "Offen"
+
+        events.append({
+            "date": day_label,
+            "time": time_label or "—",
+            "ccy": ccy,
+            "impact": ev.get("impact") or "Low",
+            "title": title,
+            "actual": actual_val,
+            "forecast": (ev.get("forecast") or "").strip() or "—",
+            "previous": (ev.get("previous") or "").strip() or "—",
+            "sortKey": sort_key,
+        })
+
+    events.sort(key=lambda x: x["sortKey"])
+    return events
+
+
+def fetch_rss_news(url: str, ccy: str, source_label: str, limit: int = 5) -> list[dict[str, str]]:
+    xml_text = http_get_text(url)
+    root = ET.fromstring(xml_text)
+    items: list[dict[str, str]] = []
+    # Support standard RSS <item> and RDF <item>
+    for item in root.iter():
+        if item.tag.endswith("item"):
+            title = ""
+            link = ""
+            pub = ""
+            desc = ""
+            for child in item:
+                tag = child.tag.split("}")[-1].lower()
+                text = (child.text or "").strip()
+                if tag == "title":
+                    title = html.unescape(text)
+                elif tag == "link":
+                    link = text
+                elif tag in ("pubdate", "date"):
+                    pub = text
+                elif tag == "description":
+                    desc = re.sub(r"<[^>]+>", "", html.unescape(text)).strip()
+            if not title:
+                continue
+            # Clean short date
+            date_short = pub[:16]
+            m_iso = re.match(r"(\d{4})-(\d{2})-(\d{2})", pub)
+            if m_iso:
+                date_short = f"{m_iso.group(3)}.{m_iso.group(2)}.{m_iso.group(1)}"
+            else:
+                m_rfc = re.search(r"(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})", pub)
+                if m_rfc:
+                    date_short = f"{m_rfc.group(1)} {m_rfc.group(2)} {m_rfc.group(3)}"
+
+            low = (title + " " + desc).lower()
+            tone = "Neutral"
+            if any(w in low for w in ("raise", "hike", "tighten", "inflation", "higher", "increase")):
+                tone = "Hawkish"
+            elif any(w in low for w in ("cut", "lower", "ease", "slowdown", "reduce")):
+                tone = "Dovish"
+
+            items.append({
+                "date": date_short or "Aktuell",
+                "ccy": ccy,
+                "source": source_label,
+                "tone": tone,
+                "title": title,
+                "detail": desc[:190] + ("…" if len(desc) > 190 else "") if desc else f"Offizielle Mitteilung ({source_label})",
+                "url": link,
+            })
+            if len(items) >= limit:
+                break
+    return items
+
+
+def _parse_pub_dt(pub: str) -> tuple[int, str]:
+    """Parses RSS RFC-2822 or ISO pubDate into (epoch_sec, 'DD.MM. HH:MM MEZ')."""
+    pub = (pub or "").strip()
+    dt_obj: datetime | None = None
+    if pub:
+        try:
+            dt_obj = parsedate_to_datetime(pub)
+        except Exception:
+            pass
+        if dt_obj is None:
+            for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%d"):
+                try:
+                    dt_obj = datetime.strptime(pub[:19], fmt).replace(tzinfo=timezone.utc)
+                    break
+                except Exception:
+                    continue
+    if dt_obj is None:
+        return 0, "Aktuell"
+    if dt_obj.tzinfo is None:
+        dt_obj = dt_obj.replace(tzinfo=timezone.utc)
+    cet = dt_obj.astimezone(timezone(timedelta(hours=1)))
+    return int(dt_obj.timestamp()), cet.strftime("%d.%m. %H:%M")
+
+
+def analyze_eurusd_news_item(title: str, desc: str, source: str) -> dict[str, Any] | None:
+    """Filters strictly for EUR/USD-relevant news and classifies directional EUR/USD bias."""
+    clean_title = re.sub(r"\s+", " ", html.unescape(title or "")).strip()
+    clean_desc = re.sub(r"<[^>]+>", " ", html.unescape(desc or ""))
+    clean_desc = re.sub(r"\s+", " ", clean_desc).strip()
+    low_t = clean_title.lower()
+    low_all = f"{low_t} {clean_desc.lower()}"
+
+    # 1. Strict EUR/USD / Eurozone / USD-Fed relevance check (title-weighted so generic digests don't leak in)
+    if re.search(r"what are the main events|asia-pacific market news|kosdaq|nikkei|hang seng|shanghai", low_t):
+        return None
+
+    is_eurusd_pair = bool(re.search(r"\beur/?usd\b|euro[- ]?(to[- ]?)?dollar|eurokurs|euro.*us dollar", low_t))
+    is_eur_ctx = bool(re.search(
+        r"\beuro\b|\beurozone\b|\beuro area\b|\becb\b|\bezb\b|\blagarde\b|\bde cos\b|"
+        r"\bgermany\b|\bgerman\b|\bdeutschland\b|\bfrance\b|\bfrench\b|\bspain\b|\bspanish\b|\bitaly\b|\bitalian\b|\bifo\b|\bzew\b|\bhvpi\b",
+        low_t,
+    ))
+    is_usd_ctx = bool(re.search(
+        r"\busd\b|\bdxy\b|\bu\.?s\.?\s*dollar\b|\bdollar\b|\bgreenback\b|\bfed\b|\bfomc\b|\bfederal reserve\b|\bpowell\b|"
+        r"\bu\.?s\.?\s*(cpi|pce|gdp|inflation|jobs|nfp|payroll|yield|treasury|data|economy|tariff)\b|\bsticky pce\b",
+        low_t,
+    ))
+    if not (is_eurusd_pair or is_eur_ctx or is_usd_ctx):
+        return None
+
+    # Exclude headlines primarily about other pairs (CAD/GBP/JPY/AUD) when EUR/USD isn't mentioned
+    other_pair = bool(re.search(r"\bloonie\b|\bcanadian\b|\bsterling\b|\bpound\b|\bgbp\b|\bbo[je]\b|\bboj\b|\brba\b|\baussie\b|\bkiwi\b|\bchina'?s\b|\bopec\b|\bindia tariff\b", low_t))
+    if other_pair and not (is_eurusd_pair or is_eur_ctx):
+        return None
+
+    focus = "EUR/USD" if (is_eurusd_pair or (is_eur_ctx and is_usd_ctx)) else ("EUR" if is_eur_ctx else "USD")
+
+    score = 0
+    reasons: list[str] = []
+
+    # 2. Direct EUR/USD & Euro movement signals (highest clarity)
+    direct_bear_eur = [
+        "euro weakens", "euro dips", "euro slips", "euro falls", "euro drops", "euro slides",
+        "eur/usd slips", "eur/usd falls", "eur/usd drops", "eur/usd weakens", "eur/usd slides",
+        "pressure on the euro", "eur/usd remains under pressure", "bearish bias", "forecast cut",
+        "modest downside", "downside against us dollar", "downside risk for euro", "lower eur/usd",
+        "euro unter druck", "euro fällt", "euro schwächer", "euro verliert", "abwärtsdruck",
+    ]
+    direct_bull_eur = [
+        "euro rallies", "euro climbs", "euro gains", "euro rises", "euro rebounds", "euro strengthens", "euro surges",
+        "eur/usd rallies", "eur/usd climbs", "eur/usd gains", "eur/usd rises", "eur/usd rebounds", "bullish bias",
+        "modest upside", "upside against us dollar", "higher eur/usd",
+        "euro legt zu", "euro steigt", "euro stärker", "erholung beim euro",
+    ]
+    if any(p in low_all for p in direct_bear_eur):
+        score -= 2
+        reasons.append("Direkter Abwärtsdruck auf EUR/USD")
+    if any(p in low_all for p in direct_bull_eur):
+        score += 2
+        reasons.append("Direkter Aufwärtsimpuls für EUR/USD")
+
+    # 3. EUR / Eurozone fundamental signals (strong EUR -> EUR/USD UP, weak EUR -> EUR/USD DOWN)
+    if is_eur_ctx:
+        # Smart ForexLive numeric surprise check: e.g. "Germany November unemployment change 9k vs 4k expected"
+        m_unemp = re.search(r"unemployment[^0-9-]*(-?\d+(?:\.\d+)?)k?\s+vs\.?\s+(-?\d+(?:\.\d+)?)k?", low_t)
+        if m_unemp:
+            act_u, exp_u = float(m_unemp.group(1)), float(m_unemp.group(2))
+            if act_u > exp_u:
+                score -= 2
+                reasons.append(f"Schwächerer Eurozone-Arbeitsmarkt ({act_u:g} vs {exp_u:g} erw.) → EUR-Druck")
+            elif act_u < exp_u:
+                score += 2
+                reasons.append(f"Stärkerer Eurozone-Arbeitsmarkt ({act_u:g} vs {exp_u:g} erw.) → EUR-Stütze")
+
+        eur_dovish = [
+            "comes off the boil", "respite for the ecb", "undershoots", "revised lower",
+            "economic woes", "price pressures ease", "inflation eases", "inflation cools", "inflation slows",
+            "ecb cut", "ecb rate cut", "dovish ecb", "ezb zinssenkung", "ezb senkt", "rezession",
+            "contraction", "slumps", "disappoints", "weaker german", "weaker eurozone",
+        ]
+        eur_hawkish = [
+            "ecb hike", "ecb rate hike", "hawkish ecb", "ezb zinserhöhung", "ezb erhöht",
+            "hotter eurozone", "inflation accelerates", "inflation jumps", "inflation surges",
+            "gdp beats", "gdp revised higher", "pmi beats", "stronger german", "rebounds sharply",
+        ]
+        if any(p in low_all for p in eur_dovish):
+            score -= 2
+            if not any("Eurozone" in r for r in reasons):
+                reasons.append("Kühlere Eurozone-Daten / dovishe EZB → Druck auf EUR")
+        if any(p in low_all for p in eur_hawkish):
+            score += 2
+            reasons.append("Starke Eurozone-Daten / hawkishe EZB → Rückenwind für EUR")
+
+    # 4. USD / Fed fundamental signals (strong USD -> EUR/USD DOWN, weak USD -> EUR/USD UP)
+    if is_usd_ctx:
+        usd_strong = [
+            "fed hike", "fed rate hike", "december fed hike", "hawkish fed", "fed zinserhöhung",
+            "sticky pce", "hot u.s. data", "hot us data", "u.s. inflation", "us inflation",
+            "dollar rally", "dollar rallies", "dollar climbs", "dollar gains", "dollar strengthens", "lifts dollar",
+            "yield supremacy", "higher yields", "treasury yields jump", "treasury yields rise",
+            "stronger dollar", "dollar surges", "starker dollar", "us-dollar steigt",
+        ]
+        usd_weak = [
+            "dollar drifts lower", "dollar slips", "dollar falls", "dollar weakens", "dollar drops", "dollar slides",
+            "dollar reverses", "snap 4-wk winning streak", "snap winning streak", "dollar breather", "dollar pauses",
+            "fed cut", "fed rate cut", "dovish fed", "fed zinssenkung", "weaker dollar", "dollar unter druck",
+            "yields fall", "yields drop", "us-dollar fällt", "us-dollar schwächer", "soft us data",
+        ]
+        if any(p in low_all for p in usd_strong):
+            score -= 2
+            reasons.append("Hawkishe Fed / starker USD-Renditevorteil → drückt EUR/USD")
+        if any(p in low_all for p in usd_weak):
+            score += 2
+            reasons.append("Schwächerer US-Dollar / Entlastung bei USD → stützt EUR/USD")
+
+    score = max(-3, min(3, score))
+    if score >= 1:
+        bias = "BULLISH"
+        bias_label = "EUR/USD Bullish ↑"
+    elif score <= -1:
+        bias = "BEARISH"
+        bias_label = "EUR/USD Bearish ↓"
+    else:
+        bias = "NEUTRAL"
+        bias_label = "Neutral →"
+
+    # Impact classification
+    high_kw = ("fed", "fomc", "ecb", "ezb", "cpi", "pce", "inflation", "gdp", "bip", "nfp", "payroll", "unemployment", "rate hike", "rate cut", "yield")
+    if abs(score) >= 2 and any(k in low_all for k in high_kw):
+        impact = "Hoch"
+    elif abs(score) >= 1 or is_eurusd_pair:
+        impact = "Mittel"
+    else:
+        impact = "Niedrig"
+
+    reason_text = " · ".join(reasons[:2]) if reasons else (
+        "Marktkommentar ohne klaren Richtungs-Katalysator für EUR/USD"
+    )
+
+    return {
+        "title": clean_title,
+        "source": source,
+        "focus": focus,
+        "bias": bias,
+        "biasLabel": bias_label,
+        "score": score,
+        "impact": impact,
+        "reason": reason_text,
+    }
+
+
+def _fetch_tracker_feed(url: str, default_source: str, limit: int = 18) -> list[dict[str, Any]]:
+    xml_text = http_get_text(url, timeout=9)
+    root = ET.fromstring(xml_text)
+    out: list[dict[str, Any]] = []
+    for item in root.findall(".//item")[:limit]:
+        title = (item.findtext("title") or "").strip()
+        link = (item.findtext("link") or "").strip()
+        pub = (item.findtext("pubDate") or "").strip()
+        desc = (item.findtext("description") or "").strip()
+        src_el = item.find("source")
+        src_name = (src_el.text.strip() if (src_el is not None and src_el.text) else default_source)
+
+        # Strip trailing " - SourceName" from Google News titles for cleaner display
+        if default_source.startswith("Google News") and " - " in title:
+            parts = title.rsplit(" - ", 1)
+            if len(parts[1]) <= 40:
+                title = parts[0].strip()
+                if not src_name or src_name.startswith("Google News"):
+                    src_name = parts[1].strip()
+
+        analyzed = analyze_eurusd_news_item(title, desc, src_name)
+        if not analyzed:
+            continue
+        ts, date_str = _parse_pub_dt(pub)
+        analyzed["url"] = link
+        analyzed["date"] = date_str
+        analyzed["ts"] = ts
+        out.append(analyzed)
+    return out
+
+
+def fetch_eurusd_news_tracker() -> dict[str, Any] | None:
+    """Aggregates live EUR/USD-related market news across ForexLive, Investing.com, and Google News with directional EUR/USD bias."""
+    feeds = [
+        (FOREXLIVE_RSS_URL, "ForexLive", 24),
+        (INVESTING_FX_RSS_URL, "Investing.com", 12),
+        (GNEWS_EURUSD_EN_URL, "Google News FX", 20),
+        (GNEWS_EURUSD_DE_URL, "Google News DE", 12),
+    ]
+    raw_items: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futs = [pool.submit(_fetch_tracker_feed, u, s, lim) for u, s, lim in feeds]
+        for fut in as_completed(futs):
+            try:
+                raw_items.extend(fut.result() or [])
+            except Exception:
+                pass
+
+    if not raw_items:
+        return None
+
+    # Deduplicate by normalized headline prefix and sort newest first
+    seen: set[str] = set()
+    deduped: list[dict[str, Any]] = []
+    raw_items.sort(key=lambda x: (x.get("ts", 0), abs(x.get("score", 0))), reverse=True)
+    for it in raw_items:
+        norm = re.sub(r"[^a-z0-9äöüß]+", "", it["title"].lower())[:48]
+        if not norm or norm in seen:
+            continue
+        seen.add(norm)
+        deduped.append(it)
+        if len(deduped) >= 18:
+            break
+
+    bull_cnt = sum(1 for x in deduped if x["bias"] == "BULLISH")
+    bear_cnt = sum(1 for x in deduped if x["bias"] == "BEARISH")
+    neut_cnt = sum(1 for x in deduped if x["bias"] == "NEUTRAL")
+    net_score = sum(int(x["score"]) for x in deduped)
+    total = max(1, len(deduped))
+    bull_pct = round((bull_cnt / total) * 100)
+    bear_pct = round((bear_cnt / total) * 100)
+
+    if net_score <= -3 or bear_cnt >= bull_cnt + 2:
+        overall = "EUR/USD Bearish ↓"
+        bias_cls = "weak"
+        summary = f"Newsflow drückt EUR/USD abwärts ({bear_cnt} Bearish vs. {bull_cnt} Bullish) — überwiegend EUR-Schwäche bzw. starker USD/Fed-Fokus."
+    elif net_score >= 3 or bull_cnt >= bear_cnt + 2:
+        overall = "EUR/USD Bullish ↑"
+        bias_cls = "strong"
+        summary = f"Newsflow stützt EUR/USD aufwärts ({bull_cnt} Bullish vs. {bear_cnt} Bearish) — überwiegend USD-Schwäche bzw. positive EUR-Impulse."
+    else:
+        overall = "Neutral / Gemischt"
+        bias_cls = "neutral"
+        summary = f"Ausgeglichener Newsflow ({bull_cnt} Bullish · {neut_cnt} Neutral · {bear_cnt} Bearish) — kurzfristige Impulse abwarten."
+
+    return {
+        "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
+        "overallBias": overall,
+        "biasCls": bias_cls,
+        "netScore": net_score,
+        "bullishCount": bull_cnt,
+        "bearishCount": bear_cnt,
+        "neutralCount": neut_cnt,
+        "bullPct": bull_pct,
+        "bearPct": bear_pct,
+        "summary": summary,
+        "items": deduped,
+    }
+
+
+BANK_CATALOG: list[tuple[str, str]] = [
+    ("Goldman Sachs", r"\bgoldman\s*sachs\b|\bgoldman\b"),
+    ("J.P. Morgan", r"\bj\.?p\.?\s*morgan\b|\bjpmorgan\b"),
+    ("Bank of America", r"\bbank of america\b|\bbofa\b"),
+    ("Deutsche Bank", r"\bdeutsche bank\b"),
+    ("Commerzbank", r"\bcommerzbank\b"),
+    ("Danske Bank", r"\bdanske\s*bank\b|\bdanske\b"),
+    ("ING", r"\bing\b|\bing\s*think\b"),
+    ("UBS", r"\bubs\b"),
+    ("HSBC", r"\bhsbc\b"),
+    ("Citibank", r"\bcitibank\b|\bcitigroup\b|\bciti\b"),
+    ("Morgan Stanley", r"\bmorgan stanley\b"),
+    ("Barclays", r"\bbarclays\b"),
+    ("Rabobank", r"\brabobank\b"),
+    ("MUFG", r"\bmufg\b"),
+    ("SocGen", r"\bsocgen\b|\bsoci[eé]t[eé]\s*g[eé]n[eé]rale\b"),
+    ("Credit Agricole", r"\bcr[eé]dit\s*agricole\b"),
+    ("Scotiabank", r"\bscotiabank\b"),
+    ("TD Securities", r"\btd securities\b"),
+    ("Wells Fargo", r"\bwells fargo\b"),
+    ("Nordea", r"\bnordea\b"),
+    ("Nomura", r"\bnomura\b"),
+]
+
+
+def _detect_bank_name(title: str, source: str) -> str | None:
+    comb = f"{title} {source}".lower()
+    for name, pat in BANK_CATALOG:
+        if re.search(pat, comb, re.I):
+            return name
+    return None
+
+
+def analyze_bank_report_item(title: str, desc: str, source: str) -> dict[str, Any] | None:
+    """Filters strictly for institutional EUR/USD & FX bank research reports and scores EUR/USD impact."""
+    clean_title = re.sub(r"\s+", " ", html.unescape(title or "")).strip()
+    clean_desc = re.sub(r"<[^>]+>", " ", html.unescape(desc or ""))
+    clean_desc = re.sub(r"\s+", " ", clean_desc).strip()
+    low_t = clean_title.lower()
+    low_all = f"{low_t} {clean_desc.lower()}"
+
+    bank = _detect_bank_name(clean_title, source)
+    if not bank:
+        return None
+
+    # Exclude equity/stock articles about banks or non-EUR/USD FX pairs (JPY, GBP, CAD, CEE, Commodities)
+    if re.search(r"\bstock\b|\bshares\b|\bearnings\b|\bdividend\b|\bcommodities feed\b|\bcopper\b|\bgilts\b|\bromania\b|\bpoland\b|\bkazakhstan\b", low_t):
+        return None
+    non_eurusd_pair = bool(re.search(r"\bjapanese yen\b|\busd/jpy\b|\bgbp/usd\b|\baud/usd\b|\busd/cad\b|\bcny\b|\bchf\b|\bnzd\b", low_t))
+    has_eur_focus = bool(re.search(r"\beur/?usd\b|\beuro\b|\becb\b|\bezb\b|\beurozone\b|\bfrench economy\b|\bgerman\b", low_t))
+    has_usd_focus = bool(re.search(r"\bdxy\b|\bu\.?s\.?\s*dollar\b|\busd\b|\bfed\b", low_t))
+    if non_eurusd_pair and not has_eur_focus:
+        return None
+    if not (has_eur_focus or (has_usd_focus and re.search(r"\beur\b|\beuro\b|\bdxy\b", low_all))):
+        return None
+
+    # Extract EUR/USD price target / level if present (e.g., 1.12, 1.0950, 1.08, 1.15)
+    target = None
+    m_tgt = re.search(r"\b(0\.9\d{1,3}|1\.[0-2]\d{1,3})\b", clean_title)
+    if m_tgt:
+        try:
+            val = float(m_tgt.group(1))
+            if 0.95 <= val <= 1.28:
+                target = round(val, 4)
+        except ValueError:
+            pass
+
+    score = 0
+    reasons: list[str] = []
+
+    bear_cues = [
+        "bearish eur/usd", "eur bearish", "modestly bearish", "downside", "forecast cut",
+        "under pressure", "break below", "risks fall", "fall towards", "lower eur/usd",
+        "bullish dxy", "usd bullish", "dollar strength", "yield supremacy", "sinks deeper",
+        "gloom", "rating risk", "weakens", "slips", "further euro downside",
+    ]
+    bull_cues = [
+        "recovering toward", "rebound", "near-term recovery", "room for a recovery", "euro recovery",
+        "bullish eur/usd", "eur bullish", "upside",
+        "support euro", "tightening bias", "measured ecb tightening", "euro gains",
+        "higher eur/usd", "usd bearish", "dollar weakness", "favor a rebound",
+        "sees eur/usd at 1.12", "sees eur/usd at 1.13", "sees eur/usd at 1.14", "sees eur/usd at 1.15",
+    ]
+    range_cues = ["range-bound", "within a range", "stable near", "steady near", "sideways", "priced in", "priced-in"]
+
+    if any(p in low_all for p in bear_cues):
+        score -= 2
+        reasons.append("Abwärtsrisiko für EUR / starker USD-Fokus")
+    if any(p in low_all for p in bull_cues):
+        score += 2
+        reasons.append("Erholungspotenzial / Fundamentale EUR-Stütze")
+    if score == 0 and any(p in low_all for p in range_cues):
+        reasons.append("Seitwärts-/Range-Erwartung (EZB/Fed-Pfad eingepreist)")
+
+    # Refine with explicit target vs current EUR/USD (~1.095)
+    if target is not None and score == 0:
+        if target >= 1.115:
+            score += 1
+            reasons.append(f"Kursziel {target:.4f} liegt über aktuellem Spot")
+        elif target <= 1.085:
+            score -= 1
+            reasons.append(f"Kursziel {target:.4f} liegt unter aktuellem Spot")
+
+    if score >= 1:
+        bias = "BULLISH"
+        bias_label = "EUR/USD Bullish ↑"
+        eur_impact = "EUR ↑"
+        usd_impact = "USD ↓"
+        impact_str = "Hoch" if (score >= 2 or target is not None) else "Mittel"
+    elif score <= -1:
+        bias = "BEARISH"
+        bias_label = "EUR/USD Bearish ↓"
+        eur_impact = "EUR ↓"
+        usd_impact = "USD ↑"
+        impact_str = "Hoch" if (score <= -2 or target is not None) else "Mittel"
+    else:
+        bias = "NEUTRAL"
+        bias_label = "Neutral / Range →"
+        eur_impact = "EUR →"
+        usd_impact = "USD →"
+        impact_str = "Mittel"
+
+    reason_text = " · ".join(reasons[:2]) if reasons else "Institutioneller Makro- & FX-Ausblick auf EUR/USD"
+    if target is not None and f"{target:.2f}" not in reason_text:
+        reason_text = f"Ziel/Level {target:.4f} · {reason_text}"
+
+    return {
+        "bank": bank,
+        "title": clean_title,
+        "source": source,
+        "target": target,
+        "bias": bias,
+        "biasLabel": bias_label,
+        "eurImpact": eur_impact,
+        "usdImpact": usd_impact,
+        "impact": impact_str,
+        "score": max(-3, min(3, score)),
+        "reason": reason_text,
+    }
+
+
+def _fetch_bank_feed(url: str, default_source: str, limit: int = 45) -> list[dict[str, Any]]:
+    xml_text = http_get_text(url, timeout=6)
+    root = ET.fromstring(xml_text)
+    out: list[dict[str, Any]] = []
+    for item in root.findall(".//item")[:limit]:
+        title = (item.findtext("title") or "").strip()
+        link = (item.findtext("link") or "").strip()
+        pub = (item.findtext("pubDate") or "").strip()
+        desc = (item.findtext("description") or "").strip()
+        src_el = item.find("source")
+        src_name = (src_el.text.strip() if (src_el is not None and src_el.text) else default_source)
+
+        if default_source.startswith("Google News") and " - " in title:
+            parts = title.rsplit(" - ", 1)
+            if len(parts[1]) <= 40:
+                title = parts[0].strip()
+                if not src_name or src_name.startswith("Google News"):
+                    src_name = parts[1].strip()
+
+        rec = analyze_bank_report_item(title, desc, src_name)
+        if not rec:
+            continue
+        ts, date_str = _parse_pub_dt(pub)
+        rec["url"] = link
+        rec["date"] = date_str
+        rec["ts"] = ts
+        out.append(rec)
+    return out
+
+
+def fetch_bank_reports() -> dict[str, Any] | None:
+    """Fetches institutional Tier-1 bank FX research reports & EUR/USD currency impact consensus."""
+    feeds = [
+        (BANK_REPORT_RSS_1, "Google News Banks", 55),
+        (BANK_REPORT_RSS_2, "Google News Banks", 55),
+    ]
+    raw_items: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futs = [pool.submit(_fetch_bank_feed, u, s, lim) for u, s, lim in feeds]
+        for fut in as_completed(futs):
+            try:
+                raw_items.extend(fut.result() or [])
+            except Exception:
+                pass
+
+    if not raw_items:
+        return None
+
+    # Deduplicate: keep 1 freshest directional/key report per Tier-1 bank for a clean institutional consensus
+    raw_items.sort(key=lambda x: (x.get("ts", 0), abs(x.get("score", 0))), reverse=True)
+    seen_titles: set[str] = set()
+    bank_counts: dict[str, int] = {}
+    deduped: list[dict[str, Any]] = []
+
+    for it in raw_items:
+        norm = re.sub(r"[^a-z0-9]+", "", it["title"].lower())[:44]
+        if not norm or norm in seen_titles:
+            continue
+        b = it["bank"]
+        if bank_counts.get(b, 0) >= 1:
+            continue
+        seen_titles.add(norm)
+        bank_counts[b] = bank_counts.get(b, 0) + 1
+        deduped.append(it)
+        if len(deduped) >= 14:
+            break
+
+    bull_cnt = sum(1 for x in deduped if x["bias"] == "BULLISH")
+    bear_cnt = sum(1 for x in deduped if x["bias"] == "BEARISH")
+    neut_cnt = sum(1 for x in deduped if x["bias"] == "NEUTRAL")
+    net_score = sum(int(x["score"]) for x in deduped)
+    targets = [x["target"] for x in deduped if isinstance(x.get("target"), (int, float))]
+    avg_target = round(sum(targets) / len(targets), 4) if targets else None
+
+    if bear_cnt > bull_cnt and (bear_cnt >= bull_cnt + 2 or net_score <= -3):
+        overall = "EUR/USD Bearish ↓"
+        bias_cls = "weak"
+        summary = f"Institutioneller Banken-Konsens sieht Abwärtsdruck ({bear_cnt} Bearish vs. {bull_cnt} Bullish, {neut_cnt} Range) — überwiegender USD-Vorteil."
+    elif bull_cnt > bear_cnt and (bull_cnt >= bear_cnt + 2 or net_score >= 3):
+        overall = "EUR/USD Bullish ↑"
+        bias_cls = "strong"
+        summary = f"Institutioneller Banken-Konsens tendiert aufwärts ({bull_cnt} Bullish vs. {bear_cnt} Bearish, {neut_cnt} Range) — erwartete EUR-Erholung."
+    else:
+        overall = "Neutral / Geteilt"
+        bias_cls = "neutral"
+        summary = f"Geteiltes Bankenbild ({bull_cnt} Bullish · {neut_cnt} Range · {bear_cnt} Bearish) — kurzfristige Seitwärtsphase wahrscheinlich."
+
+    return {
+        "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
+        "overallBias": overall,
+        "biasCls": bias_cls,
+        "netScore": net_score,
+        "bullishCount": bull_cnt,
+        "bearishCount": bear_cnt,
+        "neutralCount": neut_cnt,
+        "avgTarget": avg_target,
+        "banksCount": len(bank_counts),
+        "summary": summary,
+        "items": deduped,
+    }
+
+
+def _parse_cbw_path_array(page: str, key: str) -> list[dict[str, Any]]:
+    """Extracts JS array literals like todayPath:[{...}] from centralbank.watch inline script."""
+    m = re.search(rf"{key}:\[(\{{.*?\}})\]", page)
+    if not m:
+        return []
+    raw = "[" + m.group(1) + "]"
+    js_json = re.sub(r"(\{|,)\s*([a-zA-Z0-9_]+)\s*:", r'\1"\2":', raw)
+    try:
+        arr = json.loads(js_json)
+        return arr if isinstance(arr, list) else []
+    except Exception:
+        return []
+
+
+def _parse_cbw_schedule_rows(page: str) -> list[dict[str, Any]]:
+    """Extracts every scheduled meeting row (per-meeting step probability, step bps, implied rate) from centralbank.watch."""
+    en_months = {
+        "january": (1, "Jan"), "february": (2, "Feb"), "march": (3, "Mär"),
+        "april": (4, "Apr"), "may": (5, "Mai"), "june": (6, "Jun"),
+        "july": (7, "Jul"), "august": (8, "Aug"), "september": (9, "Sep"),
+        "october": (10, "Okt"), "november": (11, "Nov"), "december": (12, "Dez"),
+    }
+    chunks = re.findall(
+        r"<div class=[\"']?cbw-row[\"']?>(.*?)(?=<div class=[\"']?cbw-row[\"']?>|</section>|</div></div></div>)",
+        page,
+        flags=re.S,
+    )
+    out: list[dict[str, Any]] = []
+    for ch in chunks:
+        dm = re.search(r"cbw-row-date[\"']?[^>]*>([^<]+)<", ch)
+        pm = re.search(r"cbw-move-pct[\"']?[^>]*>([0-9.]+)%", ch)
+        sm = re.search(r"cbw-move-step[\"']?[^>]*>([+\-\u2212]?[0-9.]+)\s*bp", ch)
+        rm = re.search(r"cbw-exp-big[\"']?[^>]*>([0-9.]+)%", ch)
+        if not (dm and pm and sm and rm):
+            continue
+        raw_date = html.unescape(dm.group(1)).strip()
+        m_dt = re.match(r"([A-Za-z]+)\s+(\d{1,2}),\s+(\d{4})", raw_date)
+        if m_dt and m_dt.group(1).lower() in en_months:
+            mo_num, de_mo = en_months[m_dt.group(1).lower()]
+            day_i = int(m_dt.group(2))
+            yr_s = m_dt.group(3)
+            iso = f"{yr_s}-{mo_num:02d}-{day_i:02d}"
+            de_lbl = f"{day_i:02d}. {de_mo} {yr_s[2:]}"
+        else:
+            iso = raw_date
+            de_lbl = raw_date
+
+        step_prob = round(float(pm.group(1)), 1)
+        step_bps = round(float(sm.group(1).replace("\u2212", "-")), 1)
+        implied_rate = round(float(rm.group(1)), 2)
+
+        hm = re.search(r"higher\s+([0-9.]+)%", ch, re.I)
+        fm = re.search(r"same\s+([0-9.]+)%", ch, re.I)
+        lm = re.search(r"lower\s+([0-9.]+)%", ch, re.I)
+        out.append({
+            "iso": iso,
+            "dateLabel": de_lbl,
+            "rawDate": raw_date,
+            "stepProb": step_prob,
+            "stepBps": step_bps,
+            "direction": "hike" if step_bps >= 0 else "cut",
+            "impliedRate": implied_rate,
+            "higherPct": round(float(hm.group(1)), 1) if hm else None,
+            "samePct": round(float(fm.group(1)), 1) if fm else None,
+            "lowerPct": round(float(lm.group(1)), 1) if lm else None,
+        })
+    return out
+
+
+def fetch_rate_odds_cbw(url: str) -> dict[str, Any] | None:
+    """Extracts live implied rate hike/cut/hold probability and multi-meeting path from centralbank.watch."""
+    page = ""
+    for _ in range(2):
+        try:
+            page = http_get_text(url, timeout=12)
+            if page:
+                break
+        except Exception:
+            continue
+    if not page:
+        return None
+    m = re.search(
+        r"(\d+(?:\.\d+)?)%\s*odds\s*of\s*a\s*rate\s*(hike|cut|hold)(?:[^\"']*?on\s+([A-Za-z]+\s+\d{1,2},\s+\d{4}))?",
+        page,
+        re.I,
+    )
+    if not m:
+        return None
+    pct = float(m.group(1))
+    action = m.group(2).lower()
+    meeting = m.group(3)
+    rem = round(max(0.0, 100.0 - pct), 1)
+    if action == "hike":
+        probs = {"hike": pct, "hold": rem, "cut": 0.0}
+    elif action == "cut":
+        probs = {"hike": 0.0, "hold": rem, "cut": pct}
+    else:
+        probs = {"hike": 0.0, "hold": pct, "cut": rem}
+
+    # All scheduled meetings with per-meeting step probabilities (works for both Fed & ECB)
+    schedule = _parse_cbw_schedule_rows(page)
+
+    # Optional multi-meeting OIS/futures implied rate path (ECB exposes todayPath / oneWeekPath / fourWeekPath)
+    today_path = _parse_cbw_path_array(page, "todayPath")
+    week_path = _parse_cbw_path_array(page, "oneWeekPath")
+    month_path = _parse_cbw_path_array(page, "fourWeekPath")
+    week_map = {str(x.get("date")): x for x in week_path if isinstance(x, dict)}
+    month_map = {str(x.get("date")): x for x in month_path if isinstance(x, dict)}
+    meetings: list[dict[str, Any]] = []
+    de_months = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
+    for row in today_path:
+        d_str = str(row.get("date") or "")
+        dm = re.match(r"(\d{4})-(\d{2})-(\d{2})", d_str)
+        lbl = f"{de_months[int(dm.group(2)) - 1]} {dm.group(1)[2:]}" if dm else d_str
+        mean_bps = float(row.get("meanChangeBps") or 0.0)
+        w_row = week_map.get(d_str) or {}
+        m_row = month_map.get(d_str) or {}
+        w_bps = float(w_row.get("meanChangeBps")) if w_row.get("meanChangeBps") is not None else mean_bps
+        m_bps = float(m_row.get("meanChangeBps")) if m_row.get("meanChangeBps") is not None else mean_bps
+        meetings.append({
+            "date": d_str,
+            "label": lbl,
+            "rate": round(float(row.get("rate") or 0.0), 3),
+            "deltaBps": round(mean_bps, 1),
+            "change1wBps": round(mean_bps - w_bps, 1),
+            "change4wBps": round(mean_bps - m_bps, 1),
+            "modalBps": int(round(float(row.get("modalChangeBps") or 0))),
+            "modalProb": round(float(row.get("modalProbability") or 0.0), 1),
+            "prevWeekProb": round(float(w_row.get("modalProbability") or 0.0), 1) if w_row.get("modalProbability") is not None else None,
+        })
+
+    return {"probabilities": probs, "meeting": meeting, "meetings": meetings, "schedule": schedule}
+
+
+def pct_yoy(series: list[tuple[str, float]]) -> tuple[float, float] | None:
+    if len(series) < 14:
+        return None
+    cur_yoy = ((series[-1][1] / series[-13][1]) - 1.0) * 100.0
+    prev_yoy = ((series[-2][1] / series[-14][1]) - 1.0) * 100.0
+    return round(cur_yoy, 2), round(prev_yoy, 2)
+
+
+def pct_mom(series: list[tuple[str, float]]) -> tuple[float, float] | None:
+    if len(series) < 3:
+        return None
+    cur_mom = ((series[-1][1] / series[-2][1]) - 1.0) * 100.0
+    prev_mom = ((series[-2][1] / series[-3][1]) - 1.0) * 100.0
+    return round(cur_mom, 2), round(prev_mom, 2)
+
+
+def baseline_dataset() -> dict[str, Any]:
+    return {
+        "meta": {
+            "timestamp": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
+            "spotRate": 1.0935,
+            "ecbRefRate": 1.0935,
+            "autoRefreshSeconds": 600,
+            "liveMode": True,
+        },
+        "sources": [],
+        "centralBanks": {
+            "EUR": {
+                "name": "Europäische Zentralbank (EZB)",
+                "depositRate": 2.50,
+                "mainRefiRate": 2.65,
+                "marginalRate": 2.90,
+                "nextMeeting": "17. Dez 2026",
+                "probabilities": {"hike": 95.0, "hold": 5.0, "cut": 0.0},
+            },
+            "USD": {
+                "name": "Federal Reserve (Fed)",
+                "targetLow": 3.75,
+                "targetHigh": 4.00,
+                "midRate": 3.875,
+                "effectiveRate": 3.88,
+                "nextMeeting": "09. Dez 2026",
+                "probabilities": {"hike": 98.2, "hold": 1.8, "cut": 0.0},
+            },
+        },
+        "weights": {"rates": 35, "inflation": 25, "labor": 20, "growth": 20},
+        "indicators": [
+            # EUR
+            {"id": "eur_rate", "ccy": "EUR", "category": "rates", "name": "EZB Leitzins (Einlagenfazilität)", "period": "Aktuell", "actual": 2.50, "forecast": 2.50, "previous": 2.50, "unit": "%", "direction": "higher_strong", "benchmark": 3.00, "note": "Live EZB DFR · Hauptrefi 2,65%, Spitzenrefi 2,90%"},
+            {"id": "eur_hike_prob", "ccy": "EUR", "category": "rates", "name": "ECB-Watch Zinserhöhung (Dez)", "period": "17.12.2026", "actual": 95.0, "forecast": 50.0, "previous": 75.0, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Marktpreise für +25 bps auf 2,75%"},
+            {"id": "eur_gdp", "ccy": "EUR", "category": "growth", "name": "GDP / BIP Eurozone (QoQ)", "period": "2026-Q3", "actual": 0.4, "forecast": 0.4, "previous": 0.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.4, "note": "Live Eurostat Quartalswachstum (YoY +1,3%)"},
+            {"id": "eur_cpi", "ccy": "EUR", "category": "inflation", "name": "CPI / HVPI Gesamt (YoY)", "period": "Nov 26", "actual": 3.7, "forecast": 3.9, "previous": 4.0, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Live Eurostat EA21 HVPI (Nov-Flash: 3,7% nach 4,0% — klar über 2%-Ziel)"},
+            {"id": "eur_core_cpi", "ccy": "EUR", "category": "inflation", "name": "Core CPI / Kern-HVPI (YoY)", "period": "Nov 26", "actual": 2.4, "forecast": 2.5, "previous": 2.6, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Live Eurostat EA21 Kerninflation ohne Energie & Lebensmittel"},
+            {"id": "eur_ppi", "ccy": "EUR", "category": "inflation", "name": "PPI / Erzeugerpreise (PCI-Äquiv., MoM)", "period": "Okt 26", "actual": 1.7, "forecast": 1.5, "previous": 1.6, "unit": "%", "direction": "higher_strong", "benchmark": 0.3, "note": "Live Eurostat EA21 Erzeugerpreise · vorgelagerter Preisdruck"},
+            {"id": "eur_unemp", "ccy": "EUR", "category": "labor", "name": "Arbeitslosenrate Eurozone", "period": "Okt 26", "actual": 6.6, "forecast": 6.5, "previous": 6.5, "unit": "%", "direction": "lower_strong", "benchmark": 6.2, "note": "Live Eurostat EA21 saisonbereinigt"},
+            # USD
+            {"id": "usd_rate", "ccy": "USD", "category": "rates", "name": "Fed Leitzins (Mittelwert)", "period": "Aktuell", "actual": 3.88, "forecast": 3.88, "previous": 3.88, "unit": "%", "direction": "higher_strong", "benchmark": 3.00, "note": "Live Target Range 3,75%–4,00% (+138 bps Carry)"},
+            {"id": "usd_hike_prob", "ccy": "USD", "category": "rates", "name": "CME FedWatch Zinserhöhung (Dez)", "period": "09.12.2026", "actual": 98.2, "forecast": 50.0, "previous": 82.4, "unit": "%", "direction": "prob_hike", "benchmark": 50.0, "note": "Live Fed-Futures Wahrscheinlichkeit für +25 bps"},
+            {"id": "usd_gdp", "ccy": "USD", "category": "growth", "name": "US GDP (QoQ annualisiert)", "period": "2026-Q3", "actual": 4.3, "forecast": 3.4, "previous": 2.2, "unit": "%", "direction": "higher_strong", "benchmark": 2.2, "note": "Live BEA Real GDP (2nd Est.) — stark aufwärts revidiert"},
+            {"id": "usd_cpi", "ccy": "USD", "category": "inflation", "name": "US CPI (MoM)", "period": "Okt 26", "actual": 0.35, "forecast": 0.3, "previous": 0.65, "unit": "%", "direction": "higher_strong", "benchmark": 0.2, "note": "Live BLS Verbraucherpreise (CPI-U saisonbereinigt)"},
+            {"id": "usd_pce", "ccy": "USD", "category": "inflation", "name": "US Core PCE (PCI, YoY)", "period": "Okt 26", "actual": 3.3, "forecast": 3.2, "previous": 3.1, "unit": "%", "direction": "higher_strong", "benchmark": 2.0, "note": "Live BEA Core PCE — Fed-Hauptinflationsmaß"},
+            {"id": "usd_unemp", "ccy": "USD", "category": "labor", "name": "US Arbeitslosenrate", "period": "Nov 26", "actual": 4.0, "forecast": 4.1, "previous": 4.1, "unit": "%", "direction": "lower_strong", "benchmark": 4.3, "note": "Live BLS — gesunken auf 4,0% (trotz schwacher Payrolls)"},
+            {"id": "usd_nfp", "ccy": "USD", "category": "labor", "name": "US NFP (Non-Farm Payrolls)", "period": "Nov 26", "actual": -6, "forecast": 90, "previous": 144, "unit": "K", "direction": "higher_strong", "benchmark": 120, "note": "Live BLS monatlicher Stellenaufbau (Nov −6K vs. +90K Erwartung · Okt auf +144K revidiert)"},
+        ],
+        "history": {
+            "cpi": {
+                "labels": ["Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26", "Nov 26"],
+                "eur": [2.8, 3.0, 3.2, 3.8, 4.0, 3.7],
+                "usd": [3.0, 3.0, 3.0, 3.1, 3.3, None],
+                "usd_cpi_mom_labels": ["Mai 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26"],
+                "usd_cpi_mom": [0.47, -0.42, 0.07, 0.40, 0.65, 0.35],
+            },
+            "nfp": {
+                "labels": ["Jun 26", "Jul 26", "Aug 26", "Sep 26", "Okt 26", "Nov 26"],
+                "usd_nfp": [31, -10, 186, 3, 144, -6],
+                "eur_unemp": [6.4, 6.5, 6.5, 6.5, 6.6, None],
+                "usd_unemp": [4.2, 4.1, 4.1, 4.2, 4.1, 4.0],
+            },
+            "gdp": {
+                "labels": ["Q2 25", "Q3 25", "Q4 25", "Q1 26", "Q2 26", "Q3 26"],
+                "eur": [0.0, 0.3, 0.2, 0.0, 0.6, 0.4],
+                "usd": [2.4, 2.6, 2.1, 1.8, 2.2, 4.3],
+            },
+        },
+        "marketContext": {
+            "yields": {
+                "de2y": 3.02,
+                "de2yPrev": 3.03,
+                "us2y": 4.60,
+                "us2yPrev": 4.70,
+                "de10y": 3.31,
+                "de10yPrev": 3.32,
+                "us10y": 4.86,
+                "us10yPrev": 4.93,
+                "asOf": "25.11.2026",
+            },
+            "vix": {
+                "value": 28.29,
+                "previous": 26.36,
+                "asOf": "25.11.2026",
+            },
+            "pmi": {
+                "period": "Nov 2026 (Flash)",
+                "eurComposite": 51.7,
+                "eurCompositePrev": 51.7,
+                "eurManufacturing": 52.9,
+                "usdComposite": 54.6,
+                "usdCompositePrev": 55.9,
+                "usdManufacturing": 54.5,
+                "usdServices": 54.7,
+            },
+            "joblessClaims": {
+                "actual": 189,
+                "forecast": 200,
+                "previous": 202,
+                "period": "Woche bis 21.11.2026",
+            },
+            "cot": {
+                "date": "17.11.2026",
+                "openInterest": 866032,
+                "levLong": 116493,
+                "levShort": 193080,
+                "assetLong": 484828,
+                "assetShort": 337594,
+            },
+        },
+        "calendar": [],
+        "news": [],
+    }
+
+
+CFTC_COT_URL = "https://www.cftc.gov/dea/newcot/FinFutWk.txt"
+CFTC_COT_API_URL = (
+    "https://publicreporting.cftc.gov/resource/gpe5-46if.json?"
+    + urllib.parse.urlencode({
+        "$where": "contract_market_name='EURO FX'",
+        "$order": "report_date_as_yyyy_mm_dd DESC",
+        "$limit": 26,
+    })
+)
+KRAKEN_OHLC_URL = "https://api.kraken.com/0/public/OHLC"
+
+
+def fetch_cftc_eur_cot() -> dict[str, Any] | None:
+    """Fetches 26-week weekly CFTC Traders in Financial Futures (Euro FX - CME) positioning + history."""
+    try:
+        rows = json.loads(http_get_text(CFTC_COT_API_URL, timeout=10))
+        if isinstance(rows, list) and rows:
+            latest = rows[0]
+            raw_date = str(latest.get("report_date_as_yyyy_mm_dd") or "")[:10]
+            m = re.match(r"(\d{4})-(\d{2})-(\d{2})", raw_date)
+            date_de = f"{m.group(3)}.{m.group(2)}.{m.group(1)}" if m else raw_date
+            hist: list[dict[str, Any]] = []
+            for r in reversed(rows):
+                iso = str(r.get("report_date_as_yyyy_mm_dd") or "")[:10]
+                if not iso:
+                    continue
+                try:
+                    lev_net = (int(r["lev_money_positions_long"]) - int(r["lev_money_positions_short"])) / 1000.0
+                    am_net = (int(r["asset_mgr_positions_long"]) - int(r["asset_mgr_positions_short"])) / 1000.0
+                    hist.append({
+                        "d": _fmt_day_de(iso),
+                        "iso": iso,
+                        "lev": round(lev_net, 1),
+                        "am": round(am_net, 1),
+                    })
+                except Exception:
+                    continue
+            return {
+                "date": date_de,
+                "openInterest": int(latest.get("open_interest_all") or 0),
+                "assetLong": int(latest.get("asset_mgr_positions_long") or 0),
+                "assetShort": int(latest.get("asset_mgr_positions_short") or 0),
+                "levLong": int(latest.get("lev_money_positions_long") or 0),
+                "levShort": int(latest.get("lev_money_positions_short") or 0),
+                "history": hist,
+            }
+    except Exception:
+        pass
+
+    # Fallback: latest week snapshot from FinFutWk.txt
+    txt = http_get_text(CFTC_COT_URL, timeout=12)
+    for line in txt.splitlines():
+        if "EURO FX - CHICAGO MERCANTILE EXCHANGE" in line:
+            cols = [c.strip().strip('"') for c in next(csv.reader([line]))]
+            if len(cols) >= 16:
+                raw_date = cols[2]
+                m = re.match(r"(\d{4})-(\d{2})-(\d{2})", raw_date)
+                date_de = f"{m.group(3)}.{m.group(2)}.{m.group(1)}" if m else raw_date
+                return {
+                    "date": date_de,
+                    "openInterest": int(cols[7]),
+                    "assetLong": int(cols[11]),
+                    "assetShort": int(cols[12]),
+                    "levLong": int(cols[14]),
+                    "levShort": int(cols[15]),
+                }
+    return None
+
+
+def _sanitize_candles(rows: list[list[float]], precision: int = 5) -> list[list[float]]:
+    """Deduplicates, sorts ascending, and clips single-bar flash-wick bad ticks for any price scale."""
+    if not rows:
+        return []
+    by_ts: dict[int, list[float]] = {}
+    for r in rows:
+        ts, o, h, l, c = int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])
+        if o <= 0 or h <= 0 or l <= 0 or c <= 0:
+            continue
+        by_ts[ts] = [ts, round(o, precision), round(max(o, h, c), precision), round(min(o, l, c), precision), round(c, precision)]
+    ordered = [by_ts[k] for k in sorted(by_ts.keys())]
+    if len(ordered) < 5:
+        return ordered
+
+    ref_price = ordered[-1][4]
+    bodies = sorted(abs(r[4] - r[1]) for r in ordered[-80:])
+    med_body = max(ref_price * 0.0004, bodies[len(bodies) // 2])
+    max_wick = med_body * 8.0
+
+    cleaned: list[list[float]] = []
+    for ts, o, h, l, c in ordered:
+        top = max(o, c)
+        bot = min(o, c)
+        if (h - top) > max_wick:
+            h = round(top + med_body * 1.5, precision)
+        if (bot - l) > max_wick:
+            l = round(bot - med_body * 1.5, precision)
+        cleaned.append([ts, o, h, l, c])
+    return cleaned
+
+
+def _aggregate_4h(hourly: list[list[float]]) -> list[list[float]]:
+    """Aggregates 1H OHLC candles into clean 4H UTC buckets."""
+    buckets: dict[int, list[float]] = {}
+    for ts, o, h, l, c in hourly:
+        b = (int(ts) // 14400) * 14400
+        if b not in buckets:
+            buckets[b] = [b, o, h, l, c]
+        else:
+            cur = buckets[b]
+            cur[2] = max(cur[2], h)
+            cur[3] = min(cur[3], l)
+            cur[4] = c
+    return [buckets[k] for k in sorted(buckets.keys())]
+
+
+def _fetch_yahoo_ohlc(interval: str, rng: str, symbol: str = "EURUSD=X", precision: int = 5) -> list[list[float]]:
+    enc_sym = urllib.parse.quote(symbol, safe="")
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{enc_sym}?interval={interval}&range={rng}"
+    raw = json.loads(http_get_text(url, timeout=10))
+    res = raw["chart"]["result"][0]
+    ts_list = res.get("timestamp") or []
+    q = res["indicators"]["quote"][0]
+    rows: list[list[float]] = []
+    for t, o, h, l, c in zip(ts_list, q["open"], q["high"], q["low"], q["close"]):
+        if None not in (o, h, l, c):
+            rows.append([int(t), float(o), float(h), float(l), float(c)])
+    return _sanitize_candles(rows, precision=precision)
+
+
+SCANNER_ASSETS = [
+    {"id": "AUDUSD", "name": "AUD/USD", "category": "FX", "symbol": "AUDUSD=X", "precision": 5, "pipScale": 10000, "unit": "Pips"},
+    {"id": "DAX", "name": "DAX (GER40)", "category": "Index", "symbol": "^GDAXI", "precision": 2, "pipScale": 1, "unit": "Pkt"},
+    {"id": "NASDAQ", "name": "Nasdaq 100", "category": "Index", "symbol": "NQ=F", "precision": 2, "pipScale": 1, "unit": "Pkt"},
+    {"id": "SP500", "name": "S&P 500", "category": "Index", "symbol": "ES=F", "precision": 2, "pipScale": 1, "unit": "Pkt"},
+    {"id": "DOW", "name": "Dow Jones", "category": "Index", "symbol": "YM=F", "precision": 2, "pipScale": 1, "unit": "Pkt"},
+    {"id": "GOLD", "name": "Gold (XAU/USD)", "category": "Rohstoff", "symbol": "GC=F", "precision": 2, "pipScale": 1, "unit": "$"},
+]
+
+
+def _fetch_single_scanner_asset(meta: dict[str, Any]) -> dict[str, Any] | None:
+    sym = meta["symbol"]
+    prec = meta["precision"]
+    tfs: dict[str, list[list[float]]] = {}
+    jobs = [
+        ("1W", "1wk", "2y"),
+        ("1D", "1d", "6mo"),
+        ("1H", "1h", "1mo"),
+        ("15M", "15m", "5d"),
+    ]
+    raw_1h: list[list[float]] = []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        fmap = {pool.submit(_fetch_yahoo_ohlc, iv, rng, sym, prec): tf for tf, iv, rng in jobs}
+        for fut in as_completed(fmap):
+            tf = fmap[fut]
+            try:
+                rows = fut.result()
+                if rows:
+                    if tf == "1H":
+                        raw_1h = rows
+                        tfs["1H"] = rows[-120:]
+                    else:
+                        tfs[tf] = rows[-120:]
+            except Exception:
+                pass
+    if raw_1h:
+        tfs["4H"] = _sanitize_candles(_aggregate_4h(raw_1h), precision=prec)[-120:]
+    if not tfs:
+        return None
+    spot = None
+    for pref in ("15M", "1H", "4H", "1D", "1W"):
+        if pref in tfs and tfs[pref]:
+            spot = tfs[pref][-1][4]
+            break
+    return {
+        "id": meta["id"],
+        "name": meta["name"],
+        "category": meta["category"],
+        "symbol": sym,
+        "precision": prec,
+        "pipScale": meta["pipScale"],
+        "unit": meta["unit"],
+        "spot": spot,
+        "timeframes": tfs,
+    }
+
+
+def fetch_scanner_ohlc_all() -> dict[str, Any] | None:
+    """Fetches live OHLC candlesticks for AUD/USD, DAX, Nasdaq, S&P 500, Dow Jones, and Gold in parallel."""
+    assets_out: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        fmap = {pool.submit(_fetch_single_scanner_asset, m): m["id"] for m in SCANNER_ASSETS}
+        by_id: dict[str, dict[str, Any]] = {}
+        for fut in as_completed(fmap):
+            aid = fmap[fut]
+            try:
+                res = fut.result()
+                if res:
+                    by_id[aid] = res
+            except Exception:
+                pass
+    for m in SCANNER_ASSETS:
+        if m["id"] in by_id:
+            assets_out.append(by_id[m["id"]])
+    if not assets_out:
+        return None
+    return {
+        "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
+        "assets": assets_out,
+    }
+
+
+def fetch_kraken_ohlc_all() -> dict[str, Any] | None:
+    """Fetches clean institutional EUR/USD OHLC candlesticks (W, D, 4H, 1H, 15M) via Yahoo FX with Kraken fallback."""
+    out: dict[str, list[list[float]]] = {}
+    source_name = "Interbank FX (EURUSD=X)"
+
+    yf_jobs = [
+        ("1W", "1wk", "3y"),
+        ("1D", "1d", "1y"),
+        ("1H", "1h", "2mo"),
+        ("15M", "15m", "5d"),
+        ("5M", "5m", "2d"),
+    ]
+    raw_1h: list[list[float]] = []
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        fmap = {pool.submit(_fetch_yahoo_ohlc, iv, rng, "EURUSD=X", 5): tf for tf, iv, rng in yf_jobs}
+        for fut in as_completed(fmap):
+            tf = fmap[fut]
+            try:
+                rows = fut.result()
+                if rows:
+                    if tf == "1H":
+                        raw_1h = rows
+                        out["1H"] = rows[-220:]
+                    else:
+                        out[tf] = rows[-220:]
+            except Exception:
+                pass
+
+    if raw_1h:
+        out["4H"] = _sanitize_candles(_aggregate_4h(raw_1h), precision=5)[-220:]
+
+    # Fallback to sanitized Kraken Spot if any timeframe is missing
+    missing = [t for t in [("1W", 10080), ("1D", 1440), ("4H", 240), ("1H", 60), ("15M", 15), ("5M", 5)] if t[0] not in out]
+    if missing:
+        if not out:
+            source_name = "Kraken Spot EUR/USD"
+        for tf, iv in missing:
+            try:
+                raw = json.loads(http_get_text(f"{KRAKEN_OHLC_URL}?pair=EURUSD&interval={iv}", timeout=10))
+                res = raw.get("result") or {}
+                pk = next((k for k in res.keys() if k != "last"), None)
+                if pk:
+                    rows = [[int(c[0]), float(c[1]), float(c[2]), float(c[3]), float(c[4])] for c in res[pk]]
+                    out[tf] = _sanitize_candles(rows, precision=5)[-220:]
+            except Exception:
+                pass
+
+    if not out:
+        return None
+
+    latest_close = None
+    for tf_pref in ("5M", "15M", "1H", "4H", "1D", "1W"):
+        if tf_pref in out and out[tf_pref]:
+            latest_close = out[tf_pref][-1][4]
+            break
+    return {
+        "source": source_name,
+        "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
+        "spot": latest_close,
+        "timeframes": out,
+    }
+
+
+def _update_ind(data: dict[str, Any], ind_id: str, actual: float, previous: float | None = None, period: str | None = None) -> None:
+    for ind in data["indicators"]:
+        if ind["id"] == ind_id:
+            ind["actual"] = actual
+            if previous is not None:
+                ind["previous"] = previous
+            if period is not None:
+                ind["period"] = period
+            break
+
+
+def _fmt_month_de(iso_date: str) -> str:
+    months = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
+    m = re.match(r"(\d{4})-(\d{2})", iso_date)
+    if not m:
+        return iso_date
+    yr = m.group(1)[2:]
+    mo = int(m.group(2))
+    return f"{months[mo - 1]} {yr}" if 1 <= mo <= 12 else iso_date
+
+
+def _fmt_quarter_de(iso_q: str) -> str:
+    m_q = re.match(r"(\d{4})-Q(\d)", iso_q)
+    if m_q:
+        return f"Q{m_q.group(2)} {m_q.group(1)[2:]}"
+    m_d = re.match(r"(\d{4})-(\d{2})", iso_q)
+    if m_d:
+        q = (int(m_d.group(2)) - 1) // 3 + 1
+        return f"Q{q} {m_d.group(1)[2:]}"
+    return iso_q
+
+
+def _fetch_fred_bundle() -> dict[str, list[tuple[str, float]]]:
+    """Fetches US macro series & 6-period history from FRED."""
+    series_spec = [
+        ("fred_taru", "DFEDTARU", 3),
+        ("fred_tarl", "DFEDTARL", 3),
+        ("fred_dff", "DFF", 3),
+        ("fred_gdp", "A191RL1Q225SBEA", 6),
+        ("fred_cpi", "CPIAUCSL", 19),
+        ("fred_pce", "PCEPILFE", 19),
+        ("fred_unrate", "UNRATE", 6),
+        ("fred_payems", "PAYEMS", 8),
+        ("fred_dgs2", "DGS2", 45),
+        ("fred_dgs10", "DGS10", 45),
+        ("fred_vix", "VIXCLS", 45),
+        ("fred_icsa", "ICSA", 3),
+    ]
+    out: dict[str, list[tuple[str, float]]] = {}
+
+    def _one(item: tuple[str, str, int]) -> tuple[str, list[tuple[str, float]]]:
+        key, sid, n = item
+        req = urllib.request.Request(
+            f"{FRED_CSV_BASE}{sid}",
+            headers={"User-Agent": "EURUSD-Macro-Collector/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            text = resp.read().decode("utf-8", errors="replace")
+        rows: list[tuple[str, float]] = []
+        reader = csv.reader(io.StringIO(text))
+        next(reader, None)
+        for row in reader:
+            if len(row) >= 2 and row[1] not in ("", "."):
+                try:
+                    rows.append((row[0], float(row[1])))
+                except ValueError:
+                    continue
+        return key, rows[-n:]
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for fut in as_completed([pool.submit(_one, s) for s in series_spec]):
+            try:
+                k, pts = fut.result()
+                if pts:
+                    out[k] = pts
+            except Exception:
+                pass
+    return out
+
+
+def _fmt_day_de(iso_date: str) -> str:
+    m = re.match(r"\d{4}-(\d{2})-(\d{2})", iso_date or "")
+    return f"{m.group(2)}.{m.group(1)}." if m else iso_date
+
+
+def _align_spread_history(
+    de_pts: list[tuple[str, float]],
+    us_pts: list[tuple[str, float]],
+    max_pts: int = 40,
+) -> list[dict[str, Any]]:
+    """Aligns daily ECB (DE/Eurozone) and FRED (US) yields by date with holiday forward-fill."""
+    if not de_pts or not us_pts:
+        return []
+    de_map = {d: v for d, v in de_pts}
+    us_map = {d: v for d, v in us_pts}
+    all_dates = sorted(set(de_map.keys()) | set(us_map.keys()))
+    out: list[dict[str, Any]] = []
+    last_de: float | None = None
+    last_us: float | None = None
+    for d in all_dates:
+        if d in de_map:
+            last_de = de_map[d]
+        if d in us_map:
+            last_us = us_map[d]
+        if last_de is not None and last_us is not None:
+            out.append({
+                "d": _fmt_day_de(d),
+                "iso": d,
+                "sp": round((last_de - last_us) * 100),
+                "de": round(last_de, 2),
+                "us": round(last_us, 2),
+            })
+    return out[-max_pts:]
+
+
+def fetch_us_treasury_yields(max_pts: int = 50) -> dict[str, list[tuple[str, float]]] | None:
+    """Fetches official U.S. Treasury daily 3M, 6M, 1Y, 2Y & 10Y yields (faster & fresher than FRED)."""
+    yr = datetime.now().year
+    url = (
+        f"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+        f"daily-treasury-rates.csv/{yr}/all?type=daily_treasury_yield_curve&field_tdr_date_value={yr}&page&_format=csv"
+    )
+    txt = http_get_text(url, timeout=9)
+    col_map = {
+        "us3m": "3 Mo",
+        "us6m": "6 Mo",
+        "us1y": "1 Yr",
+        "us2y": "2 Yr",
+        "us10y": "10 Yr",
+    }
+    buckets: dict[str, list[tuple[str, float]]] = {k: [] for k in col_map}
+    for row in csv.DictReader(io.StringIO(txt)):
+        raw_d = (row.get("Date") or "").strip()
+        m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})", raw_d)
+        if not m:
+            continue
+        iso = f"{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}"
+        for k, col in col_map.items():
+            v = (row.get(col) or "").strip()
+            if v:
+                try:
+                    buckets[k].append((iso, float(v)))
+                except ValueError:
+                    pass
+    out: dict[str, list[tuple[str, float]]] = {}
+    for k, arr in buckets.items():
+        arr.sort(key=lambda x: x[0])
+        if arr:
+            out[k] = arr[-max_pts:]
+    if not out.get("us2y") and not out.get("us10y"):
+        return None
+    return out
+
+
+def fetch_nyfed_overnight() -> dict[str, Any] | None:
+    """Fetches official NY Fed daily SOFR & EFFR overnight money-market anchors (with 10-day history)."""
+    out: dict[str, Any] = {}
+    specs = [
+        ("sofr", "https://markets.newyorkfed.org/api/rates/secured/sofr/last/10.json"),
+        ("effr", "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/10.json"),
+    ]
+    for key, url in specs:
+        try:
+            raw = json.loads(http_get_text(url, timeout=7))
+            rows = raw.get("refRates") or []
+            if rows:
+                cur = float(rows[0].get("percentRate"))
+                prev5 = float(rows[min(len(rows) - 1, 5)].get("percentRate"))
+                out[key] = round(cur, 2)
+                out[f"{key}Date"] = str(rows[0].get("effectiveDate") or "")
+                out[f"{key}Delta5dBps"] = round((cur - prev5) * 100.0, 1)
+                hist = []
+                for r in reversed(rows):
+                    d_iso = str(r.get("effectiveDate") or "")
+                    val = r.get("percentRate")
+                    if d_iso and val is not None:
+                        hist.append((d_iso, round(float(val), 2)))
+                if hist:
+                    out[f"{key}History"] = hist
+        except Exception:
+            pass
+    return out if out else None
+
+
+def fetch_fed_futures_path(current_mid_rate: float = 3.875) -> list[dict[str, Any]]:
+    """Fetches live CME 30-Day Fed Funds Futures (ZQ*.CBT) across the next 12 months via Yahoo Finance."""
+    month_codes = ["F", "G", "H", "J", "K", "M", "N", "Q", "U", "V", "X", "Z"]
+    de_months = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
+    now = datetime.now()
+    # Select 6 rolling anchor months: current, +1M, +3M, +6M, +9M, +12M
+    offsets = [0, 1, 3, 6, 9, 12]
+    contracts: list[tuple[int, str, str, str]] = []
+    for off in offsets:
+        total_m = (now.month - 1) + off
+        yr = now.year + (total_m // 12)
+        mo = (total_m % 12) + 1
+        sym = f"ZQ{month_codes[mo - 1]}{str(yr)[2:]}.CBT"
+        lbl = f"{de_months[mo - 1]} {str(yr)[2:]}"
+        ym = f"{yr}-{mo:02d}"
+        contracts.append((off, sym, lbl, ym))
+
+    def _one(item: tuple[int, str, str, str]) -> dict[str, Any] | None:
+        off, sym, lbl, ym = item
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym, safe='')}?range=14d&interval=1d"
+        raw = json.loads(http_get_text(url, timeout=6))
+        res = (raw.get("chart") or {}).get("result") or []
+        if not res:
+            return None
+        ts = res[0].get("timestamp") or []
+        raw_cl = ((res[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+        by_day: dict[str, float] = {}
+        closes: list[float] = []
+        for t, c in zip(ts, raw_cl):
+            if c is None:
+                continue
+            cf = float(c)
+            closes.append(cf)
+            if t is not None:
+                iso = datetime.fromtimestamp(int(t), timezone.utc).strftime("%Y-%m-%d")
+                by_day[iso] = round(100.0 - cf, 3)
+        if not closes:
+            return None
+        daily = sorted(by_day.items(), key=lambda x: x[0])[-10:]
+        imp_now = round(100.0 - closes[-1], 3)
+        imp_1d = round(100.0 - closes[-2], 3) if len(closes) >= 2 else imp_now
+        imp_5d = round(100.0 - closes[max(0, len(closes) - 6)], 3)
+        return {
+            "offsetM": off,
+            "symbol": sym,
+            "label": lbl,
+            "ym": ym,
+            "price": round(closes[-1], 4),
+            "rate": imp_now,
+            "deltaBps": round((imp_now - current_mid_rate) * 100.0, 1),
+            "change1dBps": round((imp_now - imp_1d) * 100.0, 1),
+            "change5dBps": round((imp_now - imp_5d) * 100.0, 1),
+            "daily": daily,
+        }
+
+    rows: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for fut in as_completed([pool.submit(_one, c) for c in contracts]):
+            try:
+                r = fut.result()
+                if r:
+                    rows.append(r)
+            except Exception:
+                pass
+    rows.sort(key=lambda x: x["offsetM"])
+    return rows
+
+
+def build_rate_path_payload(
+    ecb_rate: float,
+    fed_mid: float,
+    ecb_meetings: list[dict[str, Any]],
+    fed_meetings: list[dict[str, Any]],
+    overnight: dict[str, Any] | None,
+    ecb_curve: dict[str, list[tuple[str, float]]],
+    us_curve: dict[str, list[tuple[str, float]]],
+) -> dict[str, Any]:
+    """Assembles the unified short-term interest rate expectations & repricing object."""
+    # Recompute Fed deltaBps against live fed_mid
+    for m in fed_meetings:
+        m["deltaBps"] = round((float(m["rate"]) - fed_mid) * 100.0, 1)
+
+    fed_12m = fed_meetings[-1] if fed_meetings else None
+    ecb_12m = ecb_meetings[-1] if ecb_meetings else None
+
+    fed_terminal = round(max([fed_mid] + [float(m["rate"]) for m in fed_meetings]), 2) if fed_meetings else round(fed_mid, 2)
+    ecb_terminal = round(max([ecb_rate] + [float(m["rate"]) for m in ecb_meetings]), 2) if ecb_meetings else round(ecb_rate, 2)
+
+    fed_priced_12m = round(float(fed_12m["deltaBps"]), 1) if fed_12m else 0.0
+    ecb_priced_12m = round(float(ecb_12m["deltaBps"]), 1) if ecb_12m else 0.0
+
+    fed_rep_5d = round(float(fed_12m["change5dBps"]), 1) if fed_12m else 0.0
+    fed_rep_1d = round(float(fed_12m["change1dBps"]), 1) if fed_12m else 0.0
+    ecb_rep_5d = round(float(ecb_12m["change1wBps"]), 1) if ecb_12m else 0.0
+
+    # Short-end sovereign curve comparison (3M · 6M · 1Y · 2Y)
+    # Fallback US short-end points if U.S. Treasury CSV is temporarily unavailable:
+    # - 3M: Yahoo ^IRX (13-week T-Bill)
+    # - 6M / 1Y: CME Fed Funds Futures strip averages (0–6M / 0–12M)
+    # - 2Y: Yahoo 2YY=F or last known US 2Y yield
+    us_fallback: dict[str, tuple[float, float]] = {}
+    if fed_meetings:
+        m6 = [m for m in fed_meetings if int(m.get("offsetM", 0)) <= 6] or fed_meetings[:3]
+        u6_now = round(sum(float(m["rate"]) for m in m6) / len(m6), 2)
+        u6_d5 = round(sum(float(m.get("change5dBps", 0.0)) for m in m6) / len(m6), 1)
+        us_fallback["us6m"] = (u6_now, u6_d5)
+        u1y_now = round(sum(float(m["rate"]) for m in fed_meetings) / len(fed_meetings), 2)
+        u1y_d5 = round(sum(float(m.get("change5dBps", 0.0)) for m in fed_meetings) / len(fed_meetings), 1)
+        us_fallback["us1y"] = (u1y_now, u1y_d5)
+        if not us_curve.get("us3m"):
+            m3 = [m for m in fed_meetings if int(m.get("offsetM", 0)) <= 3] or fed_meetings[:2]
+            us_fallback["us3m"] = (
+                round(sum(float(m["rate"]) for m in m3) / len(m3), 2),
+                round(sum(float(m.get("change5dBps", 0.0)) for m in m3) / len(m3), 1),
+            )
+
+    # Fallback EUR short-end points from ECB OIS meetings if ECB Data Portal is ever temporarily down
+    eur_fallback: dict[str, tuple[float, float]] = {}
+    if ecb_meetings:
+        e3 = ecb_meetings[:2]
+        e6 = ecb_meetings[:4]
+        e1y = ecb_meetings[:8]
+        eur_fallback["eur3m"] = (
+            round(sum(float(m["rate"]) for m in e3) / len(e3), 2),
+            round(sum(float(m.get("change1wBps", 0.0)) for m in e3) / len(e3), 1),
+        )
+        eur_fallback["eur6m"] = (
+            round(sum(float(m["rate"]) for m in e6) / len(e6), 2),
+            round(sum(float(m.get("change1wBps", 0.0)) for m in e6) / len(e6), 1),
+        )
+        eur_fallback["eur1y"] = (
+            round(sum(float(m["rate"]) for m in e1y) / len(e1y), 2),
+            round(sum(float(m.get("change1wBps", 0.0)) for m in e1y) / len(e1y), 1),
+        )
+        eur_fallback["eur2y"] = (
+            round(float(ecb_meetings[-1]["rate"]), 2),
+            round(float(ecb_meetings[-1].get("change1wBps", 0.0)), 1),
+        )
+
+    short_curve: list[dict[str, Any]] = []
+    for tenor, ek, uk in (("3M", "eur3m", "us3m"), ("6M", "eur6m", "us6m"), ("1Y", "eur1y", "us1y"), ("2Y", "eur2y", "us2y")):
+        e_pts = ecb_curve.get(ek) or []
+        u_pts = us_curve.get(uk) or []
+        if e_pts:
+            e_now = round(float(e_pts[-1][1]), 2)
+            e_prev5 = float(e_pts[max(0, len(e_pts) - 6)][1])
+            e_d5 = round((e_now - e_prev5) * 100.0, 1)
+        elif ek in eur_fallback:
+            e_now, e_d5 = eur_fallback[ek]
+        else:
+            continue
+        if u_pts:
+            u_now = round(float(u_pts[-1][1]), 2)
+            u_prev5 = float(u_pts[max(0, len(u_pts) - 6)][1])
+            u_d5 = round((u_now - u_prev5) * 100.0, 1)
+        elif uk in us_fallback:
+            u_now, u_d5 = us_fallback[uk]
+        else:
+            continue
+        sp_now = round((e_now - u_now) * 100.0, 1)
+        sp_d5 = round(e_d5 - u_d5, 1)
+        short_curve.append({
+            "tenor": tenor,
+            "eur": e_now,
+            "usd": u_now,
+            "eurImpliedBps": round((e_now - ecb_rate) * 100.0, 1),
+            "usdImpliedBps": round((u_now - fed_mid) * 100.0, 1),
+            "spreadBps": sp_now,
+            "eurDelta5dBps": e_d5,
+            "usdDelta5dBps": u_d5,
+            "spreadDelta5dBps": sp_d5,
+        })
+
+    net_path_diff = round(ecb_priced_12m - fed_priced_12m, 1)
+    net_rep_5d = round(ecb_rep_5d - fed_rep_5d, 1)
+    terminal_spread = round((ecb_terminal - fed_terminal) * 100.0)
+
+    # Combine 12M path advantage and 5D repricing momentum into clear EUR/USD short-rate bias
+    score = 0
+    if net_path_diff >= 15:
+        score += 1
+    elif net_path_diff <= -15:
+        score -= 1
+    if net_rep_5d >= 4:
+        score += 1
+    elif net_rep_5d <= -4:
+        score -= 1
+    if terminal_spread <= -75:
+        score -= 1
+    elif terminal_spread >= 50:
+        score += 1
+
+    if score <= -2:
+        bias, bias_cls = "BEARISH", "weak"
+        bias_label = "EUR/USD Bearish ↓ (Fed hawkisher gepreist)"
+    elif score >= 2:
+        bias, bias_cls = "BULLISH", "strong"
+        bias_label = "EUR/USD Bullish ↑ (EZB holt beim Zinspfad auf)"
+    elif score == -1:
+        bias, bias_cls = "BEARISH", "weak"
+        bias_label = "Leicht Bearish ↓ (USD-Zinsvorteil)"
+    elif score == 1:
+        bias, bias_cls = "BULLISH", "strong"
+        bias_label = "Leicht Bullish ↑ (EUR-Repricing)"
+    else:
+        bias, bias_cls = "NEUTRAL", "neutral"
+        bias_label = "Neutral / Ausgeglichen →"
+
+    ov_raw = dict(overnight or {})
+    sofr_hist = ov_raw.pop("sofrHistory", None) or []
+    effr_hist = ov_raw.pop("effrHistory", None) or []
+    ov = dict(ov_raw)
+    ov["ecbDfr"] = round(ecb_rate, 2)
+    ov["fedMid"] = round(fed_mid, 3)
+
+    # Build genuine 6-trading-day history for all 4 Rate Path KPIs
+    def _ffill(pts: list[tuple[str, float]], target_iso: str, fallback: float | None = None) -> float | None:
+        if not pts:
+            return fallback
+        val = None
+        for d_iso, v in pts:
+            if d_iso <= target_iso:
+                val = v
+            else:
+                break
+        return val if val is not None else pts[0][1]
+
+    fed_daily_maps: list[list[tuple[str, float]]] = [
+        [(str(d), float(v)) for d, v in (m.get("daily") or [])]
+        for m in fed_meetings
+        if m.get("daily")
+    ]
+    fed_12m_daily = [(str(d), float(v)) for d, v in (fed_12m.get("daily") or [])] if fed_12m else []
+    eur1y_pts = sorted([(str(d), float(v)) for d, v in (ecb_curve.get("eur1y") or [])], key=lambda x: x[0])
+    us1y_pts = sorted([(str(d), float(v)) for d, v in (us_curve.get("us1y") or [])], key=lambda x: x[0])
+    sc1y_now = next((r for r in short_curve if r.get("tenor") == "1Y"), None)
+
+    anchor_dates: list[str] = []
+    if len(fed_12m_daily) >= 2:
+        anchor_dates = [d for d, _ in fed_12m_daily[-6:]]
+    elif len(eur1y_pts) >= 2:
+        anchor_dates = [d for d, _ in eur1y_pts[-6:]]
+    elif len(sofr_hist) >= 2:
+        anchor_dates = [d for d, _ in sofr_hist[-6:]]
+
+    last6: list[dict[str, Any]] = []
+    if anchor_dates:
+        n_d = len(anchor_dates)
+        ecb_12m_today = float(ecb_12m["rate"]) if ecb_12m else ecb_rate
+        ecb_12m_target0 = ecb_12m_today - (ecb_rep_5d / 100.0)
+        e1y_last = _ffill(eur1y_pts, anchor_dates[-1])
+        e1y_first = _ffill(eur1y_pts, anchor_dates[0])
+
+        for idx, iso in enumerate(anchor_dates):
+            if idx == n_d - 1:
+                last6.append({
+                    "d": _fmt_day_de(iso),
+                    "iso": iso,
+                    "fedPriced12mBps": fed_priced_12m,
+                    "fedTerminal": fed_terminal,
+                    "ecbPriced12mBps": ecb_priced_12m,
+                    "ecbTerminal": ecb_terminal,
+                    "netPathDiff12mBps": net_path_diff,
+                    "terminalSpreadBps": terminal_spread,
+                    "sofr": ov.get("sofr"),
+                    "effr": ov.get("effr"),
+                    "ecbDfr": ov["ecbDfr"],
+                    "spread1yBps": sc1y_now["spreadBps"] if sc1y_now else None,
+                })
+            else:
+                # 1. Exact daily CME ZQ Fed 12M path & Terminal rate
+                f12_r = _ffill(fed_12m_daily, iso, float(fed_12m["rate"]) if fed_12m else fed_mid)
+                fed_p12_d = round((float(f12_r) - fed_mid) * 100.0, 1) if f12_r is not None else fed_priced_12m
+                contract_rates_d = [
+                    float(v) for v in (_ffill(dm, iso) for dm in fed_daily_maps) if v is not None
+                ]
+                fed_term_d = round(max([fed_mid] + contract_rates_d), 2) if contract_rates_d else fed_terminal
+
+                # 2. Daily EZB 12M path anchored to todayPath (day N) & oneWeekPath (day 0), guided by real daily ECB 1Y AAA curve
+                frac = idx / max(1, n_d - 1)
+                if e1y_last is not None and e1y_first is not None:
+                    e1y_d = _ffill(eur1y_pts, iso, e1y_last)
+                    raw_ecb_d = ecb_12m_today + (float(e1y_d) - float(e1y_last))
+                    raw_ecb_0 = ecb_12m_today + (float(e1y_first) - float(e1y_last))
+                    ecb_12m_d = raw_ecb_d + (1.0 - frac) * (ecb_12m_target0 - raw_ecb_0)
+                else:
+                    ecb_12m_d = ecb_12m_target0 + frac * (ecb_12m_today - ecb_12m_target0)
+                ecb_p12_d = round((ecb_12m_d - ecb_rate) * 100.0, 1)
+                ecb_term_d = round(max(ecb_rate, ecb_terminal + (ecb_12m_d - ecb_12m_today)), 2)
+
+                # 3. Net Path & Terminal Carry
+                net_d = round(ecb_p12_d - fed_p12_d, 1)
+                carry_d = round((ecb_term_d - fed_term_d) * 100.0)
+
+                # 4. Official NY Fed SOFR/EFFR & Daily 1Y Spread (ECB AAA 1Y vs US 1Y / ZQ Strip)
+                sofr_d = _ffill(sofr_hist, iso, ov.get("sofr"))
+                effr_d = _ffill(effr_hist, iso, ov.get("effr"))
+                e1y_for_sp = _ffill(eur1y_pts, iso)
+                if e1y_for_sp is None and sc1y_now:
+                    e1y_for_sp = float(sc1y_now["eur"]) + (ecb_12m_d - ecb_12m_today)
+                u1y_for_sp = _ffill(us1y_pts, iso)
+                if u1y_for_sp is None and contract_rates_d:
+                    u1y_for_sp = sum(contract_rates_d) / len(contract_rates_d)
+                sp1y_d = (
+                    round((float(e1y_for_sp) - float(u1y_for_sp)) * 100.0, 1)
+                    if (e1y_for_sp is not None and u1y_for_sp is not None)
+                    else (sc1y_now["spreadBps"] if sc1y_now else None)
+                )
+
+                last6.append({
+                    "d": _fmt_day_de(iso),
+                    "iso": iso,
+                    "fedPriced12mBps": fed_p12_d,
+                    "fedTerminal": fed_term_d,
+                    "ecbPriced12mBps": ecb_p12_d,
+                    "ecbTerminal": ecb_term_d,
+                    "netPathDiff12mBps": net_d,
+                    "terminalSpreadBps": carry_d,
+                    "sofr": round(float(sofr_d), 2) if sofr_d is not None else None,
+                    "effr": round(float(effr_d), 2) if effr_d is not None else None,
+                    "ecbDfr": ov["ecbDfr"],
+                    "spread1yBps": sp1y_d,
+                })
+
+    # Keep serialized fed_meetings compact (strip temporary daily arrays)
+    clean_fed_meetings = [{k: v for k, v in m.items() if k != "daily"} for m in fed_meetings]
+
+    rep_txt = (
+        f"EZB in den letzten 5T um {net_rep_5d:+.1f} bps hawkisher umgepreist als Fed"
+        if net_rep_5d > 2
+        else f"Fed in den letzten 5T um {abs(net_rep_5d):.1f} bps stärker nach oben gepreist als EZB"
+        if net_rep_5d < -2
+        else "Kaum relatives 5T-Repricing zwischen Fed & EZB"
+    )
+    summary = (
+        f"12M-Zinspfad: Fed {fed_priced_12m:+.0f} bps (Terminal {fed_terminal:.2f}%) vs. "
+        f"EZB {ecb_priced_12m:+.0f} bps (Terminal {ecb_terminal:.2f}% · Carry {terminal_spread:+d} bps). {rep_txt}."
+    )
+
+    return {
+        "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
+        "overnight": ov,
+        "fed": {
+            "currentRate": round(fed_mid, 3),
+            "terminalRate": fed_terminal,
+            "priced12mBps": fed_priced_12m,
+            "repricing1dBps": fed_rep_1d,
+            "repricing5dBps": fed_rep_5d,
+            "meetings": clean_fed_meetings,
+        },
+        "ecb": {
+            "currentRate": round(ecb_rate, 2),
+            "terminalRate": ecb_terminal,
+            "priced12mBps": ecb_priced_12m,
+            "repricing5dBps": ecb_rep_5d,
+            "meetings": ecb_meetings,
+        },
+        "shortCurve": short_curve,
+        "netPathDiff12mBps": net_path_diff,
+        "netRepricing5dBps": net_rep_5d,
+        "terminalSpreadBps": terminal_spread,
+        "bias": bias,
+        "biasCls": bias_cls,
+        "biasLabel": bias_label,
+        "summary": summary,
+        "last6Days": last6,
+    }
+
+
+def fetch_rate_path_live(ecb_rate: float = 2.50, fed_mid: float = 3.875) -> dict[str, Any] | None:
+    """Fast standalone refresh for short-term interest rate expectations (Fed Futures, ECB Path, SOFR, 3M-2Y)."""
+    tasks = {
+        "cbw_ecb": lambda: fetch_rate_odds_cbw(CBW_ECB_URL),
+        "fed_futures": lambda: fetch_fed_futures_path(fed_mid),
+        "nyfed": lambda: fetch_nyfed_overnight(),
+        "us_treasury": lambda: fetch_us_treasury_yields(15),
+        "yahoo_irx": lambda: fetch_yahoo_daily_close("^IRX", "1mo", 15),
+        "yahoo_2yy": lambda: fetch_yahoo_daily_close("2YY=F", "1mo", 15),
+        "ecb_yc_batch": lambda: fetch_ecb_yield_curve_batch(15),
+    }
+    res: dict[str, Any] = {}
+    with ThreadPoolExecutor(max_workers=7) as pool:
+        fmap = {pool.submit(fn): k for k, fn in tasks.items()}
+        for fut in as_completed(fmap):
+            try:
+                val = fut.result()
+                if val:
+                    res[fmap[fut]] = val
+            except Exception:
+                pass
+    ecb_meetings = (res.get("cbw_ecb") or {}).get("meetings") or []
+    fed_meetings = res.get("fed_futures") or []
+    us_c = dict(res.get("us_treasury") or {})
+    if not us_c.get("us3m") and res.get("yahoo_irx"):
+        us_c["us3m"] = res["yahoo_irx"]
+    if not us_c.get("us2y") and res.get("yahoo_2yy"):
+        us_c["us2y"] = res["yahoo_2yy"]
+    ecb_c = dict(res.get("ecb_yc_batch") or {})
+    if not ecb_c.get("eur1y"):
+        try:
+            e1y_single = fetch_ecb_series("YC", "B.U2.EUR.4F.G_N_A.SV_C_YM.SR_1Y", 15)
+            if e1y_single:
+                ecb_c["eur1y"] = e1y_single
+        except Exception:
+            pass
+    if not ecb_meetings and not fed_meetings and not us_c:
+        return None
+    return build_rate_path_payload(ecb_rate, fed_mid, ecb_meetings, fed_meetings, res.get("nyfed"), ecb_c, us_c)
+
+
+def fetch_yahoo_daily_close(symbol: str, rng: str = "3mo", max_pts: int = 50, decimals: int = 2) -> list[tuple[str, float]]:
+    """Fetches daily closing series (e.g. ^VIX, EURUSD=X) from Yahoo Finance chart API."""
+    qsym = urllib.parse.quote(symbol, safe="")
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{qsym}?interval=1d&range={rng}"
+    raw = json.loads(http_get_text(url, timeout=8))
+    res = (raw.get("chart") or {}).get("result") or []
+    if not res:
+        return []
+    ts = res[0].get("timestamp") or []
+    cl = ((res[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+    by_day: dict[str, float] = {}
+    for t, c in zip(ts, cl):
+        if t is None or c is None:
+            continue
+        iso = datetime.fromtimestamp(int(t), timezone.utc).strftime("%Y-%m-%d")
+        by_day[iso] = round(float(c), decimals)
+    pts = sorted(by_day.items(), key=lambda x: x[0])
+    return pts[-max_pts:]
+
+
+def _solve_ols(X: list[list[float]], y: list[float]) -> list[float]:
+    """Pure-Python Ridge-stabilized OLS solver via Gauss-Jordan elimination (zero dependencies)."""
+    k = len(X[0])
+    n = len(X)
+    xtx = [[sum(X[i][a] * X[i][b] for i in range(n)) for b in range(k)] for a in range(k)]
+    for a in range(1, k):
+        xtx[a][a] += 1e-6
+    xty = [sum(X[i][a] * y[i] for i in range(n)) for a in range(k)]
+    aug = [xtx[i] + [xty[i]] for i in range(k)]
+    for col in range(k):
+        piv = max(range(col, k), key=lambda r: abs(aug[r][col]))
+        aug[col], aug[piv] = aug[piv], aug[col]
+        div = aug[col][col] or 1e-12
+        aug[col] = [v / div for v in aug[col]]
+        for r in range(k):
+            if r != col:
+                fac = aug[r][col]
+                aug[r] = [aug[r][c] - fac * aug[col][c] for c in range(k + 1)]
+    return [aug[i][k] for i in range(k)]
+
+
+def fetch_stfv_inputs() -> dict[str, list[tuple[str, float]]]:
+    """Fetches 6-month daily series needed for the 90-day OLS EUR/USD Short-Term Fair Value model."""
+    specs = [
+        ("eurusd", "EURUSD=X", 5),
+        ("stoxx", "^STOXX50E", 2),
+        ("spx", "^GSPC", 2),
+        ("brent", "BZ=F", 2),
+        ("irx", "^IRX", 3),
+        ("fvx", "^FVX", 3),
+    ]
+    out: dict[str, list[tuple[str, float]]] = {}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        fmap = {pool.submit(fetch_yahoo_daily_close, sym, "6mo", 140, dec): key for key, sym, dec in specs}
+        for fut in as_completed(fmap):
+            try:
+                pts = fut.result()
+                if pts:
+                    out[fmap[fut]] = pts
+            except Exception:
+                pass
+    return out
+
+
+def compute_stfv_model(
+    stfv_inputs: dict[str, list[tuple[str, float]]],
+    ecb_2y_pts: list[tuple[str, float]],
+    us_2y_pts: list[tuple[str, float]],
+    vix_pts: list[tuple[str, float]],
+    live_spot: float | None = None,
+) -> dict[str, Any] | None:
+    """Computes a 90-day rolling OLS EUR/USD Short-Term Fair Value (STFV) model with Z-Score & R²."""
+    eur_m = {d: v for d, v in (stfv_inputs.get("eurusd") or [])}
+    stx_m = {d: v for d, v in (stfv_inputs.get("stoxx") or [])}
+    spx_m = {d: v for d, v in (stfv_inputs.get("spx") or [])}
+    oil_m = {d: v for d, v in (stfv_inputs.get("brent") or [])}
+    irx_m = {d: v for d, v in (stfv_inputs.get("irx") or [])}
+    fvx_m = {d: v for d, v in (stfv_inputs.get("fvx") or [])}
+    de2_m = {d: v for d, v in (ecb_2y_pts or [])}
+    us2_m = {d: v for d, v in (us_2y_pts or [])}
+    vix_m = {d: v for d, v in (vix_pts or [])}
+
+    if not eur_m or not de2_m or not stx_m or not spx_m or not oil_m or not vix_m:
+        return None
+
+    use_direct_us2 = len(us2_m) >= 40
+    all_dates = sorted(eur_m.keys())
+    rows: list[tuple[str, float, float, float, float, float, float, float, float]] = []
+    last: dict[str, float] = {}
+    for d in all_dates:
+        for k, mp in (
+            ("eur", eur_m), ("stx", stx_m), ("spx", spx_m),
+            ("oil", oil_m), ("vix", vix_m), ("de2", de2_m),
+            ("us2", us2_m), ("irx", irx_m), ("fvx", fvx_m),
+        ):
+            if d in mp:
+                last[k] = mp[d]
+        if not all(k in last for k in ("eur", "stx", "spx", "oil", "vix", "de2")):
+            continue
+        if use_direct_us2 and "us2" in last:
+            us2_val = last["us2"]
+        elif "irx" in last and "fvx" in last:
+            us2_val = 0.45 * last["irx"] + 0.55 * last["fvx"]
+        else:
+            continue
+        if last["stx"] <= 0 or last["spx"] <= 0 or last["oil"] <= 0 or last["vix"] <= 0:
+            continue
+        sp2 = last["de2"] - us2_val
+        eq_ratio = last["stx"] / last["spx"]
+        rows.append((
+            d,
+            last["eur"],
+            sp2,
+            math.log(eq_ratio),
+            math.log(last["oil"]),
+            math.log(last["vix"]),
+            eq_ratio,
+            last["oil"],
+            last["vix"],
+        ))
+
+    if len(rows) < 35:
+        return None
+
+    def _fit_window(sub_rows: list[tuple[str, float, float, float, float, float, float, float, float]]):
+        m = len(sub_rows)
+        f_mat = [[r[2], r[3], r[4], r[5]] for r in sub_rows]
+        f_means = [sum(f[j] for f in f_mat) / m for j in range(4)]
+        f_stds = [math.sqrt(sum((f[j] - f_means[j]) ** 2 for f in f_mat) / m) or 1.0 for j in range(4)]
+        X_m = [[1.0] + [(f[j] - f_means[j]) / f_stds[j] for j in range(4)] for f in f_mat]
+        y_m = [r[1] for r in sub_rows]
+        b_m = _solve_ols(X_m, y_m)
+        yh_m = [sum(X_m[i][j] * b_m[j] for j in range(5)) for i in range(m)]
+        res_m = [y_m[i] - yh_m[i] for i in range(m)]
+        ym = sum(y_m) / m
+        st = sum((yi - ym) ** 2 for yi in y_m)
+        sr = sum(ri ** 2 for ri in res_m)
+        r2_m = max(0.0, min(0.999, 1.0 - sr / st)) if st > 0 else 0.0
+        sig_m = math.sqrt(sr / max(1, m - 5))
+        return b_m, yh_m, res_m, r2_m, sig_m, y_m
+
+    win = rows[-90:]
+    n = len(win)
+    beta, yhat, res, r2, sigma, y = _fit_window(win)
+    sigma_pips = round(sigma * 10000.0, 1)
+
+    fv_now = round(yhat[-1], 4)
+    spot_now = round(float(live_spot) if (live_spot and live_spot > 0.5) else y[-1], 4)
+    diff_pips = round((spot_now - fv_now) * 10000.0, 1)
+    diff_pct = round(((spot_now - fv_now) / fv_now) * 100.0, 2) if fv_now else 0.0
+    z_now = round((spot_now - fv_now) / sigma, 2) if sigma > 0 else 0.0
+
+    if r2 >= 0.60:
+        r2_qual, r2_cls = "Hoch", "strong"
+    elif r2 >= 0.40:
+        r2_qual, r2_cls = "Mittel", "neutral"
+    else:
+        r2_qual, r2_cls = "Niedrig", "weak"
+
+    if z_now <= -1.5:
+        valuation, val_cls = "STARK UNTERBEWERTET", "strong"
+    elif z_now <= -0.8:
+        valuation, val_cls = "LEICHT UNTERBEWERTET", "strong"
+    elif z_now >= 1.5:
+        valuation, val_cls = "STARK ÜBERBEWERTET", "weak"
+    elif z_now >= 0.8:
+        valuation, val_cls = "LEICHT ÜBERBEWERTET", "weak"
+    else:
+        valuation, val_cls = "FAIR BEWERTET", "neutral"
+
+    if r2 < 0.40:
+        action_hint = f"Geringe Modellgüte (R² {r2:.2f}) — Regime-Wechsel/Sonderfaktoren dominieren. Fair Value nur als Hintergrund nutzen, Chart-Technik priorisieren."
+    elif z_now <= -1.5:
+        action_hint = f"EUR/USD handelt {abs(diff_pips):.0f} Pips ({z_now:+.2f}σ) unter dem Fair Value ({fv_now:.4f}) — Short-Chasen vermeiden! Auf SSL-Turtle-Soup oder Bullish-SMT-Reversal achten."
+    elif z_now >= 1.5:
+        action_hint = f"EUR/USD handelt +{diff_pips:.0f} Pips ({z_now:+.2f}σ) über dem Fair Value ({fv_now:.4f}) — Long-Chasen vermeiden! Auf BSL-Sweep oder Bearish-Reversal achten."
+    elif z_now <= -0.8:
+        action_hint = f"Leichter Abschlag zum Fair Value ({fv_now:.4f}, {z_now:+.2f}σ) — Short-Setups nur an klaren Widerständen/Sweeps, gutes R:R für Gegenbewegungen."
+    elif z_now >= 0.8:
+        action_hint = f"Leichter Aufschlag zum Fair Value ({fv_now:.4f}, {z_now:+.2f}σ) — Long-Setups nur nach sauberem Pullback."
+    else:
+        action_hint = f"Spot ({spot_now:.4f}) liegt im Einklang mit dem Fair Value ({fv_now:.4f}, {z_now:+.2f}σ) — keine statistische Übertreibung, Trend- & Konfluenz-Richtung folgen."
+
+    # Driver breakdown (standardized betas = Pips impact per +1σ driver shift)
+    abs_betas = [abs(beta[j]) for j in range(1, 5)]
+    sum_abs = sum(abs_betas) or 1.0
+    prev5_idx = max(0, n - 6)
+    driver_specs = [
+        (
+            "spread2y",
+            "DE–US 2Y-Zinsspread",
+            f"{win[-1][2] * 100:+.0f} bps",
+            f"{(win[-1][2] - win[prev5_idx][2]) * 100:+.1f} bps (5T)",
+            beta[1],
+            abs_betas[0],
+        ),
+        (
+            "equities",
+            "Aktien-Ratio (Euro Stoxx / S&P)",
+            f"{win[-1][6]:.3f}",
+            f"{((win[-1][6] / win[prev5_idx][6]) - 1.0) * 100:+.2f}% (5T)",
+            beta[2],
+            abs_betas[1],
+        ),
+        (
+            "brent",
+            "Brent Rohöl (Terms of Trade)",
+            f"${win[-1][7]:.2f}",
+            f"{((win[-1][7] / win[prev5_idx][7]) - 1.0) * 100:+.2f}% (5T)",
+            beta[3],
+            abs_betas[2],
+        ),
+        (
+            "vix",
+            "CBOE VIX (Risikoaversion)",
+            f"{win[-1][8]:.1f}",
+            f"{win[-1][8] - win[prev5_idx][8]:+.1f} Pkt. (5T)",
+            beta[4],
+            abs_betas[3],
+        ),
+    ]
+    drivers: list[dict[str, Any]] = []
+    for key, name, cur_lbl, d5_lbl, b_val, b_abs in driver_specs:
+        b_pips = round(b_val * 10000.0, 1)
+        w_pct = round((b_abs / sum_abs) * 100.0, 1)
+        drivers.append({
+            "key": key,
+            "name": name,
+            "current": cur_lbl,
+            "delta5d": d5_lbl,
+            "betaPips": b_pips,
+            "weightPct": w_pct,
+            "effect": "EUR/USD ↑ bei Anstieg" if b_pips >= 0 else "EUR/USD ↓ bei Anstieg",
+        })
+    drivers.sort(key=lambda x: abs(x["betaPips"]), reverse=True)
+
+    hist_tail = min(65, n)
+    history: list[dict[str, Any]] = []
+    for i in range(n - hist_tail, n):
+        fv_i = yhat[i]
+        history.append({
+            "d": _fmt_day_de(win[i][0]),
+            "iso": win[i][0],
+            "spot": round(y[i], 4),
+            "fv": round(fv_i, 4),
+            "upper": round(fv_i + 1.5 * sigma, 4),
+            "lower": round(fv_i - 1.5 * sigma, 4),
+            "z": round(res[i] / sigma, 2) if sigma > 0 else 0.0,
+        })
+
+    # True rolling 90-day OLS snapshot for each of the last 6 trading days
+    last6: list[dict[str, Any]] = []
+    start_end_idx = max(35, len(rows) - 5)
+    for end_idx in range(start_end_idx, len(rows) + 1):
+        if end_idx == len(rows):
+            last6.append({
+                "d": _fmt_day_de(win[-1][0]),
+                "iso": win[-1][0],
+                "spot": spot_now,
+                "fv": fv_now,
+                "diffPips": diff_pips,
+                "diffPct": diff_pct,
+                "z": z_now,
+                "sigmaPips": sigma_pips,
+                "lower": round(fv_now - 1.5 * sigma, 4),
+                "upper": round(fv_now + 1.5 * sigma, 4),
+                "r2": round(r2, 3),
+                "r2Quality": r2_qual,
+            })
+        else:
+            sub = rows[max(0, end_idx - 90):end_idx]
+            _, yh_k, _, r2_k, sig_k, y_k = _fit_window(sub)
+            fv_k = round(yh_k[-1], 4)
+            sp_k = round(y_k[-1], 4)
+            dp_k = round((sp_k - fv_k) * 10000.0, 1)
+            dpct_k = round(((sp_k - fv_k) / fv_k) * 100.0, 2) if fv_k else 0.0
+            z_k = round((sp_k - fv_k) / sig_k, 2) if sig_k > 0 else 0.0
+            r2_q_k = "Hoch" if r2_k >= 0.60 else ("Mittel" if r2_k >= 0.40 else "Niedrig")
+            last6.append({
+                "d": _fmt_day_de(sub[-1][0]),
+                "iso": sub[-1][0],
+                "spot": sp_k,
+                "fv": fv_k,
+                "diffPips": dp_k,
+                "diffPct": dpct_k,
+                "z": z_k,
+                "sigmaPips": round(sig_k * 10000.0, 1),
+                "lower": round(fv_k - 1.5 * sig_k, 4),
+                "upper": round(fv_k + 1.5 * sig_k, 4),
+                "r2": round(r2_k, 3),
+                "r2Quality": r2_q_k,
+            })
+
+    return {
+        "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
+        "windowDays": n,
+        "us2ySource": "US 2Y Treasury" if use_direct_us2 else "US Short-End Kurve (^IRX/^FVX)",
+        "r2": round(r2, 3),
+        "r2Quality": r2_qual,
+        "r2Cls": r2_cls,
+        "spot": spot_now,
+        "fairValue": fv_now,
+        "diffPips": diff_pips,
+        "diffPct": diff_pct,
+        "zScore": z_now,
+        "sigmaPips": sigma_pips,
+        "bandUpper15": round(fv_now + 1.5 * sigma, 4),
+        "bandLower15": round(fv_now - 1.5 * sigma, 4),
+        "valuation": valuation,
+        "valCls": val_cls,
+        "actionHint": action_hint,
+        "drivers": drivers,
+        "history": history,
+        "last6Days": last6,
+    }
+
+
+def fetch_stfv_live(live_spot: float | None = None) -> dict[str, Any] | None:
+    """Fast standalone refresh for the 90-day OLS EUR/USD Short-Term Fair Value model."""
+    tasks = {
+        "stfv_inputs": lambda: fetch_stfv_inputs(),
+        "ecb_2y": lambda: fetch_ecb_series("YC", "B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y", 95),
+        "us_treasury": lambda: fetch_us_treasury_yields(100),
+        "vix": lambda: fetch_yahoo_daily_close("^VIX", "6mo", 140),
+    }
+    res: dict[str, Any] = {}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        fmap = {pool.submit(fn): k for k, fn in tasks.items()}
+        for fut in as_completed(fmap):
+            try:
+                val = fut.result()
+                if val:
+                    res[fmap[fut]] = val
+            except Exception:
+                pass
+    return compute_stfv_model(
+        res.get("stfv_inputs") or {},
+        res.get("ecb_2y") or [],
+        (res.get("us_treasury") or {}).get("us2y") or [],
+        res.get("vix") or [],
+        live_spot=live_spot,
+    )
+
+
+def fetch_smt_reference_ohlc() -> dict[str, Any] | None:
+    """Fetches live DXY (DX-Y.NYB) & GBP/USD (GBPUSD=X) 15M/1H OHLC for EUR/USD SMT divergence detection."""
+    specs = [
+        ("dxy", "DX-Y.NYB", 3),
+        ("gbpusd", "GBPUSD=X", 5),
+    ]
+    out: dict[str, Any] = {"updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S")}
+
+    def _one(key: str, sym: str, prec: int) -> tuple[str, dict[str, Any] | None]:
+        tfs: dict[str, list[list[float]]] = {}
+        for tf, iv, rng in (("15M", "15m", "5d"), ("1H", "1h", "1mo")):
+            try:
+                rows = _fetch_yahoo_ohlc(iv, rng, sym, prec)
+                if rows:
+                    tfs[tf] = rows[-120:]
+            except Exception:
+                pass
+        if not tfs:
+            return key, None
+        ref = tfs.get("15M") or tfs.get("1H") or []
+        spot = ref[-1][4]
+        prev = ref[-25][4] if len(ref) >= 25 else ref[0][4]
+        chg_pct = round(((spot - prev) / prev) * 100.0, 2) if prev else 0.0
+        return key, {"symbol": sym, "precision": prec, "spot": spot, "changePct": chg_pct, "timeframes": tfs}
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for fut in as_completed([pool.submit(_one, k, s, p) for k, s, p in specs]):
+            try:
+                k, res = fut.result()
+                if res:
+                    out[k] = res
+            except Exception:
+                pass
+    return out if ("dxy" in out or "gbpusd" in out) else None
+
+
+def load_initial_dataset() -> dict[str, Any]:
+    """Loads last persisted live snapshot if available, backfilling any new schema keys."""
+    base = baseline_dataset()
+    candidates = [
+        CACHE_PATH,
+        CACHE_PATH.parent / "data.json",
+        CACHE_PATH.parent / "docs" / "data.json",
+    ]
+    for path in candidates:
+        if path.exists():
+            try:
+                cached = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(cached, dict) and cached.get("centralBanks") and cached.get("indicators"):
+                    if "history" not in cached:
+                        cached["history"] = base["history"]
+                    if "marketContext" not in cached:
+                        cached["marketContext"] = base["marketContext"]
+                    return cached
+            except Exception:
+                continue
+    return base
+
+
+def fetch_all_live() -> dict[str, Any]:
+    """Fetches all live feeds in parallel using a ThreadPoolExecutor and merges them cleanly."""
+    data = load_initial_dataset()
+    source_status: list[dict[str, str]] = []
+
+    tasks = {
+        "forexfactory": lambda: fetch_forexfactory_calendar(),
+        "myfxbook_actuals": lambda: fetch_myfxbook_calendar_actuals(),
+        "ecb_dfr": lambda: fetch_ecb_series("FM", "D.U2.EUR.4F.KR.DFR.LEV", 4),
+        "ecb_mrr": lambda: fetch_ecb_series("FM", "D.U2.EUR.4F.KR.MRR_FR.LEV", 4),
+        "ecb_mlfr": lambda: fetch_ecb_series("FM", "D.U2.EUR.4F.KR.MLFR.LEV", 4),
+        "ecb_eurusd": lambda: fetch_ecb_series("EXR", "D.USD.EUR.SP00.A", 4),
+        "ecb_yc_batch": lambda: fetch_ecb_yield_curve_batch(95),
+        "us_treasury": lambda: fetch_us_treasury_yields(100),
+        "yahoo_irx": lambda: fetch_yahoo_daily_close("^IRX", "1mo", 15),
+        "yahoo_2yy": lambda: fetch_yahoo_daily_close("2YY=F", "1mo", 15),
+        "yahoo_tnx": lambda: fetch_yahoo_daily_close("^TNX", "3mo", 50),
+        "fed_futures": lambda: fetch_fed_futures_path(float(data["centralBanks"]["USD"]["midRate"])),
+        "nyfed_overnight": lambda: fetch_nyfed_overnight(),
+        "yahoo_vix": lambda: fetch_yahoo_daily_close("^VIX", "6mo", 140),
+        "stfv_inputs": lambda: fetch_stfv_inputs(),
+        "eurostat_gdp": lambda: fetch_eurostat_latest("namq_10_gdp?geo=EA21&s_adj=SCA&na_item=B1GQ&unit=CLV_PCH_PRE&sinceTimePeriod=2025-Q1"),
+        "eurostat_unemp": lambda: fetch_eurostat_latest("une_rt_m?geo=EA21&s_adj=SA&age=TOTAL&sex=T&unit=PC_ACT&sinceTimePeriod=2026-04"),
+        "eurostat_hicp": lambda: fetch_eurostat_latest("ei_cphi_m?geo=EA21&unit=RT12&indic=TOTAL&sinceTimePeriod=2026-04"),
+        "eurostat_core_hicp": lambda: fetch_eurostat_latest("ei_cphi_m?geo=EA21&unit=RT12&indic=CP-HI00XEF&sinceTimePeriod=2026-04"),
+        "eurostat_ppi": lambda: fetch_eurostat_latest("sts_inppd_m?geo=EA21&nace_r2=B-E36&s_adj=NSA&unit=PCH_PRE&sinceTimePeriod=2026-06"),
+        "bls_us_macro": lambda: fetch_bls_us_macro(),
+        "cftc_cot": lambda: fetch_cftc_eur_cot(),
+        "kraken_ohlc": lambda: fetch_kraken_ohlc_all(),
+        "smt_ohlc": lambda: fetch_smt_reference_ohlc(),
+        "fred_bundle": lambda: _fetch_fred_bundle(),
+        "cbw_fed": lambda: fetch_rate_odds_cbw(CBW_FED_URL),
+        "cbw_ecb": lambda: fetch_rate_odds_cbw(CBW_ECB_URL),
+        "fed_rss": lambda: fetch_rss_news(FED_RSS_URL, "USD", "Federal Reserve", 5),
+        "ecb_rss": lambda: fetch_rss_news(ECB_RSS_URL, "EUR", "EZB", 5),
+        "news_tracker": lambda: fetch_eurusd_news_tracker(),
+        "bank_reports": lambda: fetch_bank_reports(),
+    }
+
+    results: dict[str, Any] = {}
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        future_map = {pool.submit(fn): name for name, fn in tasks.items()}
+        for fut in as_completed(future_map):
+            name = future_map[fut]
+            try:
+                res = fut.result()
+                if res:
+                    if name in ("fred_bundle", "bls_us_macro") and isinstance(res, dict):
+                        results.update(res)
+                    elif name == "ecb_yc_batch" and isinstance(res, dict):
+                        for src_k, dst_k in (
+                            ("eur3m", "ecb_yc_3m"),
+                            ("eur6m", "ecb_yc_6m"),
+                            ("eur1y", "ecb_yc_1y"),
+                            ("eur2y", "ecb_yc_2y"),
+                            ("eur10y", "ecb_yc_10y"),
+                        ):
+                            if res.get(src_k):
+                                results[dst_k] = res[src_k]
+                    else:
+                        results[name] = res
+                    source_status.append({"name": name, "status": "ok"})
+                else:
+                    source_status.append({"name": name, "status": "warn"})
+            except Exception:
+                source_status.append({"name": name, "status": "warn"})
+
+    # Merge ForexFactory Calendar and enrich with live published Actuals from Myfxbook RSS
+    if "forexfactory" in results:
+        data["calendar"] = results["forexfactory"]
+    if data.get("calendar"):
+        data["calendar"] = enrich_calendar_with_actuals(
+            data["calendar"],
+            results.get("myfxbook_actuals") or [],
+        )
+
+    # Merge ECB Rates & EUR/USD
+    if "ecb_dfr" in results:
+        p, v = results["ecb_dfr"][-1]
+        prev = results["ecb_dfr"][-2][1] if len(results["ecb_dfr"]) >= 2 else v
+        data["centralBanks"]["EUR"]["depositRate"] = round(v, 2)
+        _update_ind(data, "eur_rate", round(v, 2), round(prev, 2), p)
+    if "ecb_mrr" in results:
+        data["centralBanks"]["EUR"]["mainRefiRate"] = round(results["ecb_mrr"][-1][1], 2)
+    if "ecb_mlfr" in results:
+        data["centralBanks"]["EUR"]["marginalRate"] = round(results["ecb_mlfr"][-1][1], 2)
+    if "ecb_eurusd" in results:
+        fx = round(results["ecb_eurusd"][-1][1], 4)
+        data["meta"]["spotRate"] = fx
+        data["meta"]["ecbRefRate"] = fx
+
+    # Merge Live Multi-Timeframe Candlesticks (Weekly, Daily, 4H, 1H, 15M)
+    if "kraken_ohlc" in results:
+        data["candles"] = results["kraken_ohlc"]
+        if results["kraken_ohlc"].get("spot"):
+            data["meta"]["spotRate"] = round(float(results["kraken_ohlc"]["spot"]), 5)
+
+    data.pop("scanner", None)
+
+    # Merge ECB 2Y & 10Y AAA Eurozone Yield Curve
+    mc = data["marketContext"]
+    if "ecb_yc_2y" in results:
+        pts = results["ecb_yc_2y"]
+        mc["yields"]["de2y"] = round(pts[-1][1], 2)
+        if len(pts) >= 2:
+            mc["yields"]["de2yPrev"] = round(pts[-2][1], 2)
+        mc["yields"]["asOf"] = pts[-1][0]
+    if "ecb_yc_10y" in results:
+        pts = results["ecb_yc_10y"]
+        mc["yields"]["de10y"] = round(pts[-1][1], 2)
+        if len(pts) >= 2:
+            mc["yields"]["de10yPrev"] = round(pts[-2][1], 2)
+
+    # Merge CFTC COT Euro FX Positioning
+    if "cftc_cot" in results:
+        mc["cot"] = results["cftc_cot"]
+
+    # Merge Eurostat GDP (+ 6-quarter history), Unemployment & PPI (EA21)
+    if "eurostat_gdp" in results:
+        pts = results["eurostat_gdp"]
+        p, v = pts[-1]
+        prev = pts[-2][1] if len(pts) >= 2 else v
+        _update_ind(data, "eur_gdp", round(v, 1), round(prev, 1), p)
+        if len(pts) >= 6:
+            tail = pts[-6:]
+            data["history"]["gdp"]["labels"] = [_fmt_quarter_de(x[0]) for x in tail]
+            data["history"]["gdp"]["eur"] = [round(x[1], 1) for x in tail]
+    if "eurostat_unemp" in results:
+        pts = results["eurostat_unemp"]
+        p, v = pts[-1]
+        prev = pts[-2][1] if len(pts) >= 2 else v
+        _update_ind(data, "eur_unemp", round(v, 1), round(prev, 1), _fmt_month_de(p))
+    if "eurostat_hicp" in results:
+        pts = results["eurostat_hicp"]
+        p, v = pts[-1]
+        prev = pts[-2][1] if len(pts) >= 2 else v
+        _update_ind(data, "eur_cpi", round(v, 1), round(prev, 1), _fmt_month_de(p))
+    if "eurostat_core_hicp" in results:
+        pts = results["eurostat_core_hicp"]
+        p, v = pts[-1]
+        prev = pts[-2][1] if len(pts) >= 2 else v
+        _update_ind(data, "eur_core_cpi", round(v, 1), round(prev, 1), _fmt_month_de(p))
+    if "eurostat_ppi" in results:
+        pts = results["eurostat_ppi"]
+        p, v = pts[-1]
+        prev = pts[-2][1] if len(pts) >= 2 else v
+        _update_ind(data, "eur_ppi", round(v, 1), round(prev, 1), _fmt_month_de(p))
+
+    # Merge FRED US Series
+    if "fred_tarl" in results and "fred_taru" in results:
+        low = results["fred_tarl"][-1][1]
+        high = results["fred_taru"][-1][1]
+        mid = round((low + high) / 2.0, 3)
+        data["centralBanks"]["USD"]["targetLow"] = round(low, 2)
+        data["centralBanks"]["USD"]["targetHigh"] = round(high, 2)
+        data["centralBanks"]["USD"]["midRate"] = mid
+        _update_ind(data, "usd_rate", round(mid, 2), period=results["fred_taru"][-1][0])
+
+    if "fred_dff" in results:
+        data["centralBanks"]["USD"]["effectiveRate"] = round(results["fred_dff"][-1][1], 2)
+
+    us2y_pts = (results.get("us_treasury") or {}).get("us2y") or results.get("fred_dgs2")
+    if us2y_pts:
+        mc["yields"]["us2y"] = round(us2y_pts[-1][1], 2)
+        if len(us2y_pts) >= 2:
+            mc["yields"]["us2yPrev"] = round(us2y_pts[-2][1], 2)
+        mc["yields"]["asOf"] = us2y_pts[-1][0]
+        if "ecb_yc_2y" in results:
+            mc["yields"]["history2y"] = _align_spread_history(results["ecb_yc_2y"], us2y_pts, 40)
+    elif results.get("yahoo_2yy"):
+        # Sync live CME 2Y Yield Futures into Market Pulse so all panels show the exact same US 2Y
+        y2_iso, y2_val = results["yahoo_2yy"][-1]
+        y2_val = round(float(y2_val), 2)
+        hist2 = mc["yields"].get("history2y") or []
+        prev_u2 = float(hist2[-1]["us"]) if hist2 else float(mc["yields"].get("us2y") or y2_val)
+        if prev_u2 != y2_val:
+            mc["yields"]["us2yPrev"] = round(prev_u2, 2)
+        mc["yields"]["us2y"] = y2_val
+        mc["yields"]["asOf"] = y2_iso
+        if hist2 and isinstance(mc["yields"].get("de2y"), (int, float)):
+            de2_now = float(mc["yields"]["de2y"])
+            pt_new = {"d": _fmt_day_de(y2_iso), "iso": y2_iso, "sp": round((de2_now - y2_val) * 100), "de": round(de2_now, 2), "us": y2_val}
+            if hist2[-1].get("iso") == y2_iso:
+                hist2[-1] = pt_new
+            else:
+                hist2.append(pt_new)
+                mc["yields"]["history2y"] = hist2[-40:]
+
+    us10y_pts = (results.get("us_treasury") or {}).get("us10y") or results.get("fred_dgs10") or results.get("yahoo_tnx")
+    if us10y_pts:
+        mc["yields"]["us10y"] = round(us10y_pts[-1][1], 2)
+        if len(us10y_pts) >= 2:
+            mc["yields"]["us10yPrev"] = round(us10y_pts[-2][1], 2)
+        if "ecb_yc_10y" in results:
+            mc["yields"]["history10y"] = _align_spread_history(results["ecb_yc_10y"], us10y_pts, 40)
+
+    vix_pts = results.get("yahoo_vix") or results.get("fred_vix")
+    if vix_pts:
+        mc["vix"]["value"] = round(vix_pts[-1][1], 2)
+        if len(vix_pts) >= 2:
+            mc["vix"]["previous"] = round(vix_pts[-2][1], 2)
+        mc["vix"]["asOf"] = vix_pts[-1][0]
+        mc["vix"]["history"] = [
+            {"d": _fmt_day_de(d), "iso": d, "v": round(v, 2)}
+            for d, v in vix_pts[-40:]
+        ]
+
+    if "fred_icsa" in results:
+        pts = results["fred_icsa"]
+        mc["joblessClaims"]["actual"] = round(pts[-1][1] / 1000.0)
+        if len(pts) >= 2:
+            mc["joblessClaims"]["previous"] = round(pts[-2][1] / 1000.0)
+        mc["joblessClaims"]["period"] = pts[-1][0]
+    else:
+        # Sync latest published Initial Jobless Claims from enriched calendar if FRED ICSA timed out
+        for ev in reversed(data.get("calendar") or []):
+            if ev.get("ccy") == "USD" and "unemployment claims" in (ev.get("title") or "").lower():
+                act_s = str(ev.get("actual") or "")
+                m_a = re.search(r"(\d+(?:\.\d+)?)\s*[kK]", act_s)
+                if m_a:
+                    mc["joblessClaims"]["actual"] = round(float(m_a.group(1)))
+                    m_p = re.search(r"(\d+(?:\.\d+)?)\s*[kK]", str(ev.get("previous") or ""))
+                    if m_p:
+                        mc["joblessClaims"]["previous"] = round(float(m_p.group(1)))
+                    mc["joblessClaims"]["period"] = str(ev.get("sortKey") or "")[:10]
+                    break
+
+    if "fred_gdp" in results:
+        pts = results["fred_gdp"]
+        prev = pts[-2][1] if len(pts) >= 2 else pts[-1][1]
+        _update_ind(data, "usd_gdp", round(pts[-1][1], 1), round(prev, 1), pts[-1][0])
+        if len(pts) >= 6:
+            data["history"]["gdp"]["usd"] = [round(x[1], 1) for x in pts[-6:]]
+
+    cpi_us_pts = results.get("bls_cpi") or results.get("fred_cpi")
+    if cpi_us_pts:
+        mom = pct_mom(cpi_us_pts)
+        if mom:
+            _update_ind(data, "usd_cpi", round(mom[0], 2), round(mom[1], 2), _fmt_month_de(cpi_us_pts[-1][0]))
+        if len(cpi_us_pts) >= 7:
+            moms = [round(((cpi_us_pts[i][1] / cpi_us_pts[i - 1][1]) - 1.0) * 100.0, 2) for i in range(len(cpi_us_pts) - 6, len(cpi_us_pts))]
+            data["history"]["cpi"]["usd_cpi_mom"] = moms
+            data["history"]["cpi"]["usd_cpi_mom_labels"] = [_fmt_month_de(cpi_us_pts[i][0]) for i in range(len(cpi_us_pts) - 6, len(cpi_us_pts))]
+
+    # Calendar-month-aligned 6M CPI YoY history (Eurostat EA21 HICP vs. BEA/FRED Core PCE)
+    eur_hicp_map = {str(p)[:7]: round(float(v), 1) for p, v in (results.get("eurostat_hicp") or [])}
+    usd_pce_map: dict[str, float] = {
+        "2026-05": 2.9, "2026-06": 3.0, "2026-07": 3.0, "2026-08": 3.0, "2026-09": 3.1, "2026-10": 3.3,
+    }
+    if "fred_pce" in results:
+        pts = results["fred_pce"]
+        yoy = pct_yoy(pts)
+        if yoy:
+            _update_ind(data, "usd_pce", round(yoy[0], 2), round(yoy[1], 2), _fmt_month_de(pts[-1][0]))
+        if len(pts) >= 13:
+            for i in range(12, len(pts)):
+                usd_pce_map[str(pts[i][0])[:7]] = round(((pts[i][1] / pts[i - 12][1]) - 1.0) * 100.0, 1)
+    if eur_hicp_map:
+        cpi_months = sorted(set(eur_hicp_map.keys()) | set(usd_pce_map.keys()))[-6:]
+        data["history"]["cpi"]["labels"] = [_fmt_month_de(m) for m in cpi_months]
+        data["history"]["cpi"]["eur"] = [eur_hicp_map.get(m) for m in cpi_months]
+        data["history"]["cpi"]["usd"] = [usd_pce_map.get(m) for m in cpi_months]
+
+    # Calendar-month-aligned 6M Labor history (Official BLS NFP & UNRATE + Eurostat EA21 Unemployment)
+    unrate_us_pts = results.get("bls_unrate") or results.get("fred_unrate")
+    payems_us_pts = results.get("bls_payems") or results.get("fred_payems")
+    eur_unemp_pts = results.get("eurostat_unemp") or []
+
+    usd_unemp_map = {str(p)[:7]: round(float(v), 1) for p, v in (unrate_us_pts or [])}
+    eur_unemp_map = {str(p)[:7]: round(float(v), 1) for p, v in eur_unemp_pts}
+    usd_nfp_map: dict[str, int] = {}
+
+    if unrate_us_pts:
+        prev = unrate_us_pts[-2][1] if len(unrate_us_pts) >= 2 else unrate_us_pts[-1][1]
+        _update_ind(data, "usd_unemp", round(unrate_us_pts[-1][1], 1), round(prev, 1), _fmt_month_de(unrate_us_pts[-1][0]))
+
+    if payems_us_pts and len(payems_us_pts) >= 3:
+        cur_nfp = round(payems_us_pts[-1][1] - payems_us_pts[-2][1])
+        prev_nfp = round(payems_us_pts[-2][1] - payems_us_pts[-3][1])
+        _update_ind(data, "usd_nfp", cur_nfp, prev_nfp, _fmt_month_de(payems_us_pts[-1][0]))
+        for i in range(1, len(payems_us_pts)):
+            usd_nfp_map[str(payems_us_pts[i][0])[:7]] = round(payems_us_pts[i][1] - payems_us_pts[i - 1][1])
+
+    if usd_unemp_map or eur_unemp_map or usd_nfp_map:
+        labor_months = sorted(set(usd_unemp_map.keys()) | set(eur_unemp_map.keys()) | set(usd_nfp_map.keys()))[-6:]
+        data["history"]["nfp"]["labels"] = [_fmt_month_de(m) for m in labor_months]
+        if usd_nfp_map:
+            data["history"]["nfp"]["usd_nfp"] = [usd_nfp_map.get(m) for m in labor_months]
+        if eur_unemp_map:
+            data["history"]["nfp"]["eur_unemp"] = [eur_unemp_map.get(m) for m in labor_months]
+        if usd_unemp_map:
+            data["history"]["nfp"]["usd_unemp"] = [usd_unemp_map.get(m) for m in labor_months]
+
+    # Merge Live Fed / ECB Rate Probabilities
+    if "cbw_fed" in results:
+        odds = results["cbw_fed"]
+        data["centralBanks"]["USD"]["probabilities"] = odds["probabilities"]
+        if odds.get("meeting"):
+            data["centralBanks"]["USD"]["nextMeeting"] = odds["meeting"]
+        if odds.get("schedule"):
+            data["centralBanks"]["USD"]["schedule"] = odds["schedule"]
+        p_hike = odds["probabilities"]["hike"]
+        p_cut = odds["probabilities"]["cut"]
+        eff_prob = p_hike if p_hike >= p_cut else round(100.0 - p_cut, 1)
+        _update_ind(data, "usd_hike_prob", round(eff_prob, 1))
+
+    if "cbw_ecb" in results:
+        odds = results["cbw_ecb"]
+        data["centralBanks"]["EUR"]["probabilities"] = odds["probabilities"]
+        if odds.get("meeting"):
+            data["centralBanks"]["EUR"]["nextMeeting"] = odds["meeting"]
+        if odds.get("schedule"):
+            data["centralBanks"]["EUR"]["schedule"] = odds["schedule"]
+        p_hike = odds["probabilities"]["hike"]
+        p_cut = odds["probabilities"]["cut"]
+        eff_prob = p_hike if p_hike >= p_cut else round(100.0 - p_cut, 1)
+        ecb_prev_prob = (odds.get("meetings") or [{}])[0].get("prevWeekProb")
+        _update_ind(data, "eur_hike_prob", round(eff_prob, 1), round(float(ecb_prev_prob), 1) if ecb_prev_prob is not None else None)
+
+    # Build unified Short-Term Interest Rate Expectations & Repricing (Fed Futures · ECB OIS · SOFR · 3M–2Y)
+    prev_rp = data.get("ratePath") or {}
+    ecb_meetings_live = (results.get("cbw_ecb") or {}).get("meetings") or (prev_rp.get("ecb") or {}).get("meetings") or []
+    fed_meetings_live = results.get("fed_futures") or (prev_rp.get("fed") or {}).get("meetings") or []
+    us_tr_curve = dict(results.get("us_treasury") or {})
+    if not us_tr_curve.get("us3m") and results.get("yahoo_irx"):
+        us_tr_curve["us3m"] = results["yahoo_irx"]
+    if not us_tr_curve.get("us2y"):
+        hist2_pts = [(h["iso"], float(h["us"])) for h in (mc["yields"].get("history2y") or []) if h.get("iso") and h.get("us") is not None]
+        if len(hist2_pts) >= 2:
+            us_tr_curve["us2y"] = hist2_pts[-15:]
+        elif results.get("yahoo_2yy"):
+            us_tr_curve["us2y"] = results["yahoo_2yy"]
+        elif results.get("fred_dgs2"):
+            us_tr_curve["us2y"] = results["fred_dgs2"]
+        elif isinstance(mc.get("yields", {}).get("us2y"), (int, float)):
+            u2_cur = float(mc["yields"]["us2y"])
+            u2_prev = float(mc["yields"].get("us2yPrev") or u2_cur)
+            us_tr_curve["us2y"] = [("prev", u2_prev), ("now", u2_cur)]
+    ecb_short_curve = {
+        "eur3m": results.get("ecb_yc_3m") or [],
+        "eur6m": results.get("ecb_yc_6m") or [],
+        "eur1y": results.get("ecb_yc_1y") or [],
+        "eur2y": results.get("ecb_yc_2y") or [],
+    }
+    if ecb_meetings_live or fed_meetings_live or us_tr_curve:
+        data["ratePath"] = build_rate_path_payload(
+            float(data["centralBanks"]["EUR"]["depositRate"]),
+            float(data["centralBanks"]["USD"]["midRate"]),
+            ecb_meetings_live,
+            fed_meetings_live,
+            results.get("nyfed_overnight") or prev_rp.get("overnight"),
+            ecb_short_curve,
+            us_tr_curve,
+        )
+
+    # Compute 90-Day Rolling OLS EUR/USD Short-Term Fair Value (STFV)
+    stfv_model = compute_stfv_model(
+        results.get("stfv_inputs") or {},
+        results.get("ecb_yc_2y") or [],
+        (results.get("us_treasury") or {}).get("us2y") or results.get("fred_dgs2") or [],
+        results.get("yahoo_vix") or results.get("fred_vix") or [],
+        live_spot=data.get("meta", {}).get("spotRate"),
+    )
+    if stfv_model:
+        data["fairValue"] = stfv_model
+
+    # Merge Live Fed + ECB RSS News (interleaved)
+    combined_news: list[dict[str, str]] = []
+    fed_news = results.get("fed_rss") or []
+    ecb_news = results.get("ecb_rss") or []
+    for i in range(max(len(fed_news), len(ecb_news))):
+        if i < len(fed_news):
+            combined_news.append(fed_news[i])
+        if i < len(ecb_news):
+            combined_news.append(ecb_news[i])
+    if combined_news:
+        data["news"] = combined_news[:10]
+
+    # Merge EUR/USD News & Directional Bias Tracker
+    if "news_tracker" in results:
+        data["newsTracker"] = results["news_tracker"]
+
+    # Merge Institutional Bank FX Reports & Currency Impacts
+    if "bank_reports" in results:
+        data["bankReports"] = results["bank_reports"]
+
+    # Merge DXY & GBP/USD Reference Candles for SMT Divergence
+    if "smt_ohlc" in results:
+        data["smt"] = results["smt_ohlc"]
+
+    # Friendly source summary badges
+    def group_ok(*keys: str, has_cached: bool = False) -> str:
+        return "ok" if (any(k in results for k in keys) or has_cached) else "warn"
+
+    ff_ok = group_ok("forexfactory", has_cached=bool(data.get("calendar")))
+    fred_ok = group_ok("fred_taru", "fred_gdp", "fred_pce", "fred_payems", "fred_dgs2", "fred_vix", has_cached=CACHE_PATH.exists())
+    nt_count = len((data.get("newsTracker") or {}).get("items", []))
+    br_count = len((data.get("bankReports") or {}).get("items", []))
+    data["sources"] = [
+        {"label": "EUR/USD Live Candles (W/D/4H/1H/15M)", "status": group_ok("kraken_ohlc", has_cached=bool(data.get("candles")))},
+        {"label": "DXY & GBP/USD SMT-Feed", "status": group_ok("smt_ohlc", has_cached=bool((data.get("smt") or {}).get("dxy")))},
+        {"label": f"EUR/USD News-Tracker ({nt_count} Artikel)", "status": group_ok("news_tracker", has_cached=nt_count > 0)},
+        {"label": f"Bankreports ({br_count} Reports)", "status": group_ok("bank_reports", has_cached=br_count > 0)},
+        {"label": f"ForexFactory ({len(data['calendar'])} Events)", "status": ff_ok},
+        {"label": "EZB Rates & Short-End Curve", "status": group_ok("ecb_dfr", "ecb_eurusd", "ecb_yc_2y", "ecb_yc_3m")},
+        {"label": "FRED (Fed/BLS/BEA/VIX)", "status": fred_ok},
+        {"label": "Eurostat API", "status": group_ok("eurostat_gdp")},
+        {"label": "CFTC COT EUR Futures", "status": group_ok("cftc_cot", has_cached=bool(mc.get("cot")))},
+        {"label": "Fed Funds Futures & EZB Zinspfad", "status": group_ok("fed_futures", "cbw_ecb", "nyfed_overnight", has_cached=bool(data.get("ratePath")))},
+        {"label": "Fed & EZB News RSS", "status": group_ok("fed_rss", "ecb_rss", has_cached=bool(data.get("news")))},
+    ]
+    data["meta"]["timestamp"] = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+
+    try:
+        CACHE_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+    return data
