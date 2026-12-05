@@ -47,12 +47,17 @@ GNEWS_EURUSD_EN_URL = "https://news.google.com/rss/search?q=EUR%2FUSD+OR+ECB+OR+
 GNEWS_EURUSD_DE_URL = "https://news.google.com/rss/search?q=EUR%2FUSD+OR+EZB+OR+Fed+Euro+Dollar+when:3d&hl=de&gl=DE&ceid=DE:de"
 BANK_REPORT_RSS_1 = (
     "https://news.google.com/rss/search?q="
-    + urllib.parse.quote('("Goldman Sachs" OR "J.P. Morgan" OR "JP Morgan" OR "Deutsche Bank" OR "Commerzbank" OR "Danske Bank" OR "ING" OR "Rabobank" OR "MUFG" OR "Nordea") ("EUR/USD" OR "Euro" OR "US Dollar" OR "ECB") when:21d')
+    + urllib.parse.quote('site:fxstreet.com "Euro:" "US Dollar" when:14d')
     + "&hl=en-US&gl=US&ceid=US:en"
 )
 BANK_REPORT_RSS_2 = (
     "https://news.google.com/rss/search?q="
-    + urllib.parse.quote('("Bank of America" OR "BofA" OR "Morgan Stanley" OR "Citibank" OR "Citi" OR "Barclays" OR "UBS" OR "HSBC" OR "SocGen" OR "Credit Agricole" OR "Scotiabank" OR "TD Securities" OR "Wells Fargo" OR "Nomura") ("EUR/USD" OR "Euro" OR "US Dollar") when:21d')
+    + urllib.parse.quote('site:fxstreet.com ("US Dollar:" OR "Federal Reserve:" OR "ECB:") ("ING" OR "Rabobank" OR "MUFG" OR "Danske Bank" OR "Commerzbank" OR "Nordea" OR "BBH" OR "Scotiabank" OR "TD Securities") when:14d')
+    + "&hl=en-US&gl=US&ceid=US:en"
+)
+BANK_REPORT_RSS_3 = (
+    "https://news.google.com/rss/search?q="
+    + urllib.parse.quote('("Goldman Sachs" OR "Morgan Stanley" OR "Bank of America" OR "J.P. Morgan" OR "UBS" OR "Citi" OR "Barclays" OR "HSBC" OR "Deutsche Bank") ("EUR/USD" OR "euro" "dollar") when:14d')
     + "&hl=en-US&gl=US&ceid=US:en"
 )
 ING_THINK_RSS_URL = "https://think.ing.com/rss/"
@@ -1056,7 +1061,23 @@ BANK_CATALOG: list[tuple[str, str]] = [
     ("Wells Fargo", r"\bwells fargo\b"),
     ("Nordea", r"\bnordea\b"),
     ("Nomura", r"\bnomura\b"),
+    ("BBH", r"\bbbh\b|\bbrown brothers harriman\b"),
+    ("Standard Chartered", r"\bstandard chartered\b"),
+    ("UOB", r"\buob\b"),
+    ("OCBC", r"\bocbc\b"),
 ]
+
+_BANK_BLOCKED_SOURCES = (
+    "tmgm", "yahoo finance", "credit karma", "smartasset", "upgraded points",
+    "efinancialcareers", "quantisnow", "biggo", "modern diplomacy", "wkzo",
+    "the dark side",
+)
+_BANK_TRUSTED_SOURCES = (
+    "ing think", "mufg research", "danske bank", "bloomberg", "reuters",
+    "fxstreet", "investing.com", "tradingview", "forexlive", "financial times",
+    "wsj", "cnbc", "pound sterling live", "exchange rates uk", "actionforex",
+    "fxempire",
+)
 
 
 def _detect_bank_name(title: str, source: str) -> str | None:
@@ -1068,7 +1089,11 @@ def _detect_bank_name(title: str, source: str) -> str | None:
 
 
 def analyze_bank_report_item(title: str, desc: str, source: str) -> dict[str, Any] | None:
-    """Filters strictly for institutional EUR/USD & FX bank research reports and scores EUR/USD impact."""
+    """Filters strictly for fresh institutional EUR/USD & FX bank research reports and scores EUR/USD impact."""
+    low_src = (source or "").lower()
+    if any(b in low_src for b in _BANK_BLOCKED_SOURCES):
+        return None
+
     clean_title = re.sub(r"\s+", " ", html.unescape(title or "")).strip()
     clean_desc = re.sub(r"<[^>]+>", " ", html.unescape(desc or ""))
     clean_desc = re.sub(r"\s+", " ", clean_desc).strip()
@@ -1079,15 +1104,33 @@ def analyze_bank_report_item(title: str, desc: str, source: str) -> dict[str, An
     if not bank:
         return None
 
-    # Exclude equity/stock articles about banks or non-EUR/USD FX pairs (JPY, GBP, CAD, CEE, Commodities)
-    if re.search(r"\bstock\b|\bshares\b|\bearnings\b|\bdividend\b|\bcommodities feed\b|\bcopper\b|\bgilts\b|\bromania\b|\bpoland\b|\bkazakhstan\b", low_t):
+    # Exclude equity/stock/fund/card/commodity/crypto articles
+    if re.search(
+        r"\bstock\b|\bshares\b|\bshare price\b|\bearnings\b|\bdividend\b|\bbond fund\b|\bseasonal returns\b|"
+        r"\bcredit card\b|\bvisa\b|\bsec form\b|\bform 6-k\b|\bcommodities\b|\bcopper\b|\bgilts\b|"
+        r"\bgold price\b|\bsilver price\b|\bcrude oil\b|\bcrypto\b|\bbitcoin\b|\balternative assets\b|"
+        r"\bgender lens\b|\bdebt rework\b|\bswitching offers\b|\bromania\b|\bpoland\b|\bkazakhstan\b|\bukraine\b",
+        low_t,
+    ):
         return None
-    non_eurusd_pair = bool(re.search(r"\bjapanese yen\b|\busd/jpy\b|\bgbp/usd\b|\baud/usd\b|\busd/cad\b|\bcny\b|\bchf\b|\bnzd\b", low_t))
-    has_eur_focus = bool(re.search(r"\beur/?usd\b|\beuro\b|\becb\b|\bezb\b|\beurozone\b|\bfrench economy\b|\bgerman\b", low_t))
-    has_usd_focus = bool(re.search(r"\bdxy\b|\bu\.?s\.?\s*dollar\b|\busd\b|\bfed\b", low_t))
-    if non_eurusd_pair and not has_eur_focus:
+
+    # Exclude non-EUR/USD FX pairs (including EUR/CHF, EUR/GBP, EUR/JPY, USD/JPY, USD/INR, USD/SGD, AUD, CAD)
+    explicit_eurusd = bool(re.search(r"\beur/?usd\b|euro[- ]?to[- ]?dollar|euro.*against\s+us\s+dollar", low_t))
+    non_eurusd_pair = bool(re.search(
+        r"\bswiss franc\b|\bchf\b|\bjapanese yen\b|\byen\b|\bjpy\b|\bbritish pound\b|\bsterling\b|\bgbp\b|"
+        r"\baustralian dollar\b|\baud\b|\bcanadian dollar\b|\bcad\b|\bnew zealand\b|\bnzd\b|"
+        r"\bsingapore dollar\b|\bsgd\b|\bindian rupee\b|\binr\b|\bchinese yuan\b|\bcny\b|\brmb\b|"
+        r"\bmexican peso\b|\bmxn\b|\bswedish krona\b|\bsek\b|\bnorwegian krone\b|\bnok\b|"
+        r"\bpolish zloty\b|\bpln\b|\bhungarian forint\b|\bhuf\b|\bczech koruna\b|\bczk\b|"
+        r"\bturkish lira\b|\btry\b|\bkrw\b|\brbi\b|\brba\b",
+        low_t,
+    ))
+    if non_eurusd_pair and not explicit_eurusd:
         return None
-    if not (has_eur_focus or (has_usd_focus and re.search(r"\beur\b|\beuro\b|\bdxy\b", low_all))):
+
+    has_eur_focus = bool(re.search(r"\beur/?usd\b|\beuro\b|\becb\b|\bezb\b|\beurozone\b|\bfrench\b|\bgerman\b", low_t))
+    has_usd_focus = bool(re.search(r"\bdxy\b|\bu\.?s\.?\s*dollar\b|\bgreenback\b|\bfederal reserve\b|\bfed\b", low_t))
+    if not (has_eur_focus or has_usd_focus):
         return None
 
     # Extract EUR/USD price target / level if present (e.g., 1.12, 1.0950, 1.08, 1.15)
@@ -1107,17 +1150,22 @@ def analyze_bank_report_item(title: str, desc: str, source: str) -> dict[str, An
     bear_cues = [
         "bearish eur/usd", "eur bearish", "modestly bearish", "downside", "forecast cut",
         "under pressure", "break below", "risks fall", "fall towards", "lower eur/usd",
+        "euro to fall", "euro pain", "limited upside", "extends losses", "losses against us dollar",
+        "stem losses", "seen near 1.08", "at $1.08", "at 1.08",
         "bullish dxy", "usd bullish", "dollar strength", "yield supremacy", "sinks deeper",
         "gloom", "rating risk", "weakens", "slips", "further euro downside",
+        "keeps greenback bid", "keeps dxy elevated", "dollar forecasts raised", "dollar bounce",
+        "fed hike expectations", "fed hike outlook", "more rate hikes", "rate hike expectations alive",
+        "back-to-back fed hikes", "hawkish fed", "supports greenback", "rate hikes expected",
     ]
     bull_cues = [
         "recovering toward", "rebound", "near-term recovery", "room for a recovery", "euro recovery",
-        "bullish eur/usd", "eur bullish", "upside",
-        "support euro", "tightening bias", "measured ecb tightening", "euro gains",
-        "higher eur/usd", "usd bearish", "dollar weakness", "favor a rebound",
-        "sees eur/usd at 1.12", "sees eur/usd at 1.13", "sees eur/usd at 1.14", "sees eur/usd at 1.15",
+        "bullish eur/usd", "eur bullish", "upside against us dollar",
+        "support euro", "support gains against us dollar", "tightening bias", "measured ecb tightening",
+        "euro gains", "higher eur/usd", "usd bearish", "dollar weakness", "favor a rebound",
+        "weaker jobs outlook", "sees eur/usd at 1.12", "sees eur/usd at 1.13", "sees eur/usd at 1.14", "sees eur/usd at 1.15",
     ]
-    range_cues = ["range-bound", "within a range", "stable near", "steady near", "sideways", "priced in", "priced-in"]
+    range_cues = ["range-bound", "within a range", "stable near", "steady near", "sideways", "priced in", "priced-in", "initial direction"]
 
     if any(p in low_all for p in bear_cues):
         score -= 2
@@ -1128,7 +1176,7 @@ def analyze_bank_report_item(title: str, desc: str, source: str) -> dict[str, An
     if score == 0 and any(p in low_all for p in range_cues):
         reasons.append("Seitwärts-/Range-Erwartung (EZB/Fed-Pfad eingepreist)")
 
-    # Refine with explicit target vs current EUR/USD (~1.095)
+    # Refine with explicit target vs current EUR/USD (~1.08-1.095)
     if target is not None and score == 0:
         if target >= 1.115:
             score += 1
@@ -1172,17 +1220,35 @@ def analyze_bank_report_item(title: str, desc: str, source: str) -> dict[str, An
         "impact": impact_str,
         "score": max(-3, min(3, score)),
         "reason": reason_text,
+        "_trusted": any(t in low_src for t in _BANK_TRUSTED_SOURCES),
+        "_eurDirect": bool(explicit_eurusd or has_eur_focus),
     }
 
 
 def _fetch_bank_feed(url: str, default_source: str, limit: int = 45) -> list[dict[str, Any]]:
-    xml_text = http_get_text(url, timeout=6)
+    xml_text = http_get_text(url, timeout=7)
     root = ET.fromstring(xml_text)
+    now_ts = int(datetime.now(timezone.utc).timestamp())
+    max_age_sec = 14 * 86400
+    # Channel-level dc:date fallback for feeds like ING Think
+    chan_dc_date = ""
+    for ch_el in root.findall("./channel/*"):
+        if ch_el.tag.endswith("date") and ch_el.text:
+            chan_dc_date = ch_el.text.strip()
+            break
+
     out: list[dict[str, Any]] = []
     for item in root.findall(".//item")[:limit]:
         title = (item.findtext("title") or "").strip()
         link = (item.findtext("link") or "").strip()
         pub = (item.findtext("pubDate") or "").strip()
+        if not pub:
+            for el in item:
+                if el.tag.endswith("date") and el.text:
+                    pub = el.text.strip()
+                    break
+        if not pub and chan_dc_date:
+            pub = chan_dc_date
         desc = (item.findtext("description") or "").strip()
         src_el = item.find("source")
         src_name = (src_el.text.strip() if (src_el is not None and src_el.text) else default_source)
@@ -1198,6 +1264,9 @@ def _fetch_bank_feed(url: str, default_source: str, limit: int = 45) -> list[dic
         if not rec:
             continue
         ts, date_str = _parse_pub_dt(pub)
+        # Hard 14-day freshness guard — reject undated or stale reports (e.g. August re-scrapes)
+        if ts <= 0 or (now_ts - ts) > max_age_sec or ts > (now_ts + 86400):
+            continue
         rec["url"] = link
         rec["date"] = date_str
         rec["ts"] = ts
@@ -1206,13 +1275,16 @@ def _fetch_bank_feed(url: str, default_source: str, limit: int = 45) -> list[dic
 
 
 def fetch_bank_reports() -> dict[str, Any] | None:
-    """Fetches institutional Tier-1 bank FX research reports & EUR/USD currency impact consensus."""
+    """Fetches fresh (<14d) institutional Tier-1 bank FX research reports & EUR/USD currency impact consensus."""
     feeds = [
-        (BANK_REPORT_RSS_1, "Google News Banks", 55),
-        (BANK_REPORT_RSS_2, "Google News Banks", 55),
+        (BANK_REPORT_RSS_1, "Google News Banks", 65),
+        (BANK_REPORT_RSS_2, "Google News Banks", 65),
+        (BANK_REPORT_RSS_3, "Google News Banks", 55),
+        (ING_THINK_RSS_URL, "ING Think", 15),
+        (INVESTING_FX_RSS_URL, "Investing.com", 20),
     ]
     raw_items: list[dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=5) as pool:
         futs = [pool.submit(_fetch_bank_feed, u, s, lim) for u, s, lim in feeds]
         for fut in as_completed(futs):
             try:
@@ -1223,8 +1295,17 @@ def fetch_bank_reports() -> dict[str, Any] | None:
     if not raw_items:
         return None
 
-    # Deduplicate: keep 1 freshest directional/key report per Tier-1 bank for a clean institutional consensus
-    raw_items.sort(key=lambda x: (x.get("ts", 0), abs(x.get("score", 0))), reverse=True)
+    # Deduplicate: prefer trusted primary FX research outlets, direct EUR/USD focus within recent window, then newest
+    raw_items.sort(
+        key=lambda x: (
+            1 if x.get("_trusted") else 0,
+            x.get("ts", 0) // (2 * 86400),
+            1 if x.get("_eurDirect") else 0,
+            abs(x.get("score", 0)),
+            x.get("ts", 0),
+        ),
+        reverse=True,
+    )
     seen_titles: set[str] = set()
     bank_counts: dict[str, int] = {}
     deduped: list[dict[str, Any]] = []
@@ -1238,9 +1319,13 @@ def fetch_bank_reports() -> dict[str, Any] | None:
             continue
         seen_titles.add(norm)
         bank_counts[b] = bank_counts.get(b, 0) + 1
-        deduped.append(it)
+        clean_it = {k: v for k, v in it.items() if not k.startswith("_")}
+        deduped.append(clean_it)
         if len(deduped) >= 14:
             break
+
+    # Final chronological sort (newest first) for clean display
+    deduped.sort(key=lambda x: x.get("ts", 0), reverse=True)
 
     bull_cnt = sum(1 for x in deduped if x["bias"] == "BULLISH")
     bear_cnt = sum(1 for x in deduped if x["bias"] == "BEARISH")

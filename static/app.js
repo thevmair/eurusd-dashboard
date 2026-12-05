@@ -3543,11 +3543,16 @@ const CLIENT_BANK_PATTERNS = [
   ["Nordea", /\bnordea\b/i],
   ["Nomura", /\bnomura\b/i],
   ["Standard Chartered", /\bstandard chartered\b/i],
+  ["BBH", /\bbbh\b|\bbrown brothers harriman\b/i],
   ["UOB", /\buob\b/i],
   ["OCBC", /\bocbc\b/i]
 ];
 
+const CLIENT_BLOCKED_BANK_SRC = ["tmgm", "yahoo finance", "credit karma", "smartasset", "upgraded points", "efinancialcareers", "quantisnow", "biggo"];
+
 function _analyzeBankClient(title, desc, source) {
+  const lowSrc = String(source || "").toLowerCase();
+  if (CLIENT_BLOCKED_BANK_SRC.some(b => lowSrc.includes(b))) return null;
   const cleanTitle = String(title || "").replace(/\s+/g, " ").trim();
   const cleanDesc = String(desc || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   const lowT = cleanTitle.toLowerCase();
@@ -3558,12 +3563,13 @@ function _analyzeBankClient(title, desc, source) {
     if (rx.test(comb)) { bank = name; break; }
   }
   if (!bank) return null;
-  if (/\bstock\b|\bshares\b|\bearnings\b|\bcommodities\b|\bcopper\b|\bgilts\b|\bromania\b|\bpoland\b|\bindian rupee\b|\bsilver\b/.test(lowT)) return null;
+  if (/\bstock\b|\bshares\b|\bshare price\b|\bearnings\b|\bdividend\b|\bbond fund\b|\bseasonal returns\b|\bcredit card\b|\bvisa\b|\bcommodities\b|\bcopper\b|\bgilts\b|\bgold price\b|\bsilver price\b|\bcrypto\b|\bbitcoin\b|\bromania\b|\bpoland\b|\bukraine\b/.test(lowT)) return null;
+  const explicitEurUsd = /\beur\/?usd\b|euro[- ]?to[- ]?dollar|euro.*against\s+us\s+dollar/.test(lowT);
+  const nonEur = /\bswiss franc\b|\bchf\b|\bjapanese yen\b|\byen\b|\bjpy\b|\bbritish pound\b|\bsterling\b|\bgbp\b|\baustralian dollar\b|\baud\b|\bcanadian dollar\b|\bcad\b|\bsingapore dollar\b|\bsgd\b|\bindian rupee\b|\binr\b|\bchinese yuan\b|\bcny\b|\bnzd\b|\brbi\b|\brba\b/.test(lowT);
+  if (nonEur && !explicitEurUsd) return null;
   const hasEur = /\beur\/?usd\b|\beuro\b|\becb\b|\bezb\b|\beurozone\b|\bfrench\b|\bgerman\b/.test(lowT);
-  const hasUsd = /\bdxy\b|\bu\.?s\.?\s*dollar\b|\busd\b|\bfed\b/.test(lowT);
-  const nonEur = /\bjapanese yen\b|\busd\/jpy\b|\bgbp\/usd\b|\baud\/usd\b|\busd\/cad\b|\bcny\b|\bchf\b|\binr\b/.test(lowT);
-  if (nonEur && !hasEur) return null;
-  if (!hasEur && !(hasUsd && /\beur\b|\beuro\b|\bdxy\b/.test(lowAll))) return null;
+  const hasUsd = /\bdxy\b|\bu\.?s\.?\s*dollar\b|\bgreenback\b|\bfederal reserve\b|\bfed\b/.test(lowT);
+  if (!hasEur && !hasUsd) return null;
 
   let target = null;
   const mT = cleanTitle.match(/\b(0\.9\d{1,3}|1\.[0-2]\d{1,3})\b/);
@@ -3574,8 +3580,8 @@ function _analyzeBankClient(title, desc, source) {
 
   let score = 0;
   const reasons = [];
-  const bearK = ["bearish eur/usd", "eur bearish", "downside", "forecast cut", "under pressure", "break below", "risks fall", "bullish dxy", "usd bullish", "dollar strength", "yield supremacy", "weakens", "slips", "gloom"];
-  const bullK = ["recovering toward", "rebound", "near-term recovery", "bullish eur/usd", "eur bullish", "upside", "support euro", "tightening bias", "euro gains", "higher eur/usd", "usd bearish", "dollar weakness"];
+  const bearK = ["bearish eur/usd", "eur bearish", "downside", "forecast cut", "under pressure", "break below", "risks fall", "euro to fall", "euro pain", "limited upside", "extends losses", "losses against us dollar", "stem losses", "bullish dxy", "usd bullish", "dollar strength", "yield supremacy", "weakens", "slips", "gloom", "keeps greenback bid", "keeps dxy elevated", "fed hike expectations", "fed hike outlook", "more rate hikes", "hawkish fed"];
+  const bullK = ["recovering toward", "rebound", "near-term recovery", "bullish eur/usd", "eur bullish", "upside against us dollar", "support euro", "tightening bias", "euro gains", "higher eur/usd", "usd bearish", "dollar weakness", "weaker jobs outlook"];
   if (bearK.some(k => lowAll.includes(k))) { score -= 2; reasons.push("Abwärtsrisiko für EUR / starker USD-Fokus"); }
   if (bullK.some(k => lowAll.includes(k))) { score += 2; reasons.push("Erholungspotenzial / Fundamentale EUR-Stütze"); }
 
@@ -3599,6 +3605,8 @@ async function refreshBankReportsDirect(silent = false) {
     ["https://www.forexlive.com/feed/news", "ForexLive"]
   ];
   const fresh = [];
+  const nowSec = Math.floor(Date.now() / 1000);
+  const maxAgeSec = 14 * 86400;
   let fetchedAny = false;
   await Promise.all(feeds.map(async ([url, src]) => {
     try {
@@ -3611,6 +3619,7 @@ async function refreshBankReportsDirect(silent = false) {
           const rec = _analyzeBankClient(it.title, it.description, src);
           if (!rec) return;
           const dt = _fmtPubShortDe(it.pubDate);
+          if (!dt.ts || (nowSec - dt.ts) > maxAgeSec || dt.ts > (nowSec + 86400)) return;
           rec.url = it.link || "";
           rec.date = dt.date;
           rec.ts = dt.ts;
@@ -3621,7 +3630,14 @@ async function refreshBankReportsDirect(silent = false) {
   }));
 
   if (!fetchedAny) return false;
-  const prevItems = (state.bankReports && Array.isArray(state.bankReports.items)) ? state.bankReports.items : [];
+  const prevItems = (state.bankReports && Array.isArray(state.bankReports.items))
+    ? state.bankReports.items.filter(it => {
+      const ls = String(it.source || "").toLowerCase();
+      if (CLIENT_BLOCKED_BANK_SRC.some(b => ls.includes(b))) return false;
+      const t = Number(it.ts || 0);
+      return t > 0 && (nowSec - t) <= maxAgeSec;
+    })
+    : [];
   const combined = [...fresh, ...prevItems].sort((a, b) => (Number(b.ts || 0) - Number(a.ts || 0)));
   const seenBank = new Set();
   const deduped = [];
