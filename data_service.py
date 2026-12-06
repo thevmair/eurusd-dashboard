@@ -2206,7 +2206,7 @@ def fetch_fed_futures_path(current_mid_rate: float = 3.875) -> list[dict[str, An
 
     def _one(item: tuple[int, str, str, str]) -> dict[str, Any] | None:
         off, sym, lbl, ym = item
-        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym, safe='')}?range=14d&interval=1d"
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym, safe='')}?range=1mo&interval=1d"
         raw = json.loads(http_get_text(url, timeout=6))
         res = (raw.get("chart") or {}).get("result") or []
         if not res:
@@ -2225,7 +2225,7 @@ def fetch_fed_futures_path(current_mid_rate: float = 3.875) -> list[dict[str, An
                 by_day[iso] = round(100.0 - cf, 3)
         if not closes:
             return None
-        daily = sorted(by_day.items(), key=lambda x: x[0])[-10:]
+        daily = sorted(by_day.items(), key=lambda x: x[0])[-22:]
         imp_now = round(100.0 - closes[-1], 3)
         imp_1d = round(100.0 - closes[-2], 3) if len(closes) >= 2 else imp_now
         imp_5d = round(100.0 - closes[max(0, len(closes) - 6)], 3)
@@ -2511,6 +2511,54 @@ def build_rate_path_payload(
                     "spread1yBps": sp1y_d,
                 })
 
+    # Build genuine rolling 5-trading-day repricing history (last ~12 trading days) for Fed ZQ, ECB 1Y/OIS & Net (EZB - Fed)
+    repricing_5d_hist: list[dict[str, Any]] = []
+    if len(fed_12m_daily) >= 6:
+        # Build lookup for rolling 5-trading-day change of official ECB AAA 1Y curve
+        ecb_1y_5d_pts: list[tuple[str, float]] = []
+        for j in range(5, len(eur1y_pts)):
+            ecb_1y_5d_pts.append((eur1y_pts[j][0], round((eur1y_pts[j][1] - eur1y_pts[j - 5][1]) * 100.0, 1)))
+
+        start_i = max(5, len(fed_12m_daily) - 12)
+        last_i = len(fed_12m_daily) - 1
+        for i in range(start_i, len(fed_12m_daily)):
+            iso_i, rate_i = fed_12m_daily[i]
+            _, rate_prev5 = fed_12m_daily[i - 5]
+            fed_5d_i = fed_rep_5d if i == last_i else round((rate_i - rate_prev5) * 100.0, 1)
+            if i == last_i:
+                ecb_5d_i = ecb_rep_5d
+            else:
+                e_val = _ffill(ecb_1y_5d_pts, iso_i, ecb_rep_5d)
+                ecb_5d_i = round(float(e_val), 1) if e_val is not None else ecb_rep_5d
+            net_5d_i = round(ecb_5d_i - fed_5d_i, 1)
+            repricing_5d_hist.append({
+                "d": _fmt_day_de(iso_i),
+                "iso": iso_i,
+                "fed5d": fed_5d_i,
+                "ecb5d": ecb_5d_i,
+                "net5d": net_5d_i,
+                "isLatest": i == last_i,
+            })
+
+        for k in range(len(repricing_5d_hist)):
+            if k == 0:
+                repricing_5d_hist[k]["dNet1d"] = None
+                repricing_5d_hist[k]["dFed1d"] = None
+                repricing_5d_hist[k]["dEcb1d"] = None
+            else:
+                repricing_5d_hist[k]["dNet1d"] = round(repricing_5d_hist[k]["net5d"] - repricing_5d_hist[k - 1]["net5d"], 1)
+                repricing_5d_hist[k]["dFed1d"] = round(repricing_5d_hist[k]["fed5d"] - repricing_5d_hist[k - 1]["fed5d"], 1)
+                repricing_5d_hist[k]["dEcb1d"] = round(repricing_5d_hist[k]["ecb5d"] - repricing_5d_hist[k - 1]["ecb5d"], 1)
+
+    rep_by_iso = {r["iso"]: r for r in repricing_5d_hist}
+    for row in last6:
+        r_hit = rep_by_iso.get(row.get("iso") or "")
+        if r_hit:
+            row["fedRep5dBps"] = r_hit["fed5d"]
+            row["ecbRep5dBps"] = r_hit["ecb5d"]
+            row["netRep5dBps"] = r_hit["net5d"]
+            row["dNetRep1dBps"] = r_hit["dNet1d"]
+
     # Keep serialized fed_meetings compact (strip temporary daily arrays)
     clean_fed_meetings = [{k: v for k, v in m.items() if k != "daily"} for m in fed_meetings]
 
@@ -2553,6 +2601,7 @@ def build_rate_path_payload(
         "biasLabel": bias_label,
         "summary": summary,
         "last6Days": last6,
+        "repricing5dHistory": repricing_5d_hist,
     }
 
 

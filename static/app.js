@@ -4227,30 +4227,46 @@ function renderRatePath() {
     return eff > 1.5 ? "var(--strong)" : eff < -1.5 ? "var(--weak)" : "var(--text-secondary)";
   };
 
+  const repHist = Array.isArray(rp.repricing5dHistory) ? rp.repricing5dHistory : [];
+  const repLatest = repHist.length >= 1 ? repHist[repHist.length - 1] : null;
+  const repPrev = repHist.length >= 2 ? repHist[repHist.length - 2] : null;
+  const dNetRep1d = (repLatest && typeof repLatest.dNet1d === "number")
+    ? repLatest.dNet1d
+    : (repPrev ? Number((netRep - Number(repPrev.net5d)).toFixed(1)) : null);
+  const dFedRep1d = (repLatest && typeof repLatest.dFed1d === "number") ? repLatest.dFed1d : null;
+  const dEcbRep1d = (repLatest && typeof repLatest.dEcb1d === "number") ? repLatest.dEcb1d : null;
+
+  const repDirBadge = (delta) => {
+    if (delta === null || !Number.isFinite(delta)) return "";
+    if (delta > 0.5) return `<span class="rp-dir-tag pos">&#8593; Positiver (${_fmtSignedBps(delta, 1)} vs. Vortag)</span>`;
+    if (delta < -0.5) return `<span class="rp-dir-tag neg">&#8595; Negativer (${_fmtSignedBps(delta, 1)} vs. Vortag)</span>`;
+    return `<span class="rp-dir-tag flat">&#8594; Stabil (${_fmtSignedBps(delta, 1)} vs. Vortag)</span>`;
+  };
+
   kpiEl.innerHTML = `
     <div class="rp-kpi">
       <div class="rp-kpi-label">Fed 12M-Zinspfad (ZQ-Futures)</div>
       <div class="rp-kpi-val mono" style="color:var(--usd);">${fedBps >= 0 ? "+" : ""}${fedBps.toFixed(0)} bps <span style="font-size:12px; font-weight:500; color:var(--text-muted);">(${Number(fedSteps) >= 0 ? "+" : ""}${fedSteps}× 25bp)</span></div>
-      <div class="rp-kpi-sub mono">Terminal: <strong>${Number(rp.fed?.terminalRate || 0).toFixed(2)}%</strong> · 5T-Repricing: <strong style="color:${repCol(fedRep, true)};">${_fmtSignedBps(fedRep, 1)}</strong></div>
+      <div class="rp-kpi-sub mono">Terminal: <strong>${Number(rp.fed?.terminalRate || 0).toFixed(2)}%</strong> · 5T-Repricing: <strong style="color:${repCol(fedRep, true)};">${_fmtSignedBps(fedRep, 1)}</strong>${dFedRep1d !== null ? ` <span style="color:${repCol(dFedRep1d, true)};">(${dFedRep1d >= 0 ? "+" : ""}${dFedRep1d.toFixed(1)} vs. Vortag)</span>` : ""}</div>
     </div>
     <div class="rp-kpi">
       <div class="rp-kpi-label">EZB 12M-Zinspfad (OIS-Kurve)</div>
       <div class="rp-kpi-val mono" style="color:var(--eur);">${ecbBps >= 0 ? "+" : ""}${ecbBps.toFixed(0)} bps <span style="font-size:12px; font-weight:500; color:var(--text-muted);">(${Number(ecbSteps) >= 0 ? "+" : ""}${ecbSteps}× 25bp)</span></div>
-      <div class="rp-kpi-sub mono">Terminal: <strong>${Number(rp.ecb?.terminalRate || 0).toFixed(2)}%</strong> · 1W-Repricing: <strong style="color:${repCol(ecbRep, false)};">${_fmtSignedBps(ecbRep, 1)}</strong></div>
+      <div class="rp-kpi-sub mono">Terminal: <strong>${Number(rp.ecb?.terminalRate || 0).toFixed(2)}%</strong> · 1W-Repricing: <strong style="color:${repCol(ecbRep, false)};">${_fmtSignedBps(ecbRep, 1)}</strong>${dEcbRep1d !== null ? ` <span style="color:${repCol(dEcbRep1d, false)};">(${dEcbRep1d >= 0 ? "+" : ""}${dEcbRep1d.toFixed(1)} vs. Vortag)</span>` : ""}</div>
     </div>
     <div class="rp-kpi">
       <div class="rp-kpi-label">Netto-Pfad &amp; 5T-Repricing (EZB − Fed)</div>
       <div class="rp-kpi-val mono" style="color:${repCol(netDiff, false)};">${netDiff >= 0 ? "+" : ""}${netDiff.toFixed(0)} bps <span style="font-size:12px; font-weight:600; color:${repCol(netRep, false)};">(5T: ${_fmtSignedBps(netRep, 1)})</span></div>
-      <div class="rp-kpi-sub mono">Terminal-Carry: <strong>${termSp >= 0 ? "+" : ""}${termSp} bps</strong> (${termSp < 0 ? "USD-Vorteil" : "EUR-Vorteil"})</div>
+      <div class="rp-kpi-sub mono">${dNetRep1d !== null ? `${repDirBadge(dNetRep1d)}` : `Terminal-Carry: <strong>${termSp >= 0 ? "+" : ""}${termSp} bps</strong> (${termSp < 0 ? "USD-Vorteil" : "EUR-Vorteil"})`}</div>
     </div>
     <div class="rp-kpi">
       <div class="rp-kpi-label">Overnight-Anker &amp; 1Y-Spread</div>
       <div class="rp-kpi-val mono">SOFR ${typeof ov.sofr === "number" ? ov.sofr.toFixed(2) + "%" : "—"} <span style="font-size:12px; font-weight:500; color:var(--text-muted);">/ DFR ${Number(ov.ecbDfr || 0).toFixed(2)}%</span></div>
-      <div class="rp-kpi-sub mono">EFFR ${typeof ov.effr === "number" ? ov.effr.toFixed(2) + "%" : "—"}${sc1y ? ` · 1Y Spread: <strong>${sc1y.spreadBps > 0 ? "+" : ""}${sc1y.spreadBps.toFixed(0)} bps</strong>` : ""}</div>
+      <div class="rp-kpi-sub mono">EFFR ${typeof ov.effr === "number" ? ov.effr.toFixed(2) + "%" : "—"}${sc1y ? ` · 1Y Spread: <strong>${sc1y.spreadBps > 0 ? "+" : ""}${sc1y.spreadBps.toFixed(0)} bps</strong>` : ""} · Carry ${termSp >= 0 ? "+" : ""}${termSp} bps</div>
     </div>
   `;
 
-  // Render collapsible 6-day history of all 4 Rate Path KPIs
+  // Render collapsible 6-day history of all 4 Rate Path KPIs (including 5T-Repricing)
   const rpHistSumEl = document.getElementById("rp-history-summary");
   const rpHistTblEl = document.getElementById("rp-history-table");
   if (rpHistTblEl) {
@@ -4266,6 +4282,8 @@ function renderRatePath() {
           ecbP12: isLatest ? ecbBps : Number(row.ecbPriced12mBps || 0),
           ecbTerm: isLatest ? Number(rp.ecb?.terminalRate || row.ecbTerminal || 0) : Number(row.ecbTerminal || 0),
           netDiff: isLatest ? netDiff : Number(row.netPathDiff12mBps || 0),
+          netRep5d: isLatest ? netRep : (typeof row.netRep5dBps === "number" ? row.netRep5dBps : null),
+          dNetRep1d: typeof row.dNetRep1dBps === "number" ? row.dNetRep1dBps : null,
           carry: isLatest ? termSp : Number(row.terminalSpreadBps || 0),
           sofr: isLatest && typeof ov.sofr === "number" ? ov.sofr : (typeof row.sofr === "number" ? row.sofr : null),
           effr: isLatest && typeof ov.effr === "number" ? ov.effr : (typeof row.effr === "number" ? row.effr : null),
@@ -4281,6 +4299,9 @@ function renderRatePath() {
         chrono[i].dFed = chrono[i].fedP12 - chrono[i - 1].fedP12;
         chrono[i].dEcb = chrono[i].ecbP12 - chrono[i - 1].ecbP12;
         chrono[i].dNet = chrono[i].netDiff - chrono[i - 1].netDiff;
+        if (chrono[i].dNetRep1d === null && chrono[i].netRep5d !== null && chrono[i - 1].netRep5d !== null) {
+          chrono[i].dNetRep1d = Number((chrono[i].netRep5d - chrono[i - 1].netRep5d).toFixed(1));
+        }
         if (chrono[i].sp1y !== null && chrono[i - 1].sp1y !== null) {
           chrono[i].dSp1y = chrono[i].sp1y - chrono[i - 1].sp1y;
         }
@@ -4322,6 +4343,7 @@ function renderRatePath() {
               <th>Fed 12M-Pfad (Terminal)</th>
               <th>EZB 12M-Pfad (Terminal)</th>
               <th>Netto-Pfad (EZB&minus;Fed)</th>
+              <th>5T-Repricing (vs. Vortag)</th>
               <th>Terminal-Carry</th>
               <th>SOFR / EFFR (DFR)</th>
               <th>1Y-Spread</th>
@@ -4336,12 +4358,16 @@ function renderRatePath() {
               const sp1yStr = r.sp1y !== null
                 ? `<strong style="color:${spCol};">${r.sp1y >= 0 ? "+" : ""}${r.sp1y.toFixed(0)} bps</strong>${fmtDeltaTag(r.dSp1y, false)}`
                 : "—";
+              const rep5Str = r.netRep5d !== null
+                ? `<strong style="color:${repCol(r.netRep5d, false)};">${_fmtSignedBps(r.netRep5d, 1)}</strong>${fmtDeltaTag(r.dNetRep1d, false)}`
+                : "—";
               return `
                 <tr${r.isLatest ? ' style="background:rgba(56,189,248,0.06);"' : ""}>
                   <td><strong>${escHtml(r.d)}</strong>${r.isLatest ? ' <span style="font-size:10px; color:var(--accent); font-weight:700;">Live</span>' : ""}</td>
                   <td><strong style="color:var(--usd);">${r.fedP12 >= 0 ? "+" : ""}${r.fedP12.toFixed(0)} bps</strong>${fmtDeltaTag(r.dFed, true)} <span style="font-size:10.5px; color:var(--text-muted);">(${r.fedTerm.toFixed(2)}%)</span></td>
                   <td><strong style="color:var(--eur);">${r.ecbP12 >= 0 ? "+" : ""}${r.ecbP12.toFixed(0)} bps</strong>${fmtDeltaTag(r.dEcb, false)} <span style="font-size:10.5px; color:var(--text-muted);">(${r.ecbTerm.toFixed(2)}%)</span></td>
                   <td><strong style="color:${netCol};">${r.netDiff >= 0 ? "+" : ""}${r.netDiff.toFixed(0)} bps</strong>${fmtDeltaTag(r.dNet, false)}</td>
+                  <td>${rep5Str}</td>
                   <td style="color:${r.carry < 0 ? "var(--weak)" : "var(--strong)"}; font-weight:600;">${r.carry >= 0 ? "+" : ""}${r.carry} bps</td>
                   <td><strong>${sofrStr}</strong> / ${effrStr} <span style="font-size:10.5px; color:var(--text-muted);">(${r.ecbDfr.toFixed(2)}%)</span></td>
                   <td>${sp1yStr}</td>
@@ -4431,6 +4457,205 @@ function renderRatePath() {
       </div>
     `;
   }
+
+  _renderRepricing5dHistory(rp, repCol);
+}
+
+function _renderRepricing5dHistory(rp, repCol) {
+  const badgeEl = document.getElementById("rp-rep5d-dir-badge");
+  const chartEl = document.getElementById("rp-rep5d-chart");
+  const tblEl = document.getElementById("rp-rep5d-table");
+  if (!chartEl || !tblEl) return;
+
+  const rows = Array.isArray(rp.repricing5dHistory) ? rp.repricing5dHistory : [];
+  if (rows.length < 2) {
+    if (badgeEl) badgeEl.innerHTML = "";
+    chartEl.innerHTML = `<div style="font-size:12px; color:var(--text-muted); padding:10px 0;">5T-Repricing Historie wird beim nächsten Live-Abruf geladen…</div>`;
+    tblEl.innerHTML = "";
+    return;
+  }
+
+  const latest = rows[rows.length - 1];
+  const prev = rows[rows.length - 2];
+  const d1 = typeof latest.dNet1d === "number" ? latest.dNet1d : Number((Number(latest.net5d) - Number(prev.net5d)).toFixed(1));
+
+  if (badgeEl) {
+    const cls = d1 > 0.5 ? "pos" : d1 < -0.5 ? "neg" : "flat";
+    const arrow = d1 > 0.5 ? "&#8593; Dreht positiver (EUR-Entlastung)" : d1 < -0.5 ? "&#8595; Dreht negativer (USD-Druck)" : "&#8594; Stabil vs. Vortag";
+    badgeEl.innerHTML = `<span class="rp-dir-tag ${cls} mono">${arrow}: ${_fmtSignedBps(prev.net5d, 1)} &rarr; ${_fmtSignedBps(latest.net5d, 1)} (${_fmtSignedBps(d1, 1)})</span>`;
+  }
+
+  // Interactive SVG: Netto 5T Bars (above/below 0) + Netto 5T Momentum Line + Fed 5T / EZB 5T overlays
+  const W = 540, H = 195;
+  const padL = 48, padR = 14, padT = 18, padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const n = rows.length;
+
+  const netVals = rows.map(r => Number(r.net5d || 0));
+  const fedVals = rows.map(r => Number(r.fed5d || 0));
+  const ecbVals = rows.map(r => Number(r.ecb5d || 0));
+
+  let minV = Math.min(0, ...netVals, ...fedVals, ...ecbVals);
+  let maxV = Math.max(0, ...netVals, ...fedVals, ...ecbVals);
+  const span = Math.max(12, maxV - minV);
+  minV -= span * 0.12;
+  maxV += span * 0.12;
+
+  const stepX = plotW / n;
+  const xCenter = (i) => padL + stepX * (i + 0.5);
+  const yAt = (v) => padT + (1 - (v - minV) / (maxV - minV)) * plotH;
+  const yZero = yAt(0);
+
+  const gridLines = [];
+  for (let t = 0; t <= 4; t++) {
+    const v = minV + ((maxV - minV) * t) / 4;
+    const y = yAt(v);
+    gridLines.push(
+      `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-width="1" />` +
+      `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="10" font-family="var(--font-mono)">${v >= 0 ? "+" : ""}${Math.round(v)}</text>`
+    );
+  }
+
+  const barW = Math.max(10, Math.min(26, stepX * 0.56));
+  const barsHtml = rows.map((r, i) => {
+    const v = Number(r.net5d || 0);
+    const x = xCenter(i) - barW / 2;
+    const y = v >= 0 ? yAt(v) : yZero;
+    const h = Math.max(1.5, Math.abs(yAt(v) - yZero));
+    const fill = v >= 0 ? "rgba(16, 185, 129, 0.48)" : "rgba(239, 68, 68, 0.48)";
+    const stroke = v >= 0 ? "#34d399" : "#f87171";
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2.5" fill="${fill}" stroke="${stroke}" stroke-width="${r.isLatest ? "1.6" : "0.9"}" />`;
+  }).join("");
+
+  const pathFor = (arr) => arr.map((v, i) => `${i === 0 ? "M" : "L"}${xCenter(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(" ");
+  const netPath = pathFor(netVals);
+  const fedPath = pathFor(fedVals);
+  const ecbPath = pathFor(ecbVals);
+
+  const dotsHtml = rows.map((r, i) => {
+    const cx = xCenter(i).toFixed(1);
+    const cy = yAt(Number(r.net5d || 0)).toFixed(1);
+    const d1i = r.dNet1d;
+    const col = d1i === null || d1i === undefined ? "#cbd5e1" : d1i > 0.5 ? "#34d399" : d1i < -0.5 ? "#f87171" : "#cbd5e1";
+    return `<circle cx="${cx}" cy="${cy}" r="${r.isLatest ? "4.2" : "3"}" fill="${col}" stroke="#0f172a" stroke-width="1.4" />`;
+  }).join("");
+
+  const xLabels = rows.map((r, i) => {
+    if (n > 8 && i % 2 === 1 && i !== n - 1) return "";
+    return `<text x="${xCenter(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${r.isLatest ? "#e2e8f0" : "#94a3b8"}" font-size="9.5" font-weight="${r.isLatest ? "700" : "400"}" font-family="var(--font-mono)">${escHtml(r.d)}</text>`;
+  }).join("");
+
+  const hitRects = rows.map((r, i) =>
+    `<rect class="rp-rep5d-hit" data-idx="${i}" x="${(padL + i * stepX).toFixed(1)}" y="${padT}" width="${stepX.toFixed(1)}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`
+  ).join("");
+
+  chartEl.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; font-size:10.5px; color:var(--text-secondary);" class="mono">
+      <span><strong>Netto 5T (Balken + Punkte)</strong> · Einheit: bps</span>
+      <div style="display:flex; flex-wrap:wrap; gap:10px;">
+        <span><i class="legend-dot" style="background:#f59e0b;"></i>Netto-Linie</span>
+        <span><i class="legend-dot" style="background:var(--usd);"></i>Fed 5T</span>
+        <span><i class="legend-dot" style="background:var(--eur);"></i>EZB 5T</span>
+      </div>
+    </div>
+    <div style="position:relative;">
+      <div class="rp-rep5d-tip mono" id="rp-rep5d-tip"></div>
+      <svg class="rp-rep5d-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="5T-Repricing Historie">
+        ${gridLines.join("")}
+        <line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="rgba(226,232,240,0.48)" stroke-width="1.2" stroke-dasharray="4 3" />
+        ${barsHtml}
+        <path d="${fedPath}" fill="none" stroke="var(--usd)" stroke-width="1.4" stroke-dasharray="3 3" stroke-opacity="0.78" />
+        <path d="${ecbPath}" fill="none" stroke="var(--eur)" stroke-width="1.4" stroke-dasharray="3 3" stroke-opacity="0.78" />
+        <path d="${netPath}" fill="none" stroke="#f59e0b" stroke-width="2.1" stroke-linejoin="round" />
+        ${dotsHtml}
+        <line id="rp-rep5d-vline" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="rgba(248,250,252,0.45)" stroke-width="1" stroke-dasharray="2 2" style="display:none;" />
+        ${xLabels}
+        ${hitRects}
+      </svg>
+    </div>
+  `;
+
+  // Bind hover tooltip
+  const tipEl = document.getElementById("rp-rep5d-tip");
+  const vlineEl = document.getElementById("rp-rep5d-vline");
+  const svgEl = chartEl.querySelector(".rp-rep5d-svg");
+  if (svgEl && tipEl && vlineEl) {
+    svgEl.addEventListener("mousemove", (e) => {
+      const hit = e.target.closest(".rp-rep5d-hit");
+      if (!hit) return;
+      const idx = Number(hit.dataset.idx);
+      const r = rows[idx];
+      if (!r) return;
+      const cx = xCenter(idx).toFixed(1);
+      vlineEl.setAttribute("x1", cx);
+      vlineEl.setAttribute("x2", cx);
+      vlineEl.style.display = "block";
+      const dTxt = r.dNet1d === null || r.dNet1d === undefined
+        ? "—"
+        : `<strong style="color:${repCol(r.dNet1d, false)};">${_fmtSignedBps(r.dNet1d, 1)}</strong> (${r.dNet1d > 0.5 ? "positiver ↑" : r.dNet1d < -0.5 ? "negativer ↓" : "stabil →"})`;
+      tipEl.innerHTML = `
+        <div style="font-weight:700; color:#f8fafc; margin-bottom:2px;">${escHtml(r.d)}${r.isLatest ? " · Live" : ""}</div>
+        <div>Netto 5T (EZB&minus;Fed): <strong style="color:${repCol(r.net5d, false)};">${_fmtSignedBps(r.net5d, 1)}</strong></div>
+        <div>vs. Vortag: ${dTxt}</div>
+        <div>Fed 5T (ZQ): <strong style="color:var(--usd);">${_fmtSignedBps(r.fed5d, 1)}</strong> · EZB 5T: <strong style="color:var(--eur);">${_fmtSignedBps(r.ecb5d, 1)}</strong></div>
+      `;
+      tipEl.style.display = "block";
+      const rect = svgEl.getBoundingClientRect();
+      if ((e.clientX - rect.left) > rect.width * 0.55) {
+        tipEl.style.left = "10px";
+        tipEl.style.right = "auto";
+      } else {
+        tipEl.style.left = "auto";
+        tipEl.style.right = "10px";
+      }
+    });
+    svgEl.addEventListener("mouseleave", () => {
+      tipEl.style.display = "none";
+      vlineEl.style.display = "none";
+    });
+  }
+
+  // Day-by-Day Table (newest on top)
+  const desc = rows.slice().reverse();
+  tblEl.innerHTML = `
+    <table class="rp-mini-tbl mono" style="width:100%;">
+      <thead>
+        <tr>
+          <th>Datum</th>
+          <th class="num">Netto 5T</th>
+          <th class="num">&Delta; Vortag</th>
+          <th>Bewegung</th>
+          <th class="num">Fed 5T</th>
+          <th class="num">EZB 5T</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${desc.map(r => {
+          const d = r.dNet1d;
+          let dirHtml = `<span class="rp-dir-tag flat">—</span>`;
+          if (typeof d === "number") {
+            if (d > 0.5) dirHtml = `<span class="rp-dir-tag pos">&#8593; Positiver</span>`;
+            else if (d < -0.5) dirHtml = `<span class="rp-dir-tag neg">&#8595; Negativer</span>`;
+            else dirHtml = `<span class="rp-dir-tag flat">&#8594; Stabil</span>`;
+          }
+          const dStr = typeof d === "number"
+            ? `<strong style="color:${repCol(d, false)};">${d >= 0 ? "+" : ""}${d.toFixed(1)}</strong>`
+            : "—";
+          return `
+            <tr${r.isLatest ? ' style="background:rgba(56,189,248,0.08);"' : ""}>
+              <td><strong>${escHtml(r.d)}</strong>${r.isLatest ? ' <span style="font-size:9.5px; color:var(--accent); font-weight:700;">Live</span>' : ""}</td>
+              <td class="num"><strong style="color:${repCol(r.net5d, false)};">${_fmtSignedBps(r.net5d, 1)}</strong></td>
+              <td class="num">${dStr}</td>
+              <td>${dirHtml}</td>
+              <td class="num" style="color:${repCol(r.fed5d, true)};">${r.fed5d >= 0 ? "+" : ""}${Number(r.fed5d).toFixed(1)}</td>
+              <td class="num" style="color:${repCol(r.ecb5d, false)};">${r.ecb5d >= 0 ? "+" : ""}${Number(r.ecb5d).toFixed(1)}</td>
+            </tr>
+          `;
+        }).join("")}
+      </tbody>
+    </table>
+  `;
 }
 
 async function refreshRatePathDirect() {

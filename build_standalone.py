@@ -43,12 +43,14 @@ async function fetchDirectCorsUpdates(baseData) {
           const prevEcbSched = data.centralBanks?.EUR?.schedule;
           const prevFedSched = data.centralBanks?.USD?.schedule;
           const prevRp6 = data.ratePath?.last6Days;
+          const prevRpRep5d = data.ratePath?.repricing5dHistory;
           const prevFv6 = data.fairValue?.last6Days;
           const prevCot = data.marketContext?.cot || {};
           Object.assign(data, fresh);
           if (!data.centralBanks?.EUR?.schedule && prevEcbSched) data.centralBanks.EUR.schedule = prevEcbSched;
           if (!data.centralBanks?.USD?.schedule && prevFedSched) data.centralBanks.USD.schedule = prevFedSched;
           if (data.ratePath && !data.ratePath.last6Days && prevRp6) data.ratePath.last6Days = prevRp6;
+          if (data.ratePath && !data.ratePath.repricing5dHistory && prevRpRep5d) data.ratePath.repricing5dHistory = prevRpRep5d;
           if (data.fairValue && !data.fairValue.last6Days && prevFv6) data.fairValue.last6Days = prevFv6;
           if (data.marketContext?.cot) {
             if (!data.marketContext.cot.tffLev && prevCot.tffLev) data.marketContext.cot.tffLev = prevCot.tffLev;

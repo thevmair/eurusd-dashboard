@@ -322,6 +322,21 @@
           <div id="rp-table-wrap" class="table-wrap" style="max-height:245px; overflow-y:auto;"></div>
         </div>
       </div>
+
+      <!-- 5T-Repricing Historie & Vortags-Richtung (EZB − Fed) -->
+      <div class="rp-box rp-rep5d-box" id="rp-rep5d-box" aria-label="5T-Repricing Historie und Vortags-Richtung">
+        <div class="rp-box-head">
+          <div>
+            <strong style="font-size:12.5px;">5T-Repricing Verlauf (12 Handelstage) &middot; Richtung vs. Vortag (EZB &minus; Fed)</strong>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Rollierendes 5T-Repricing aus CME ZQ-Futures &amp; EZB OIS/1Y — zeigt täglich, ob der 5T-Impuls negativer (USD-Druck ↓) oder positiver (EUR-Erholung ↑) dreht.</div>
+          </div>
+          <div id="rp-rep5d-dir-badge"></div>
+        </div>
+        <div class="rp-rep5d-grid">
+          <div class="rp-rep5d-chart-wrap" id="rp-rep5d-chart"></div>
+          <div class="table-wrap rp-rep5d-tbl-wrap" id="rp-rep5d-table"></div>
+        </div>
+      </div>
     </section>
 
     <!-- EUR/USD Short-Term Fair Value (STFV · 90T-OLS Regressionsmodell) -->
