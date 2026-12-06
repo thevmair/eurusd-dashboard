@@ -567,10 +567,11 @@
     <section id="entry-signals-section" class="panel entry-signals-panel" aria-label="EUR/USD Einstiegstipps und Signale für 5M, 15M, 1H und 4H">
       <div class="section-head">
         <div>
-          <h2 class="section-title">EUR/USD Einstiegstipps &amp; Trade-Signale (4H · 1H · 15M · 5M)</h2>
-          <p class="section-sub">Kombiniert 4H/1H-Trendstruktur, Fair Value Gaps (FVG), EMA 20/50 Pullbacks, Turtle Soup Sweeps, Kerzen-Trigger &amp; SMT zu konkreten Einstiegszonen inkl. SL, TP &amp; 1-Klick-Übernahme in den Rechner</p>
+          <h2 class="section-title">EUR/USD Einstiegstipps &amp; Execution-Playbook (4H · 1H · 15M · 5M)</h2>
+          <p class="section-sub">Kombiniert 4H/1H-Trendstruktur, BOS/CHoCH, Orderblocks, FVG, Turtle Soup Sweeps, SMT, ADR-Verbrauch, Premium/Discount &amp; Makro-Regime (5T-Repricing · STFV · COT) zu konkreten Einstiegsplänen inkl. TP1/BE/TP2 &amp; Risk-Sizing</p>
         </div>
         <div class="filter-group">
+          <button id="btn-es-mode-toggle" type="button" class="btn btn-xs" title="Zwischen vollem Execution-Playbook und kompakter Ansicht wechseln">Ansicht: Pro-Playbook</button>
           <span id="es-master-pill" class="status-pill neutral"><span class="status-dot"></span>Analysiere 4H · 1H · 15M · 5M…</span>
           <button id="btn-es-apply-master" type="button" class="btn btn-xs btn-primary">Bestes Setup in Rechner →</button>
         </div>
@@ -580,10 +581,20 @@
         <div style="color:var(--text-muted); font-size:12.5px;">Berechne Multi-Timeframe Einstiegstipps (4H · 1H · 15M · 5M)…</div>
       </div>
 
+      <!-- Pro-Playbook Module 1: Dynamic Risk Sizing, ADR Meter, Premium/Discount & Macro/Squeeze Filters -->
+      <div id="es-regime-strip" class="es-regime-strip es-pro-only"></div>
+
+      <!-- 4 Timeframe Signal Cards (4H · 1H · 15M · 5M) -->
       <div id="es-cards-grid" class="es-cards-grid"></div>
 
+      <!-- Pro-Playbook Module 2: Scenario A vs B Playbook + Interactive 6-Point Pre-Trade Checklist -->
+      <div id="es-playbook-grid" class="es-playbook-grid es-pro-only">
+        <div id="es-scenarios-box" class="es-subpanel"></div>
+        <div id="es-checklist-box" class="es-subpanel"></div>
+      </div>
+
       <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">
-        Hinweis: Regelbasierte technische Auswertung (Trend, FVG, Liquidity Sweep, EMA-Pullback, RSI) als Entscheidungshilfe — keine Anlageberatung. Immer auf Kerzenschluss &amp; News-Schutzschild achten.
+        Hinweis: Regelbasierte technische &amp; makroökonomische Auswertung (BOS/CHoCH, OB, FVG, Liquidity Sweep, ADR, Premium/Discount, 5T-Repricing, STFV, COT) als Entscheidungshilfe — keine Anlageberatung. Immer auf Kerzenschluss &amp; News-Schutzschild achten.
       </div>
     </section>
 

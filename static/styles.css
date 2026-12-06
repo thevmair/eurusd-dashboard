@@ -2359,6 +2359,269 @@ a.nt-card-title:hover {
   justify-content: space-between;
 }
 
+/* Pro Execution Playbook: Regime Strip, ADR/P-D Meters, Scenarios & Pre-Trade Checklist */
+.entry-signals-panel.es-compact .es-pro-only {
+  display: none !important;
+}
+
+.es-regime-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.es-reg-card {
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.es-reg-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.es-reg-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.es-reg-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.es-meter-track {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.es-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.es-pd-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.35) 0%, rgba(148, 163, 184, 0.22) 50%, rgba(239, 68, 68, 0.35) 100%);
+  border: 1px solid var(--border-subtle);
+  margin-top: 2px;
+}
+
+.es-pd-mid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1.5px;
+  background: rgba(226, 232, 240, 0.55);
+}
+
+.es-pd-marker {
+  position: absolute;
+  top: -3px;
+  width: 6px;
+  height: 12px;
+  border-radius: 3px;
+  background: #f8fafc;
+  border: 1.5px solid #0f172a;
+  transform: translateX(-50%);
+}
+
+.es-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.es-trig-chip.warn {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: #fbbf24;
+}
+
+.es-phase-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.es-dist-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.es-dist-pill.inzone {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #34d399;
+}
+
+.es-dist-pill.chase {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+}
+
+.es-playbook-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.es-subpanel {
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.es-subpanel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.es-scen-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.es-scen-card.primary-long {
+  border-left-color: var(--strong);
+}
+
+.es-scen-card.primary-short {
+  border-left-color: var(--weak);
+}
+
+.es-scen-card.alt {
+  border-left-color: #f59e0b;
+}
+
+.es-scen-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.es-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.es-check-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.es-check-item:hover {
+  border-color: var(--border);
+}
+
+.es-check-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.es-check-left input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: var(--strong);
+  cursor: pointer;
+}
+
+.es-check-status {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.es-check-status.ok {
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+}
+
+.es-check-status.warn {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+}
+
+.es-check-status.fail {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+
+@media (max-width: 1080px) {
+  .es-regime-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .es-playbook-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .es-regime-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* 6-Digit PIN Lock Screen */
 body.pin-locked {
   overflow: hidden;

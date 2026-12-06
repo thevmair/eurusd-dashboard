@@ -2370,6 +2370,269 @@ a.nt-card-title:hover {
   justify-content: space-between;
 }
 
+/* Pro Execution Playbook: Regime Strip, ADR/P-D Meters, Scenarios & Pre-Trade Checklist */
+.entry-signals-panel.es-compact .es-pro-only {
+  display: none !important;
+}
+
+.es-regime-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.es-reg-card {
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.es-reg-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.es-reg-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.es-reg-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.es-meter-track {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.es-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.es-pd-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.35) 0%, rgba(148, 163, 184, 0.22) 50%, rgba(239, 68, 68, 0.35) 100%);
+  border: 1px solid var(--border-subtle);
+  margin-top: 2px;
+}
+
+.es-pd-mid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1.5px;
+  background: rgba(226, 232, 240, 0.55);
+}
+
+.es-pd-marker {
+  position: absolute;
+  top: -3px;
+  width: 6px;
+  height: 12px;
+  border-radius: 3px;
+  background: #f8fafc;
+  border: 1.5px solid #0f172a;
+  transform: translateX(-50%);
+}
+
+.es-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.es-trig-chip.warn {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: #fbbf24;
+}
+
+.es-phase-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.es-dist-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.es-dist-pill.inzone {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #34d399;
+}
+
+.es-dist-pill.chase {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+}
+
+.es-playbook-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.es-subpanel {
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.es-subpanel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.es-scen-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.es-scen-card.primary-long {
+  border-left-color: var(--strong);
+}
+
+.es-scen-card.primary-short {
+  border-left-color: var(--weak);
+}
+
+.es-scen-card.alt {
+  border-left-color: #f59e0b;
+}
+
+.es-scen-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.es-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.es-check-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.es-check-item:hover {
+  border-color: var(--border);
+}
+
+.es-check-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.es-check-left input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: var(--strong);
+  cursor: pointer;
+}
+
+.es-check-status {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.es-check-status.ok {
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+}
+
+.es-check-status.warn {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+}
+
+.es-check-status.fail {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+
+@media (max-width: 1080px) {
+  .es-regime-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .es-playbook-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .es-regime-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* 6-Digit PIN Lock Screen */
 body.pin-locked {
   overflow: hidden;
@@ -3848,10 +4111,11 @@ body:not(.pin-locked) .pin-overlay {
     <section id="entry-signals-section" class="panel entry-signals-panel" aria-label="EUR/USD Einstiegstipps und Signale für 5M, 15M, 1H und 4H">
       <div class="section-head">
         <div>
-          <h2 class="section-title">EUR/USD Einstiegstipps &amp; Trade-Signale (4H · 1H · 15M · 5M)</h2>
-          <p class="section-sub">Kombiniert 4H/1H-Trendstruktur, Fair Value Gaps (FVG), EMA 20/50 Pullbacks, Turtle Soup Sweeps, Kerzen-Trigger &amp; SMT zu konkreten Einstiegszonen inkl. SL, TP &amp; 1-Klick-Übernahme in den Rechner</p>
+          <h2 class="section-title">EUR/USD Einstiegstipps &amp; Execution-Playbook (4H · 1H · 15M · 5M)</h2>
+          <p class="section-sub">Kombiniert 4H/1H-Trendstruktur, BOS/CHoCH, Orderblocks, FVG, Turtle Soup Sweeps, SMT, ADR-Verbrauch, Premium/Discount &amp; Makro-Regime (5T-Repricing · STFV · COT) zu konkreten Einstiegsplänen inkl. TP1/BE/TP2 &amp; Risk-Sizing</p>
         </div>
         <div class="filter-group">
+          <button id="btn-es-mode-toggle" type="button" class="btn btn-xs" title="Zwischen vollem Execution-Playbook und kompakter Ansicht wechseln">Ansicht: Pro-Playbook</button>
           <span id="es-master-pill" class="status-pill neutral"><span class="status-dot"></span>Analysiere 4H · 1H · 15M · 5M…</span>
           <button id="btn-es-apply-master" type="button" class="btn btn-xs btn-primary">Bestes Setup in Rechner →</button>
         </div>
@@ -3861,10 +4125,20 @@ body:not(.pin-locked) .pin-overlay {
         <div style="color:var(--text-muted); font-size:12.5px;">Berechne Multi-Timeframe Einstiegstipps (4H · 1H · 15M · 5M)…</div>
       </div>
 
+      <!-- Pro-Playbook Module 1: Dynamic Risk Sizing, ADR Meter, Premium/Discount & Macro/Squeeze Filters -->
+      <div id="es-regime-strip" class="es-regime-strip es-pro-only"></div>
+
+      <!-- 4 Timeframe Signal Cards (4H · 1H · 15M · 5M) -->
       <div id="es-cards-grid" class="es-cards-grid"></div>
 
+      <!-- Pro-Playbook Module 2: Scenario A vs B Playbook + Interactive 6-Point Pre-Trade Checklist -->
+      <div id="es-playbook-grid" class="es-playbook-grid es-pro-only">
+        <div id="es-scenarios-box" class="es-subpanel"></div>
+        <div id="es-checklist-box" class="es-subpanel"></div>
+      </div>
+
       <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">
-        Hinweis: Regelbasierte technische Auswertung (Trend, FVG, Liquidity Sweep, EMA-Pullback, RSI) als Entscheidungshilfe — keine Anlageberatung. Immer auf Kerzenschluss &amp; News-Schutzschild achten.
+        Hinweis: Regelbasierte technische &amp; makroökonomische Auswertung (BOS/CHoCH, OB, FVG, Liquidity Sweep, ADR, Premium/Discount, 5T-Repricing, STFV, COT) als Entscheidungshilfe — keine Anlageberatung. Immer auf Kerzenschluss &amp; News-Schutzschild achten.
       </div>
     </section>
 
@@ -8035,6 +8309,9 @@ async function refreshBankReportsDirect(silent = false) {
 // EUR/USD EINSTIEGSTIPPS & TRADE-SIGNALE (4H · 1H · 15M · 5M)
 // ============================================================================
 let latestMasterSignal = null;
+let esCompactMode = false;
+try { esCompactMode = localStorage.getItem("eurusd_es_compact") === "1"; } catch (_) {}
+const esManualChecks = {};
 
 function detectRecentFvg(candles) {
   if (!Array.isArray(candles) || candles.length < 6) return null;
@@ -8066,22 +8343,302 @@ function detectRecentFvg(candles) {
   return null;
 }
 
-function applySignalToCalculator(sig) {
+function detectStructureAndOb(candles, atr) {
+  if (!Array.isArray(candles) || candles.length < 12) return { msEvent: null, ob: null };
+  const n = candles.length;
+  const lastClose = candles[n - 1][4];
+  const lookbackStart = Math.max(2, n - 36);
+
+  // Identify 3-bar pivot highs & lows (excluding the last 2 bars so pivots are confirmed)
+  const swHighs = [];
+  const swLows = [];
+  for (let i = lookbackStart; i < n - 2; i++) {
+    const h = candles[i][2], l = candles[i][3];
+    if (h >= candles[i - 1][2] && h >= candles[i - 2][2] && h > candles[i + 1][2]) {
+      swHighs.push({ idx: i, price: h });
+    }
+    if (l <= candles[i - 1][3] && l <= candles[i - 2][3] && l < candles[i + 1][3]) {
+      swLows.push({ idx: i, price: l });
+    }
+  }
+
+  // Detect recent BOS / CHoCH in the last 6 bars
+  let msEvent = null;
+  const recentCheckStart = Math.max(0, n - 6);
+  const lastSwH = swHighs.length ? swHighs[swHighs.length - 1] : null;
+  const prevSwH = swHighs.length >= 2 ? swHighs[swHighs.length - 2] : null;
+  const lastSwL = swLows.length ? swLows[swLows.length - 1] : null;
+  const prevSwL = swLows.length >= 2 ? swLows[swLows.length - 2] : null;
+
+  for (let i = n - 1; i >= recentCheckStart; i--) {
+    const cl = candles[i][4];
+    if (lastSwH && i > lastSwH.idx && cl > lastSwH.price + 0.00005) {
+      const wasDowntrend = prevSwH && lastSwH.price < prevSwH.price;
+      msEvent = {
+        type: wasDowntrend ? "CHoCH" : "BOS",
+        dir: "BULL",
+        level: lastSwH.price,
+        barsAgo: (n - 1) - i
+      };
+      break;
+    }
+    if (lastSwL && i > lastSwL.idx && cl < lastSwL.price - 0.00005) {
+      const wasUptrend = prevSwL && lastSwL.price > prevSwL.price;
+      msEvent = {
+        type: wasUptrend ? "CHoCH" : "BOS",
+        dir: "BEAR",
+        level: lastSwL.price,
+        barsAgo: (n - 1) - i
+      };
+      break;
+    }
+  }
+
+  // Detect most recent unmitigated Orderblock (opposing candle before impulsive displacement >= 1.15 * ATR)
+  let ob = null;
+  const obStart = Math.max(1, n - 18);
+  const minDisp = Math.max(0.00045, atr * 1.15);
+  for (let i = n - 2; i >= obStart; i--) {
+    const disp = candles[i];
+    const prev = candles[i - 1];
+    const dispBody = disp[4] - disp[1];
+    // Bullish OB: bearish candle followed by strong bullish displacement
+    if (dispBody >= minDisp && prev[4] < prev[1]) {
+      const low = prev[3], high = Math.max(prev[1], prev[2]), mid = (low + high) / 2;
+      if (lastClose >= low - 0.00025) {
+        ob = {
+          dir: "BULL",
+          low,
+          high,
+          mid,
+          barsAgo: (n - 1) - i,
+          inZone: lastClose >= low - 0.00015 && lastClose <= high + 0.00015
+        };
+        break;
+      }
+    }
+    // Bearish OB: bullish candle followed by strong bearish displacement
+    if (dispBody <= -minDisp && prev[4] > prev[1]) {
+      const low = Math.min(prev[1], prev[3]), high = prev[2], mid = (low + high) / 2;
+      if (lastClose <= high + 0.00025) {
+        ob = {
+          dir: "BEAR",
+          low,
+          high,
+          mid,
+          barsAgo: (n - 1) - i,
+          inZone: lastClose >= low - 0.00015 && lastClose <= high + 0.00015
+        };
+        break;
+      }
+    }
+  }
+
+  return { msEvent, ob };
+}
+
+function computeExecutionContext(mtf, macroDir, shield) {
+  const spot = Number(mtf?.analyses?.["5M"]?.price || mtf?.analyses?.["15M"]?.price || mtf?.analyses?.["1H"]?.price || state?.meta?.spotRate || 1.08);
+  const d1 = Array.isArray(mtf?.cleanMap?.["1D"]) ? mtf.cleanMap["1D"] : [];
+  const h4 = Array.isArray(mtf?.cleanMap?.["4H"]) ? mtf.cleanMap["4H"] : [];
+
+  // 1. ADR (14-Day Average Daily Range) & Current Day Consumption
+  let adrPips = 75, todayRangePips = 0, adrPct = 0, adrRemPips = 75;
+  if (d1.length >= 4) {
+    const completed = d1.slice(Math.max(0, d1.length - 15), d1.length - 1);
+    const ranges = completed.map(c => (c[2] - c[3]) * 10000).filter(v => v > 5 && v < 400);
+    if (ranges.length) adrPips = Math.round(ranges.reduce((a, b) => a + b, 0) / ranges.length);
+    const cur = d1[d1.length - 1];
+    todayRangePips = Math.round((cur[2] - cur[3]) * 10000);
+    adrPct = adrPips > 0 ? Math.min(160, Math.round((todayRangePips / adrPips) * 100)) : 0;
+    adrRemPips = Math.max(0, adrPips - todayRangePips);
+  }
+
+  // 2. Premium / Discount Dealing Range (last 20 4H bars, fallback 1D)
+  const pdSrc = h4.length >= 10 ? h4.slice(-20) : d1.slice(-10);
+  let pdHigh = spot + 0.005, pdLow = spot - 0.005, pdEq = spot, pdPct = 50, pdZone = "EQUILIBRIUM";
+  if (pdSrc.length >= 4) {
+    pdHigh = Math.max(...pdSrc.map(c => c[2]));
+    pdLow = Math.min(...pdSrc.map(c => c[3]));
+    pdEq = (pdHigh + pdLow) / 2;
+    const rng = Math.max(0.0005, pdHigh - pdLow);
+    pdPct = Math.max(0, Math.min(100, Math.round(((spot - pdLow) / rng) * 100)));
+    pdZone = pdPct >= 58 ? "PREMIUM" : pdPct <= 42 ? "DISCOUNT" : "EQUILIBRIUM";
+  }
+
+  // 3. 5T-Repricing Direction vs. Vortag
+  const rp = state?.ratePath || {};
+  const repHist = Array.isArray(rp.repricing5dHistory) ? rp.repricing5dHistory : [];
+  const repNow = Number(rp.netRepricing5dBps ?? (repHist.length ? repHist[repHist.length - 1].net5d : 0));
+  const repDelta1d = (repHist.length >= 2 && typeof repHist[repHist.length - 1].dNet1d === "number")
+    ? Number(repHist[repHist.length - 1].dNet1d)
+    : (repHist.length >= 2 ? Number((repNow - Number(repHist[repHist.length - 2].net5d)).toFixed(1)) : null);
+  const repDir = repDelta1d === null ? "FLAT" : repDelta1d > 0.5 ? "POS" : repDelta1d < -0.5 ? "NEG" : "FLAT";
+
+  // 4. STFV Z-Score Overextension
+  const fv = state?.fairValue || {};
+  const stfvZ = typeof fv.zScore === "number" ? fv.zScore : 0;
+  const stfvDiffPips = typeof fv.diffPips === "number" ? fv.diffPips : 0;
+
+  // 5. COT Fast-Money vs Real-Money Squeeze Check
+  const cot = state?.marketContext?.cot || {};
+  const levNet = (Array.isArray(cot.tffLev) && cot.tffLev.length)
+    ? Number(cot.tffLev[0].net)
+    : (typeof cot.levLong === "number" && typeof cot.levShort === "number" ? cot.levLong - cot.levShort : 0);
+  const assetNet = (Array.isArray(cot.tffAsset) && cot.tffAsset.length)
+    ? Number(cot.tffAsset[0].net)
+    : (typeof cot.assetLong === "number" && typeof cot.assetShort === "number" ? cot.assetLong - cot.assetShort : 0);
+  let cotRegime = "NEUTRAL", cotShortTxt = "Ausgewogen";
+  if (levNet <= -20000 && assetNet >= 20000) {
+    cotRegime = "SHORT_SQUEEZE";
+    cotShortTxt = `Divergenz (Lev ${(levNet / 1000).toFixed(0)}K vs AM +${(assetNet / 1000).toFixed(0)}K · Squeeze-Risiko)`;
+  } else if (levNet >= 20000 && assetNet <= -20000) {
+    cotRegime = "LONG_SQUEEZE";
+    cotShortTxt = `Divergenz (Lev +${(levNet / 1000).toFixed(0)}K vs AM ${(assetNet / 1000).toFixed(0)}K · Rücksetzer-Risiko)`;
+  } else if (levNet > 10000 && assetNet > 10000) {
+    cotRegime = "ALIGNED_BULL";
+    cotShortTxt = "Konsens EUR-Long";
+  } else if (levNet < -10000 && assetNet < -10000) {
+    cotRegime = "ALIGNED_BEAR";
+    cotShortTxt = "Konsens EUR-Short";
+  }
+
+  // 6. Session / Killzone
+  const kz = typeof getBerlinClockInfo === "function" ? getBerlinClockInfo() : { name: "Session", cls: "neutral" };
+  const inKillzone = kz.cls === "strong";
+  const isWeekend = /wochenende/i.test(kz.name || "");
+
+  return {
+    spot,
+    macroDir,
+    shield,
+    adrPips,
+    todayRangePips,
+    adrPct,
+    adrRemPips,
+    pdHigh,
+    pdLow,
+    pdEq,
+    pdPct,
+    pdZone,
+    repNow,
+    repDelta1d,
+    repDir,
+    stfvZ,
+    stfvDiffPips,
+    levNet,
+    assetNet,
+    cotRegime,
+    cotShortTxt,
+    kzName: kz.name || "Off-Session",
+    inKillzone,
+    isWeekend
+  };
+}
+
+function computeDynamicRiskSizing(bestSig, ctx, alignedCount) {
+  if (!bestSig || bestSig.dir === "WAIT") {
+    return { riskPct: 0, label: "0,0% (Kein Trade)", cls: "neutral", reasons: ["Kein klares Multi-TF-Setup aktiv — abwarten."] };
+  }
+  if (ctx.shield?.status === "DANGER") {
+    return { riskPct: 0, label: "0,0% (News-Sperre)", cls: "weak", reasons: ["Red-Folder-News < 60 Min — Spread-/Slippage-Schutz aktiv."] };
+  }
+  if (ctx.isWeekend) {
+    return { riskPct: 0, label: "0,0% (Wochenende)", cls: "neutral", reasons: ["FX-Markt geschlossen — Setup für London/NY-Open vorbereiten."] };
+  }
+  if (ctx.adrPct >= 98) {
+    return { riskPct: 0, label: "0,0% (ADR erschöpft)", cls: "weak", reasons: [`${ctx.adrPct}% der 14T-Tagesrange bereits verbraucht — kein frischer Ausbruch.`] };
+  }
+
+  let cap = 1.0;
+  const cautions = [];
+  const positives = [];
+
+  if (alignedCount >= 3 && (bestSig.grade === "A+" || bestSig.grade === "A")) {
+    positives.push(`${alignedCount}/4 TFs + Note ${bestSig.grade}`);
+  } else {
+    cap = Math.min(cap, 0.5);
+    cautions.push(`Selektives Setup (${alignedCount}/4 TFs, Note ${bestSig.grade})`);
+  }
+
+  if (!ctx.inKillzone) {
+    cap = Math.min(cap, 0.5);
+    cautions.push(`Außerhalb Killzone (${ctx.kzName})`);
+  } else {
+    positives.push(ctx.kzName);
+  }
+
+  if (ctx.shield?.status === "WARN") {
+    cap = Math.min(cap, 0.5);
+    cautions.push("High-Impact-Event in < 3h");
+  }
+  if (ctx.adrPct >= 80) {
+    cap = Math.min(cap, 0.5);
+    cautions.push(`ADR zu ${ctx.adrPct}% verbraucht`);
+  }
+
+  const counterRepricing = (bestSig.dir === "SHORT" && ctx.repDir === "POS") || (bestSig.dir === "LONG" && ctx.repDir === "NEG");
+  if (counterRepricing) {
+    cap = Math.min(cap, 0.5);
+    cautions.push(`Gegen Vortags-5T-Repricing (${_fmtSignedBps(ctx.repDelta1d, 1)})`);
+  }
+
+  const stfvStretched = (bestSig.dir === "SHORT" && ctx.stfvZ <= -1.4) || (bestSig.dir === "LONG" && ctx.stfvZ >= 1.4);
+  if (stfvStretched) {
+    cap = Math.min(cap, 0.5);
+    cautions.push(`STFV überdehnt (${ctx.stfvZ.toFixed(1)}σ)`);
+  }
+
+  const badZone = (bestSig.dir === "SHORT" && ctx.pdZone === "DISCOUNT") || (bestSig.dir === "LONG" && ctx.pdZone === "PREMIUM");
+  if (badZone) {
+    cap = Math.min(cap, 0.5);
+    cautions.push(`${bestSig.dir === "SHORT" ? "Short im Discount" : "Long im Premium"} (${ctx.pdPct}%)`);
+  }
+
+  if (!bestSig.triggerConfirmed) {
+    cap = Math.min(cap, 0.5);
+    cautions.push("Noch kein bestätigter BOS/CHoCH/Sweep-Trigger");
+  }
+
+  if (cap >= 1.0) {
+    return {
+      riskPct: 1.0,
+      label: "1,0% (Volle Größe)",
+      cls: "strong",
+      reasons: positives.length ? [`Konfluenz passt: ${positives.join(" · ")}.`] : ["Volle Makro- & Technik-Konfluenz."]
+    };
+  }
+  return {
+    riskPct: 0.5,
+    label: "0,5% (Halbe Größe)",
+    cls: "neutral",
+    reasons: cautions.slice(0, 3)
+  };
+}
+
+function applySignalToCalculator(sig, recRiskPct = null) {
   if (!sig || !sig.dir || sig.dir === "WAIT") return;
   calcDirection = sig.dir === "LONG" ? "LONG" : "SHORT";
   syncCalcDirButtons();
   const eEl = document.getElementById("calc-entry");
   const sEl = document.getElementById("calc-sl");
   const tEl = document.getElementById("calc-tp");
+  const rEl = document.getElementById("calc-risk-pct");
   if (eEl) eEl.value = sig.entry.toFixed(5);
   if (sEl) sEl.value = sig.sl.toFixed(5);
-  if (tEl) tEl.value = sig.tp.toFixed(5);
+  if (tEl) tEl.value = (sig.tp2 || sig.tp).toFixed(5);
+  if (rEl && typeof recRiskPct === "number" && recRiskPct > 0) {
+    rEl.value = recRiskPct.toFixed(1);
+    document.querySelectorAll(".calc-risk-chip").forEach(b => {
+      b.classList.toggle("btn-active", Math.abs(parseFloat(b.dataset.risk) - recRiskPct) < 0.05);
+    });
+  }
   recalcRiskCalculator();
   const card = document.getElementById("risk-calc-card");
   if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-function evaluateTfEntrySignal(tfKey, candles, analysis, htfPools, tsRes, macroDir, smtState, htfBiasDir) {
+function evaluateTfEntrySignal(tfKey, candles, analysis, htfPools, tsRes, macroDir, smtState, htfBiasDir, execCtx) {
   const roleMap = {
     "4H": "HTF-Trend & POI",
     "1H": "Struktur & Zone",
@@ -8091,6 +8648,7 @@ function evaluateTfEntrySignal(tfKey, candles, analysis, htfPools, tsRes, macroD
   const price = analysis.price;
   const atr = Math.max(0.0004, (analysis.atrPips || 8) / 10000);
   const fvg = detectRecentFvg(candles);
+  const { msEvent, ob } = detectStructureAndOb(candles, atr);
 
   // Recent Turtle Soup / Liquidity Sweep within last 10 bars
   const recentSweeps = (tsRes?.allSweeps || []).filter(s => s.barsAgo <= 10);
@@ -8104,11 +8662,15 @@ function evaluateTfEntrySignal(tfKey, candles, analysis, htfPools, tsRes, macroD
   // Score directional entry edge
   let score = analysis.score; // -3..+3 base technicals
   const triggers = [];
+  const warnings = [];
 
-  if (analysis.ema20 > analysis.ema50 && price > analysis.ema50) {
-    triggers.push({ txt: "EMA Aufwärts", cls: "bull" });
-  } else if (analysis.ema20 < analysis.ema50 && price < analysis.ema50) {
-    triggers.push({ txt: "EMA Abwärts", cls: "bear" });
+  if (msEvent) {
+    const msBull = msEvent.dir === "BULL";
+    score += msBull ? (msEvent.type === "CHoCH" ? 1.5 : 1.1) : (msEvent.type === "CHoCH" ? -1.5 : -1.1);
+    triggers.push({
+      txt: `${msEvent.type} ${msBull ? "↑" : "↓"}`,
+      cls: msBull ? "bull" : "bear"
+    });
   }
 
   if (latestSweep) {
@@ -8127,12 +8689,23 @@ function evaluateTfEntrySignal(tfKey, candles, analysis, htfPools, tsRes, macroD
       txt: `${fBull ? "Bull" : "Bear"} FVG${fvg.inZone ? " (Aktiv!)" : ""}`,
       cls: fBull ? "bull" : "bear"
     });
+  } else if (ob) {
+    const oBull = ob.dir === "BULL";
+    score += oBull ? (ob.inZone ? 1.2 : 0.7) : (ob.inZone ? -1.2 : -0.7);
+    triggers.push({
+      txt: `${oBull ? "Bull" : "Bear"} OB${ob.inZone ? " (Aktiv!)" : ""}`,
+      cls: oBull ? "bull" : "bear"
+    });
   }
 
   if ((nearEma20 || inEmaZone) && analysis.ema20 !== analysis.ema50) {
     const eBull = analysis.ema20 > analysis.ema50;
     score += eBull ? 0.6 : -0.6;
     triggers.push({ txt: "EMA20/50 Pullback", cls: eBull ? "bull" : "bear" });
+  } else if (analysis.ema20 > analysis.ema50 && price > analysis.ema50) {
+    triggers.push({ txt: "EMA Aufwärts", cls: "bull" });
+  } else if (analysis.ema20 < analysis.ema50 && price < analysis.ema50) {
+    triggers.push({ txt: "EMA Abwärts", cls: "bear" });
   }
 
   if (Math.abs(analysis.pattern.dir) >= 1) {
@@ -8157,8 +8730,14 @@ function evaluateTfEntrySignal(tfKey, candles, analysis, htfPools, tsRes, macroD
     triggers.push({ txt: sBull ? "SMT ↑" : "SMT ↓", cls: sBull ? "bull" : "bear" });
   }
 
+  // Macro + 5T-Repricing + STFV + Premium/Discount integration
   if (macroDir === "BULL") score += 0.5;
   else if (macroDir === "BEAR") score -= 0.5;
+
+  if (execCtx) {
+    if (execCtx.repDir === "POS") score += 0.35;
+    else if (execCtx.repDir === "NEG") score -= 0.35;
+  }
 
   // Determine Signal Status & Quality Grade
   let dir = "WAIT", statusLbl = "Abwarten / Range", cardCls = "watch", pillCls = "neutral";
@@ -8172,86 +8751,144 @@ function evaluateTfEntrySignal(tfKey, candles, analysis, htfPools, tsRes, macroD
     dir = "SHORT"; statusLbl = "Short-Watch (Pullback)"; cardCls = "watch"; pillCls = "weak";
   }
 
+  // Check Trigger Confirmation (BOS / CHoCH / Sweep / Pattern in signal direction)
+  const triggerConfirmed = dir !== "WAIT" && Boolean(
+    (msEvent && ((dir === "LONG" && msEvent.dir === "BULL") || (dir === "SHORT" && msEvent.dir === "BEAR"))) ||
+    (latestSweep && ((dir === "LONG" && latestSweep.dir === "BULL") || (dir === "SHORT" && latestSweep.dir === "BEAR"))) ||
+    (dir === "LONG" && analysis.pattern.dir > 0) ||
+    (dir === "SHORT" && analysis.pattern.dir < 0)
+  );
+
+  // Regime Warnings (5T Repricing, STFV, COT Squeeze, Premium/Discount)
+  if (execCtx && dir !== "WAIT") {
+    if (dir === "SHORT" && execCtx.repDir === "POS") warnings.push("⚠ Gegen 5T-Dreh ↑");
+    if (dir === "LONG" && execCtx.repDir === "NEG") warnings.push("⚠ Gegen 5T-Dreh ↓");
+    if (dir === "SHORT" && execCtx.stfvZ <= -1.4) warnings.push(`⚠ STFV ${execCtx.stfvZ.toFixed(1)}σ`);
+    if (dir === "LONG" && execCtx.stfvZ >= 1.4) warnings.push(`⚠ STFV +${execCtx.stfvZ.toFixed(1)}σ`);
+    if (dir === "SHORT" && execCtx.pdZone === "DISCOUNT") warnings.push("⚠ Short im Discount");
+    if (dir === "LONG" && execCtx.pdZone === "PREMIUM") warnings.push("⚠ Long im Premium");
+    if (dir === "SHORT" && execCtx.cotRegime === "SHORT_SQUEEZE") warnings.push("⚠ COT Squeeze-Risiko");
+    if (dir === "LONG" && execCtx.cotRegime === "LONG_SQUEEZE") warnings.push("⚠ COT Rücksetzer-Risiko");
+  }
+
   const alignedMacro = (dir === "LONG" && macroDir === "BULL") || (dir === "SHORT" && macroDir === "BEAR");
   const alignedHtf = (dir === "LONG" && htfBiasDir > 0) || (dir === "SHORT" && htfBiasDir < 0);
   const absS = Math.abs(score);
   let grade = "C";
-  if (absS >= 3.6 && alignedMacro) grade = "A+";
+  if (absS >= 3.6 && alignedMacro && triggerConfirmed && warnings.length <= 1) grade = "A+";
   else if (absS >= 2.5 && (alignedMacro || alignedHtf)) grade = "A";
   else if (absS >= 1.4) grade = "B";
 
-  // Concrete Entry, Stop-Loss & Take-Profit Calculation
+  // Concrete Entry, Stop-Loss, Invalidation, TP1 (50% + BE) & TP2 (HTF Pool)
   const swingWin = candles.slice(-12);
   const swHigh = Math.max(...swingWin.map(c => c[2]));
   const swLow = Math.min(...swingWin.map(c => c[3]));
   const slBuf = Math.max(0.0004, atr * 0.55);
 
-  let entry = price, entryZone = `${price.toFixed(5)}`, sl = price, tp = price;
+  let entry = price, entryZone = `${price.toFixed(5)}`, entryLow = price, entryHigh = price;
+  let sl = price, invalidation = price, tp1 = price, tp2 = price, tp2Label = "2,2R-Ziel";
   if (dir === "LONG") {
     if (fvg && fvg.dir === "BULL") {
       entry = fvg.inZone ? price : fvg.mid;
+      entryLow = fvg.low; entryHigh = fvg.high;
       entryZone = `${fvg.low.toFixed(5)}–${fvg.high.toFixed(5)}`;
+    } else if (ob && ob.dir === "BULL") {
+      entry = ob.inZone ? price : ob.mid;
+      entryLow = ob.low; entryHigh = ob.high;
+      entryZone = `${ob.low.toFixed(5)}–${ob.high.toFixed(5)}`;
     } else if (price > analysis.ema20 + atr * 0.6) {
       entry = analysis.ema20;
-      entryZone = `${(analysis.ema20 - atr * 0.2).toFixed(5)}–${(analysis.ema20 + atr * 0.2).toFixed(5)}`;
+      entryLow = analysis.ema20 - atr * 0.2; entryHigh = analysis.ema20 + atr * 0.2;
+      entryZone = `${entryLow.toFixed(5)}–${entryHigh.toFixed(5)}`;
     } else {
       entry = price;
-      entryZone = `${(price - atr * 0.15).toFixed(5)}–${(price + atr * 0.15).toFixed(5)}`;
+      entryLow = price - atr * 0.15; entryHigh = price + atr * 0.15;
+      entryZone = `${entryLow.toFixed(5)}–${entryHigh.toFixed(5)}`;
     }
     const baseLow = (latestSweep && latestSweep.dir === "BULL") ? Math.min(latestSweep.sweepExtreme, swLow) : swLow;
+    invalidation = baseLow;
     sl = Math.min(entry - Math.max(0.0008, atr * 1.1), baseLow - slBuf);
     const riskDist = Math.max(0.0008, entry - sl);
-    const poolAbove = (htfPools || []).filter(p => p.price >= entry + riskDist * 1.8).sort((a, b) => a.price - b.price)[0];
-    tp = poolAbove ? poolAbove.price : (entry + riskDist * 2.2);
+    const poolTp1 = (htfPools || []).filter(p => p.price >= entry + riskDist * 0.9 && p.price <= entry + riskDist * 1.5).sort((a, b) => a.price - b.price)[0];
+    tp1 = poolTp1 ? poolTp1.price : (entry + riskDist * 1.15);
+    const poolTp2 = (htfPools || []).filter(p => p.price >= entry + riskDist * 1.85).sort((a, b) => a.price - b.price)[0];
+    tp2 = poolTp2 ? poolTp2.price : (entry + riskDist * 2.3);
+    tp2Label = poolTp2 ? poolTp2.id : "2,3R-Ziel";
   } else if (dir === "SHORT") {
     if (fvg && fvg.dir === "BEAR") {
       entry = fvg.inZone ? price : fvg.mid;
+      entryLow = fvg.low; entryHigh = fvg.high;
       entryZone = `${fvg.low.toFixed(5)}–${fvg.high.toFixed(5)}`;
+    } else if (ob && ob.dir === "BEAR") {
+      entry = ob.inZone ? price : ob.mid;
+      entryLow = ob.low; entryHigh = ob.high;
+      entryZone = `${ob.low.toFixed(5)}–${ob.high.toFixed(5)}`;
     } else if (price < analysis.ema20 - atr * 0.6) {
       entry = analysis.ema20;
-      entryZone = `${(analysis.ema20 - atr * 0.2).toFixed(5)}–${(analysis.ema20 + atr * 0.2).toFixed(5)}`;
+      entryLow = analysis.ema20 - atr * 0.2; entryHigh = analysis.ema20 + atr * 0.2;
+      entryZone = `${entryLow.toFixed(5)}–${entryHigh.toFixed(5)}`;
     } else {
       entry = price;
-      entryZone = `${(price - atr * 0.15).toFixed(5)}–${(price + atr * 0.15).toFixed(5)}`;
+      entryLow = price - atr * 0.15; entryHigh = price + atr * 0.15;
+      entryZone = `${entryLow.toFixed(5)}–${entryHigh.toFixed(5)}`;
     }
     const baseHigh = (latestSweep && latestSweep.dir === "BEAR") ? Math.max(latestSweep.sweepExtreme, swHigh) : swHigh;
+    invalidation = baseHigh;
     sl = Math.max(entry + Math.max(0.0008, atr * 1.1), baseHigh + slBuf);
     const riskDist = Math.max(0.0008, sl - entry);
-    const poolBelow = (htfPools || []).filter(p => p.price <= entry - riskDist * 1.8).sort((a, b) => b.price - a.price)[0];
-    tp = poolBelow ? poolBelow.price : (entry - riskDist * 2.2);
+    const poolTp1 = (htfPools || []).filter(p => p.price <= entry - riskDist * 0.9 && p.price >= entry - riskDist * 1.5).sort((a, b) => b.price - a.price)[0];
+    tp1 = poolTp1 ? poolTp1.price : (entry - riskDist * 1.15);
+    const poolTp2 = (htfPools || []).filter(p => p.price <= entry - riskDist * 1.85).sort((a, b) => b.price - a.price)[0];
+    tp2 = poolTp2 ? poolTp2.price : (entry - riskDist * 2.3);
+    tp2Label = poolTp2 ? poolTp2.id : "2,3R-Ziel";
   } else {
+    invalidation = swLow;
     sl = swLow - slBuf;
-    tp = swHigh;
+    tp1 = (swLow + swHigh) / 2;
+    tp2 = swHigh;
   }
 
+  const inEntryZone = price >= entryLow - 0.00015 && price <= entryHigh + 0.00015;
+  const distPips = inEntryZone ? 0 : Math.round(Math.min(Math.abs(price - entryLow), Math.abs(price - entryHigh)) * 10000);
+  const chaseWarn = !inEntryZone && distPips > Math.max(10, Math.round((atr * 10000) * 0.9));
+
   const slPips = Math.abs(entry - sl) * 10000;
-  const tpPips = Math.abs(tp - entry) * 10000;
-  const rr = slPips > 0.2 ? Number((tpPips / slPips).toFixed(2)) : 0;
+  const tp1Pips = Math.abs(tp1 - entry) * 10000;
+  const tp2Pips = Math.abs(tp2 - entry) * 10000;
+  const rr = slPips > 0.2 ? Number((tp2Pips / slPips).toFixed(2)) : 0;
 
   // Build crisp, actionable German Einstiegstipp
   let tip = "";
   if (dir === "SHORT") {
-    const lead = latestSweep && latestSweep.dir === "BEAR"
-      ? `Bearish Liquidity Sweep über ${latestSweep.poolId} (${latestSweep.level.toFixed(5)}) aktiv.`
-      : fvg && fvg.dir === "BEAR"
-        ? `Bearish FVG bei ${fvg.low.toFixed(5)}–${fvg.high.toFixed(5)} als Einstiegszone erkannt.`
-        : `Abwärtsstruktur (${analysis.structure.label.split(" ")[0]}) unter EMA 20/50.`;
+    const lead = msEvent && msEvent.dir === "BEAR"
+      ? `${msEvent.type} ↓ unter ${msEvent.level.toFixed(5)} bestätigt.`
+      : latestSweep && latestSweep.dir === "BEAR"
+        ? `Bearish Sweep über ${latestSweep.poolId} (${latestSweep.level.toFixed(5)}) aktiv.`
+        : fvg && fvg.dir === "BEAR"
+          ? `Bearish FVG (${entryZone}) als Einstiegszone erkannt.`
+          : ob && ob.dir === "BEAR"
+            ? `Bearish Orderblock (${entryZone}) als Angebotszone aktiv.`
+            : `Abwärtsstruktur (${analysis.structure.label.split(" ")[0]}) unter EMA 20/50.`;
     const act = (tfKey === "5M" || tfKey === "15M")
-      ? `Short-Entry beim Retest von ${entry.toFixed(5)} nach bärischem Kerzenschluss; SL über ${sl.toFixed(5)}, Ziel ${tp.toFixed(5)}.`
-      : `Short-Bias im ${tfKey} — im 5M/15M auf Sweep + Shift um ${entry.toFixed(5)} für Einstieg warten.`;
+      ? `Short-Retest um ${entry.toFixed(5)} → TP1 ${tp1.toFixed(5)} (50% + BE), TP2 ${tp2.toFixed(5)} (${tp2Label}).`
+      : `Short-Bias im ${tfKey} — im 5M/15M auf Sweep/CHoCH um ${entry.toFixed(5)} warten; Invalidation über ${invalidation.toFixed(5)}.`;
     tip = `${lead} ${act}`;
   } else if (dir === "LONG") {
-    const lead = latestSweep && latestSweep.dir === "BULL"
-      ? `Bullish Liquidity Sweep unter ${latestSweep.poolId} (${latestSweep.level.toFixed(5)}) aktiv.`
-      : fvg && fvg.dir === "BULL"
-        ? `Bullish FVG bei ${fvg.low.toFixed(5)}–${fvg.high.toFixed(5)} als Einstiegszone erkannt.`
-        : `Aufwärtsstruktur (${analysis.structure.label.split(" ")[0]}) über EMA 20/50.`;
+    const lead = msEvent && msEvent.dir === "BULL"
+      ? `${msEvent.type} ↑ über ${msEvent.level.toFixed(5)} bestätigt.`
+      : latestSweep && latestSweep.dir === "BULL"
+        ? `Bullish Sweep unter ${latestSweep.poolId} (${latestSweep.level.toFixed(5)}) aktiv.`
+        : fvg && fvg.dir === "BULL"
+          ? `Bullish FVG (${entryZone}) als Einstiegszone erkannt.`
+          : ob && ob.dir === "BULL"
+            ? `Bullish Orderblock (${entryZone}) als Nachfragezone aktiv.`
+            : `Aufwärtsstruktur (${analysis.structure.label.split(" ")[0]}) über EMA 20/50.`;
     const act = (tfKey === "5M" || tfKey === "15M")
-      ? `Long-Entry beim Retest von ${entry.toFixed(5)} nach bullischem Kerzenschluss; SL unter ${sl.toFixed(5)}, Ziel ${tp.toFixed(5)}.`
-      : `Long-Bias im ${tfKey} — im 5M/15M auf SSL-Sweep + Bestätigung um ${entry.toFixed(5)} warten.`;
+      ? `Long-Retest um ${entry.toFixed(5)} → TP1 ${tp1.toFixed(5)} (50% + BE), TP2 ${tp2.toFixed(5)} (${tp2Label}).`
+      : `Long-Bias im ${tfKey} — im 5M/15M auf SSL-Sweep/CHoCH um ${entry.toFixed(5)} warten; Invalidation unter ${invalidation.toFixed(5)}.`;
     tip = `${lead} ${act}`;
   } else {
-    tip = `Kein klares Entry-Signal im ${tfKey} (Struktur: ${analysis.structure.label}, RSI ${analysis.rsi}). Erst Ausbruch/Sweep an ${analysis.resistance.toFixed(5)} (Res) oder ${analysis.support.toFixed(5)} (Sup) abwarten.`;
+    tip = `Kein klares Entry-Signal im ${tfKey} (Struktur: ${analysis.structure.label}, RSI ${analysis.rsi}). Erst Sweep/CHoCH an ${analysis.resistance.toFixed(5)} (Res) oder ${analysis.support.toFixed(5)} (Sup) abwarten.`;
   }
 
   return {
@@ -8265,23 +8902,53 @@ function evaluateTfEntrySignal(tfKey, candles, analysis, htfPools, tsRes, macroD
     grade,
     score: Number(score.toFixed(1)),
     triggers: triggers.slice(0, 4),
+    warnings: warnings.slice(0, 2),
+    triggerConfirmed,
     entry,
     entryZone,
+    inEntryZone,
+    distPips,
+    chaseWarn,
     sl,
-    tp,
+    invalidation,
+    tp: tp2,
+    tp1,
+    tp2,
+    tp2Label,
     slPips: Number(slPips.toFixed(1)),
-    tpPips: Number(tpPips.toFixed(1)),
+    tp1Pips: Number(tp1Pips.toFixed(1)),
+    tp2Pips: Number(tp2Pips.toFixed(1)),
+    tpPips: Number(tp2Pips.toFixed(1)),
     rr,
     tip
   };
 }
 
 function renderEntrySignals() {
+  const section = document.getElementById("entry-signals-section");
+  const modeBtn = document.getElementById("btn-es-mode-toggle");
   const grid = document.getElementById("es-cards-grid");
   const masterBox = document.getElementById("es-master-plan");
   const masterPill = document.getElementById("es-master-pill");
   const applyMasterBtn = document.getElementById("btn-es-apply-master");
+  const regimeEl = document.getElementById("es-regime-strip");
+  const scenEl = document.getElementById("es-scenarios-box");
+  const checkEl = document.getElementById("es-checklist-box");
   if (!grid || !masterBox) return;
+
+  if (section) section.classList.toggle("es-compact", esCompactMode);
+  if (modeBtn) {
+    modeBtn.textContent = esCompactMode ? "Ansicht: Kompakt" : "Ansicht: Pro-Playbook";
+    if (!modeBtn.dataset.bound) {
+      modeBtn.dataset.bound = "1";
+      modeBtn.addEventListener("click", () => {
+        esCompactMode = !esCompactMode;
+        try { localStorage.setItem("eurusd_es_compact", esCompactMode ? "1" : "0"); } catch (_) {}
+        if (section) section.classList.toggle("es-compact", esCompactMode);
+        modeBtn.textContent = esCompactMode ? "Ansicht: Kompakt" : "Ansicht: Pro-Playbook";
+      });
+    }
+  }
 
   const mtf = window._eurusdMtfState;
   if (!mtf || !mtf.analyses || !mtf.cleanMap) {
@@ -8294,28 +8961,32 @@ function renderEntrySignals() {
   const macroDir = (eurS - usdS) >= 10 ? "BULL" : (eurS - usdS) <= -10 ? "BEAR" : "NEUT";
   const smtState = computeSmtState();
   const shield = evaluateNewsShield();
+  const execCtx = computeExecutionContext(mtf, macroDir, shield);
 
   const htfBiasDir = ((mtf.analyses["4H"]?.score || 0) + (mtf.analyses["1H"]?.score || 0));
   const targetTfs = ["4H", "1H", "15M", "5M"];
   const sigs = targetTfs
     .filter(k => mtf.cleanMap[k] && mtf.analyses[k])
-    .map(k => evaluateTfEntrySignal(k, mtf.cleanMap[k], mtf.analyses[k], mtf.htfPools, mtf.tsByTf?.[k], macroDir, smtState, htfBiasDir));
+    .map(k => evaluateTfEntrySignal(k, mtf.cleanMap[k], mtf.analyses[k], mtf.htfPools, mtf.tsByTf?.[k], macroDir, smtState, htfBiasDir, execCtx));
 
   if (!sigs.length) return;
 
   // Build Master Multi-Timeframe Entry Verdict
   const longSigs = sigs.filter(s => s.dir === "LONG");
   const shortSigs = sigs.filter(s => s.dir === "SHORT");
-  const ltfTrigger = sigs.find(s => (s.tfKey === "5M" || s.tfKey === "15M") && Math.abs(s.score) >= 2.0);
+  const ltfTrigger = sigs.find(s => (s.tfKey === "5M" || s.tfKey === "15M") && s.triggerConfirmed && Math.abs(s.score) >= 2.0);
   const bestSig = [...sigs].sort((a, b) => {
-    const prio = (s) => (Math.abs(s.score) * 10) + ((s.tfKey === "5M" || s.tfKey === "15M") ? 6 : 0) + (s.dir !== "WAIT" ? 20 : 0);
+    const prio = (s) => (Math.abs(s.score) * 10) + ((s.tfKey === "5M" || s.tfKey === "15M") ? 6 : 0) + (s.triggerConfirmed ? 8 : 0) + (s.dir !== "WAIT" ? 20 : 0);
     return prio(b) - prio(a);
   })[0];
   latestMasterSignal = (bestSig && bestSig.dir !== "WAIT") ? bestSig : null;
 
+  const alignedCount = bestSig?.dir === "SHORT" ? shortSigs.length : bestSig?.dir === "LONG" ? longSigs.length : 0;
+  const sizing = computeDynamicRiskSizing(bestSig, execCtx, alignedCount);
+
   let mCls = "es-master-box", mpCls = "neutral", mpTxt = "ABWARTEN · Kein klares Entry-Alignment";
   let mTitle = "Kein klares Multi-Timeframe Entry-Signal aktiv";
-  let mSub = "4H, 1H, 15M und 5M zeigen gemischte Signale — auf sauberen Liquidity Sweep + 5M/15M Shift warten.";
+  let mSub = "4H, 1H, 15M und 5M zeigen gemischte Signale — auf sauberen Liquidity Sweep + 5M/15M CHoCH/BOS warten.";
 
   if (shield.status === "DANGER") {
     mCls = "es-master-box short-sig";
@@ -8327,19 +8998,19 @@ function renderEntrySignals() {
     mCls = "es-master-box short-sig";
     mpCls = "weak";
     mpTxt = ltfTrigger && ltfTrigger.dir === "SHORT" ? `SHORT-ENTRY AKTIV (${shortSigs.length}/4 TFs)` : `SHORT-VORBEREITUNG (${shortSigs.length}/4 TFs)`;
-    mTitle = `Bevorzugter Einstieg: SHORT im ${bestSig.tfKey} um ${bestSig.entry.toFixed(5)} (SL ${bestSig.sl.toFixed(5)} · TP ${bestSig.tp.toFixed(5)} · 1:${bestSig.rr}R)`;
-    mSub = `${shortSigs.length}/4 Timeframes bärisch${macroDir === "BEAR" ? " + Makro-Short bestätigt" : ""} — ${bestSig.tip}`;
+    mTitle = `Bevorzugter Einstieg: SHORT im ${bestSig.tfKey} um ${bestSig.entry.toFixed(5)} (SL ${bestSig.sl.toFixed(5)} · TP1 ${bestSig.tp1.toFixed(5)} · TP2 ${bestSig.tp2.toFixed(5)} · 1:${bestSig.rr}R)`;
+    mSub = `${shortSigs.length}/4 TFs bärisch · Empfohlenes Risiko: ${sizing.label} — ${bestSig.tip}`;
   } else if (longSigs.length >= 3 || (longSigs.length >= 2 && macroDir === "BULL")) {
     mCls = "es-master-box long-sig";
     mpCls = "strong";
     mpTxt = ltfTrigger && ltfTrigger.dir === "LONG" ? `LONG-ENTRY AKTIV (${longSigs.length}/4 TFs)` : `LONG-VORBEREITUNG (${longSigs.length}/4 TFs)`;
-    mTitle = `Bevorzugter Einstieg: LONG im ${bestSig.tfKey} um ${bestSig.entry.toFixed(5)} (SL ${bestSig.sl.toFixed(5)} · TP ${bestSig.tp.toFixed(5)} · 1:${bestSig.rr}R)`;
-    mSub = `${longSigs.length}/4 Timeframes bullisch${macroDir === "BULL" ? " + Makro-Long bestätigt" : ""} — ${bestSig.tip}`;
+    mTitle = `Bevorzugter Einstieg: LONG im ${bestSig.tfKey} um ${bestSig.entry.toFixed(5)} (SL ${bestSig.sl.toFixed(5)} · TP1 ${bestSig.tp1.toFixed(5)} · TP2 ${bestSig.tp2.toFixed(5)} · 1:${bestSig.rr}R)`;
+    mSub = `${longSigs.length}/4 TFs bullisch · Empfohlenes Risiko: ${sizing.label} — ${bestSig.tip}`;
   } else if (latestMasterSignal) {
     mpCls = latestMasterSignal.dir === "LONG" ? "strong" : "weak";
     mpTxt = `SELEKTIV · ${latestMasterSignal.tfKey} ${latestMasterSignal.dir}`;
-    mTitle = `Kurzfristiges ${latestMasterSignal.tfKey}-${latestMasterSignal.dir}-Setup um ${latestMasterSignal.entry.toFixed(5)} (1:${latestMasterSignal.rr}R) — nur mit halber Größe`;
-    mSub = latestMasterSignal.tip;
+    mTitle = `Kurzfristiges ${latestMasterSignal.tfKey}-${latestMasterSignal.dir}-Setup um ${latestMasterSignal.entry.toFixed(5)} (TP1 ${latestMasterSignal.tp1.toFixed(5)} · TP2 ${latestMasterSignal.tp2.toFixed(5)} · 1:${latestMasterSignal.rr}R)`;
+    mSub = `Empfohlenes Risiko: ${sizing.label} — ${latestMasterSignal.tip}`;
   }
 
   if (masterPill) {
@@ -8359,7 +9030,51 @@ function renderEntrySignals() {
   `;
   if (applyMasterBtn) {
     applyMasterBtn.disabled = !latestMasterSignal;
-    applyMasterBtn.onclick = () => { if (latestMasterSignal) applySignalToCalculator(latestMasterSignal); };
+    applyMasterBtn.onclick = () => { if (latestMasterSignal) applySignalToCalculator(latestMasterSignal, sizing.riskPct || 0.5); };
+  }
+
+  // Render Pro-Playbook Module 1: Dynamic Risk Sizing, ADR Meter, Premium/Discount & Macro/Squeeze Strip
+  if (regimeEl) {
+    const adrCol = execCtx.adrPct >= 85 ? "var(--weak)" : execCtx.adrPct >= 70 ? "#f59e0b" : "var(--strong)";
+    const pdCol = execCtx.pdZone === "PREMIUM" ? "var(--weak)" : execCtx.pdZone === "DISCOUNT" ? "var(--strong)" : "var(--text)";
+    const pdHint = execCtx.pdZone === "PREMIUM"
+      ? "Obere Range-Hälfte → günstig für Shorts"
+      : execCtx.pdZone === "DISCOUNT"
+        ? "Untere Range-Hälfte → günstig für Longs"
+        : "Nahe 50%-Equilibrium → auf Sweep warten";
+    const repChipCls = execCtx.repDir === "POS" ? "bull" : execCtx.repDir === "NEG" ? "bear" : "";
+    const repChipTxt = `5T-Repr: ${_fmtSignedBps(execCtx.repNow, 1)}${execCtx.repDelta1d !== null ? ` (${execCtx.repDelta1d >= 0 ? "+" : ""}${execCtx.repDelta1d.toFixed(1)} ${execCtx.repDir === "POS" ? "↑" : execCtx.repDir === "NEG" ? "↓" : "→"})` : ""}`;
+    const stfvChipCls = execCtx.stfvZ <= -1.4 ? "warn" : execCtx.stfvZ >= 1.4 ? "warn" : "";
+    const stfvChipTxt = `STFV: ${execCtx.stfvZ >= 0 ? "+" : ""}${execCtx.stfvZ.toFixed(2)}σ (${Math.abs(execCtx.stfvZ) >= 1.4 ? "Überdehnt!" : "Fair"})`;
+    const cotChipCls = (execCtx.cotRegime === "SHORT_SQUEEZE" || execCtx.cotRegime === "LONG_SQUEEZE") ? "warn" : (execCtx.cotRegime === "ALIGNED_BULL" ? "bull" : execCtx.cotRegime === "ALIGNED_BEAR" ? "bear" : "");
+
+    regimeEl.innerHTML = `
+      <div class="es-reg-card">
+        <div class="es-reg-label"><span>Empfohlenes Risk-Sizing</span><span class="status-pill ${sizing.cls}" style="padding:1px 6px; font-size:10px;">${escHtml(sizing.riskPct === 1 ? "A-Qualität" : sizing.riskPct === 0.5 ? "Reduziert" : "Pause")}</span></div>
+        <div class="es-reg-val mono" style="color:${sizing.cls === "strong" ? "var(--strong)" : sizing.cls === "weak" ? "var(--weak)" : "#fbbf24"};">${escHtml(sizing.label)}</div>
+        <div class="es-reg-sub">${escHtml(sizing.reasons.join(" · "))}</div>
+      </div>
+      <div class="es-reg-card">
+        <div class="es-reg-label"><span>ADR-Verbrauch (14T)</span><span class="mono" style="color:${adrCol}; font-weight:700;">${execCtx.adrPct}%</span></div>
+        <div class="es-reg-val mono">${execCtx.todayRangePips} / ${execCtx.adrPips} Pips</div>
+        <div class="es-meter-track"><div class="es-meter-fill" style="width:${Math.min(100, execCtx.adrPct)}%; background:${adrCol};"></div></div>
+        <div class="es-reg-sub mono">~${execCtx.adrRemPips}p Rest-Potenzial${execCtx.adrPct >= 85 ? " · Erschöpft!" : ""}</div>
+      </div>
+      <div class="es-reg-card">
+        <div class="es-reg-label"><span>Premium / Discount (4H)</span><span class="mono" style="color:${pdCol}; font-weight:700;">${execCtx.pdZone} (${execCtx.pdPct}%)</span></div>
+        <div class="es-reg-val mono">EQ ${execCtx.pdEq.toFixed(5)}</div>
+        <div class="es-pd-track"><div class="es-pd-mid"></div><div class="es-pd-marker" style="left:${execCtx.pdPct}%;"></div></div>
+        <div class="es-reg-sub">${pdHint}</div>
+      </div>
+      <div class="es-reg-card">
+        <div class="es-reg-label"><span>Makro- &amp; Squeeze-Filter</span><span class="mono">${escHtml(execCtx.inKillzone ? "Killzone aktiv" : execCtx.kzName.split(" ")[0])}</span></div>
+        <div class="es-chip-row">
+          <span class="es-trig-chip ${repChipCls} mono">${escHtml(repChipTxt)}</span>
+          <span class="es-trig-chip ${stfvChipCls} mono">${escHtml(stfvChipTxt)}</span>
+          <span class="es-trig-chip ${cotChipCls}">${escHtml("COT: " + execCtx.cotShortTxt)}</span>
+        </div>
+      </div>
+    `;
   }
 
   // Render the 4 Timeframe Signal Cards (4H · 1H · 15M · 5M)
@@ -8367,6 +9082,18 @@ function renderEntrySignals() {
     const trigsHtml = s.triggers.length
       ? s.triggers.map(t => `<span class="es-trig-chip ${t.cls}">${escHtml(t.txt)}</span>`).join("")
       : `<span class="es-trig-chip">Neutral / Range</span>`;
+    const warnsHtml = s.warnings.length
+      ? s.warnings.map(w => `<span class="es-trig-chip warn">${escHtml(w)}</span>`).join("")
+      : "";
+    const phaseTxt = s.dir === "WAIT"
+      ? "Beobachten"
+      : s.triggerConfirmed ? "✓ Trigger bestätigt" : "⏳ Vorbereitung (Shift abwarten)";
+    const distPill = s.dir === "WAIT"
+      ? ""
+      : s.inEntryZone
+        ? `<span class="es-dist-pill inzone mono">In Zone!</span>`
+        : `<span class="es-dist-pill ${s.chaseWarn ? "chase" : ""} mono">${s.distPips}p entfernt${s.chaseWarn ? " (Limit!)" : ""}</span>`;
+
     return `
       <article class="es-card ${s.cardCls}">
         <div class="es-card-head">
@@ -8376,14 +9103,19 @@ function renderEntrySignals() {
           </div>
           <span class="status-pill ${s.pillCls}" style="padding:2px 7px; font-size:10.5px;">${escHtml(s.statusLbl)}</span>
         </div>
-        <div style="font-size:11px; color:var(--text-muted); margin-top:-4px;">${escHtml(s.role)} · Score ${s.score > 0 ? "+" : ""}${s.score}</div>
-        <div class="es-triggers">${trigsHtml}</div>
+        <div class="es-phase-row">
+          <span>${escHtml(s.role)} · ${escHtml(phaseTxt)}</span>
+          ${distPill}
+        </div>
+        <div class="es-triggers">${trigsHtml}${warnsHtml}</div>
         <div class="es-tip-text">${escHtml(s.tip)}</div>
         <div class="es-levels-grid mono">
           <div><span>Einstiegszone</span><strong>${escHtml(s.entryZone)}</strong></div>
           <div><span>Stop-Loss (${s.slPips}p)</span><strong style="color:var(--weak);">${s.sl.toFixed(5)}</strong></div>
-          <div><span>Ziel / TP (${s.tpPips}p)</span><strong style="color:var(--strong);">${s.tp.toFixed(5)}</strong></div>
-          <div><span>Chance / Risiko</span><strong>${s.rr > 0 ? `1 : ${s.rr}` : "—"}</strong></div>
+          <div><span>TP1 · 50% + BE (${s.tp1Pips}p)</span><strong style="color:#38bdf8;">${s.tp1.toFixed(5)}</strong></div>
+          <div><span>TP2 · ${escHtml(s.tp2Label)} (${s.tp2Pips}p)</span><strong style="color:var(--strong);">${s.tp2.toFixed(5)}</strong></div>
+          <div><span>Invalidation</span><strong style="color:#fbbf24;">${s.invalidation.toFixed(5)}</strong></div>
+          <div><span>CRV (TP2)</span><strong>${s.rr > 0 ? `1 : ${s.rr}` : "—"}</strong></div>
         </div>
         <div class="es-card-actions">
           <button type="button" class="btn btn-xs es-open-chart" data-tf="${s.tfKey}">${s.tfKey}-Chart zeigen</button>
@@ -8392,6 +9124,157 @@ function renderEntrySignals() {
       </article>
     `;
   }).join("");
+
+  // Render Pro-Playbook Module 2A: Scenario A (Primary) vs Scenario B (Alternative / Invalidation Flip)
+  if (scenEl) {
+    const pools = mtf.htfPools || [];
+    if (latestMasterSignal) {
+      const s = latestMasterSignal;
+      const isShort = s.dir === "SHORT";
+      const oppPool = isShort
+        ? pools.filter(p => p.price > s.invalidation + 0.0005).sort((a, b) => a.price - b.price)[0]
+        : pools.filter(p => p.price < s.invalidation - 0.0005).sort((a, b) => b.price - a.price)[0];
+      const flipTarget = oppPool ? `${oppPool.price.toFixed(5)} (${oppPool.id})` : `${(isShort ? s.invalidation + 0.0035 : s.invalidation - 0.0035).toFixed(5)}`;
+      const recOrder = s.inEntryZone ? "Markt-/Kerzenschluss-Entry nach 5M-Bestätigung" : `Limit-Order / Preis-Alert bei ${s.entry.toFixed(5)} (noch ${s.distPips}p entfernt — nicht hinterherlaufen!)`;
+
+      scenEl.innerHTML = `
+        <div class="es-subpanel-head">
+          <strong style="font-size:12.5px;">Wenn–Dann Execution-Playbook (Szenario A vs. B)</strong>
+          <span class="mono" style="font-size:11px; color:var(--text-muted);">Basis: ${escHtml(s.tfKey)} (${escHtml(s.dir)})</span>
+        </div>
+        <div class="es-scen-card ${isShort ? "primary-short" : "primary-long"}">
+          <div style="font-weight:700; color:var(--text);">Szenario A (Primär): ${isShort ? "SHORT-Ausführung ↓" : "LONG-Ausführung ↑"} · Risiko ${escHtml(sizing.label)}</div>
+          <div style="color:var(--text-secondary); line-height:1.45;">
+            <strong>Entry-Plan:</strong> ${escHtml(recOrder)}.<br>
+            <strong>Trade-Management:</strong> Bei <strong>TP1 (${s.tp1.toFixed(5)})</strong> 50% Teilgewinn sichern und SL sofort auf <strong>Break-Even (${s.entry.toFixed(5)})</strong> ziehen. Rest bis <strong>TP2 (${s.tp2.toFixed(5)} · ${escHtml(s.tp2Label)})</strong> laufen lassen.
+          </div>
+          <div class="es-scen-meta mono">
+            <span>Entry: <strong>${s.entry.toFixed(5)}</strong></span>
+            <span>SL: <strong style="color:var(--weak);">${s.sl.toFixed(5)}</strong> (${s.slPips}p)</span>
+            <span>TP1: <strong style="color:#38bdf8;">${s.tp1.toFixed(5)}</strong></span>
+            <span>TP2: <strong style="color:var(--strong);">${s.tp2.toFixed(5)}</strong> (1:${s.rr}R)</span>
+          </div>
+        </div>
+        <div class="es-scen-card alt">
+          <div style="font-weight:700; color:#fbbf24;">Szenario B (Invalidation / Alternativ-Flip)</div>
+          <div style="color:var(--text-secondary); line-height:1.45;">
+            <strong>Invalidation:</strong> Schließt eine 15M- oder 1H-Kerze klar ${isShort ? "über" : "unter"} <strong class="mono">${s.invalidation.toFixed(5)}</strong>, ist Szenario A <strong>ungültig</strong> (keine Nachkäufe!).<br>
+            <strong>Reaktion:</strong> Entweder flat bleiben oder nach sauberem Retest ${isShort ? "Short-Covering-Long" : "Breakdown-Short"} Richtung <strong class="mono">${escHtml(flipTarget)}</strong> prüfen${execCtx.cotRegime === "SHORT_SQUEEZE" && isShort ? " (erhöhtes COT-Short-Squeeze-Potenzial!)" : ""}.
+          </div>
+        </div>
+      `;
+    } else {
+      const sup = mtf.analyses["1H"]?.support || execCtx.pdLow;
+      const res = mtf.analyses["1H"]?.resistance || execCtx.pdHigh;
+      scenEl.innerHTML = `
+        <div class="es-subpanel-head">
+          <strong style="font-size:12.5px;">Wenn–Dann Execution-Playbook (Range / Abwarten)</strong>
+          <span class="mono" style="font-size:11px; color:var(--text-muted);">Kein aktives A-Setup</span>
+        </div>
+        <div class="es-scen-card alt">
+          <div style="font-weight:700; color:#fbbf24;">Aktuell keine einheitliche Multi-TF-Richtung — auf Extrem-Sweep warten</div>
+          <div style="color:var(--text-secondary); line-height:1.45;">
+            <strong>Szenario A (Short am Premium-Hoch):</strong> Erst nach BSL-Sweep über <strong class="mono">${res.toFixed(5)}</strong> + 5M/15M CHoCH ↓.<br>
+            <strong>Szenario B (Long am Discount-Tief):</strong> Erst nach SSL-Sweep unter <strong class="mono">${sup.toFixed(5)}</strong> + 5M/15M CHoCH ↑.
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  // Render Pro-Playbook Module 2B: Interactive 6-Point Pre-Trade Checklist
+  if (checkEl) {
+    const s = latestMasterSignal;
+    const isShort = s?.dir === "SHORT";
+    const isLong = s?.dir === "LONG";
+
+    const c1Ok = execCtx.inKillzone;
+    const c2Ok = shield.status === "OK";
+    const c2Fail = shield.status === "DANGER";
+    const macroRepOk = s ? !((isShort && execCtx.repDir === "POS") || (isLong && execCtx.repDir === "NEG")) && !((isShort && execCtx.stfvZ <= -1.4) || (isLong && execCtx.stfvZ >= 1.4)) : false;
+    const adrOk = execCtx.adrPct < 80;
+    const adrFail = execCtx.adrPct >= 95;
+    const zoneOk = s ? (!s.chaseWarn && !((isShort && execCtx.pdZone === "DISCOUNT") || (isLong && execCtx.pdZone === "PREMIUM"))) : false;
+    const rrOk = s ? (s.rr >= 1.8 && s.triggerConfirmed) : false;
+
+    const checks = [
+      {
+        id: "kz",
+        title: "1. Killzone aktiv (London / NY-Overlap)?",
+        sub: execCtx.kzName,
+        state: c1Ok ? "ok" : "warn",
+        badge: c1Ok ? "✓ Aktiv" : "⚠ Ruhig"
+      },
+      {
+        id: "news",
+        title: "2. News-Schutzschild frei (> 60 Min)?",
+        sub: shield.headline,
+        state: c2Ok ? "ok" : (c2Fail ? "fail" : "warn"),
+        badge: c2Ok ? "✓ Frei" : (c2Fail ? "✕ Sperre" : "⚠ Bald")
+      },
+      {
+        id: "macro",
+        title: "3. Makro, 5T-Repricing & STFV im Einklang?",
+        sub: `5T-Dreh: ${execCtx.repDelta1d !== null ? _fmtSignedBps(execCtx.repDelta1d, 1) : "—"} · STFV ${execCtx.stfvZ.toFixed(1)}σ`,
+        state: !s ? "warn" : (macroRepOk ? "ok" : "warn"),
+        badge: !s ? "— Offen" : (macroRepOk ? "✓ Synchron" : "⚠ Gegenwind")
+      },
+      {
+        id: "adr",
+        title: "4. Daily ADR noch nicht erschöpft (< 80%)?",
+        sub: `${execCtx.todayRangePips} / ${execCtx.adrPips} Pips (${execCtx.adrPct}% verbraucht)`,
+        state: adrOk ? "ok" : (adrFail ? "fail" : "warn"),
+        badge: adrOk ? `✓ ${execCtx.adrPct}%` : (adrFail ? `✕ ${execCtx.adrPct}%` : `⚠ ${execCtx.adrPct}%`)
+      },
+      {
+        id: "zone",
+        title: "5. Gute Zone (Premium/Discount) & kein Chasing?",
+        sub: `${execCtx.pdZone} (${execCtx.pdPct}%)${s ? ` · Abstand ${s.distPips}p` : ""}`,
+        state: !s ? "warn" : (zoneOk ? "ok" : "warn"),
+        badge: !s ? "— Offen" : (zoneOk ? "✓ Sauber" : "⚠ Limit/Zone")
+      },
+      {
+        id: "rr",
+        title: "6. CRV ≥ 1 : 1,8 & bestätigter Trigger (BOS/CHoCH/Sweep)?",
+        sub: s ? `CRV 1:${s.rr} · ${s.triggerConfirmed ? "Trigger bestätigt" : "Warte auf Shift"}` : "Kein aktives Setup",
+        state: rrOk ? "ok" : "warn",
+        badge: rrOk ? `✓ 1:${s.rr}` : (s ? `⚠ 1:${s.rr}` : "— Offen")
+      }
+    ];
+
+    const autoPass = checks.filter(c => c.state === "ok").length;
+    const readyCls = autoPass >= 5 ? "strong" : autoPass >= 3 ? "neutral" : "weak";
+
+    checkEl.innerHTML = `
+      <div class="es-subpanel-head">
+        <strong style="font-size:12.5px;">Pre-Trade Checkliste (6 Punkte vor Einstieg)</strong>
+        <span class="status-pill ${readyCls} mono" style="padding:2px 7px; font-size:10.5px;">${autoPass} / 6 auto-erfüllt</span>
+      </div>
+      <div class="es-check-list">
+        ${checks.map(c => {
+          const checked = esManualChecks[c.id] !== undefined ? esManualChecks[c.id] : (c.state === "ok");
+          return `
+            <label class="es-check-item">
+              <span class="es-check-left">
+                <input type="checkbox" data-chk-id="${c.id}" ${checked ? "checked" : ""} />
+                <span>
+                  <strong style="color:var(--text); display:block;">${escHtml(c.title)}</strong>
+                  <span style="font-size:10.5px; color:var(--text-muted);">${escHtml(c.sub)}</span>
+                </span>
+              </span>
+              <span class="es-check-status ${c.state} mono">${escHtml(c.badge)}</span>
+            </label>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    checkEl.querySelectorAll('input[type="checkbox"][data-chk-id]').forEach(inp => {
+      inp.addEventListener("change", () => {
+        esManualChecks[inp.dataset.chkId] = inp.checked;
+      });
+    });
+  }
 
   const sigByTf = {};
   sigs.forEach(s => { sigByTf[s.tfKey] = s; });
@@ -8407,7 +9290,7 @@ function renderEntrySignals() {
   grid.querySelectorAll(".es-send-calc").forEach(btn => {
     btn.addEventListener("click", () => {
       const s = sigByTf[btn.dataset.tf];
-      if (s) applySignalToCalculator(s);
+      if (s) applySignalToCalculator(s, sizing.riskPct || 0.5);
     });
   });
 }
