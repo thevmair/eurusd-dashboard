@@ -2605,6 +2605,289 @@ def build_rate_path_payload(
     }
 
 
+def _active_trio_contracts() -> tuple[tuple[str, str], tuple[str, str]]:
+    """Returns active (SR3 symbol, label) for next IMM quarter >=2M out and (ZQ symbol, label) ~12M out."""
+    now = datetime.now(timezone.utc)
+    # Next IMM quarter (Mar=H, Jun=M, Sep=U, Dec=Z) at least 2 months ahead
+    imm = [(3, "H"), (6, "M"), (9, "U"), (12, "Z")]
+    sr3_sym, sr3_lbl = "SR3H27.CME", "SOFR3MH2027"
+    target_m = now.year * 12 + (now.month - 1) + 2
+    for yr in (now.year, now.year + 1, now.year + 2):
+        found = False
+        for mo, code in imm:
+            if yr * 12 + (mo - 1) >= target_m:
+                sr3_sym = f"SR3{code}{str(yr)[2:]}.CME"
+                sr3_lbl = f"SOFR3M{code}{yr}"
+                found = True
+                break
+        if found:
+            break
+
+    # ZQ 12M anchor (e.g. ZQZ27.CBT in Dec 2026)
+    month_codes = ["F", "G", "H", "J", "K", "M", "N", "Q", "U", "V", "X", "Z"]
+    tot_m = (now.month - 1) + 12
+    z_yr = now.year + (tot_m // 12)
+    z_mo = (tot_m % 12) + 1
+    z_code = month_codes[z_mo - 1]
+    zq_sym = f"ZQ{z_code}{str(z_yr)[2:]}.CBT"
+    zq_lbl = f"ZQ{z_code}{z_yr}"
+    return (sr3_sym, sr3_lbl), (zq_sym, zq_lbl)
+
+
+def fetch_rates_trio_futures() -> dict[str, Any] | None:
+    """Fetches 6-month daily history for CME 3M SOFR Futures (SR3 via 1h->1d) and CME Fed Funds Futures (ZQ)."""
+    (sr3_sym, sr3_lbl), (zq_sym, zq_lbl) = _active_trio_contracts()
+
+    def _fetch_sr3() -> list[tuple[str, float]]:
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sr3_sym, safe='')}?range=6mo&interval=1h"
+        raw = json.loads(http_get_text(url, timeout=9))
+        res = (raw.get("chart") or {}).get("result") or []
+        if not res:
+            return []
+        ts = res[0].get("timestamp") or []
+        cl = ((res[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+        by_day: dict[str, float] = {}
+        for t, c in zip(ts, cl):
+            if c is None or t is None:
+                continue
+            dt = datetime.fromtimestamp(int(t), timezone.utc)
+            if dt.weekday() == 5:  # skip Saturday
+                continue
+            if dt.weekday() == 6:  # Sunday futures open belongs to Monday session
+                dt = dt + timedelta(days=1)
+            by_day[dt.strftime("%Y-%m-%d")] = round(float(c), 4)
+        return sorted(by_day.items(), key=lambda x: x[0])
+
+    def _fetch_zq() -> list[tuple[str, float]]:
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(zq_sym, safe='')}?range=6mo&interval=1d"
+        raw = json.loads(http_get_text(url, timeout=8))
+        res = (raw.get("chart") or {}).get("result") or []
+        if not res:
+            return []
+        ts = res[0].get("timestamp") or []
+        cl = ((res[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+        by_day: dict[str, float] = {}
+        for t, c in zip(ts, cl):
+            if c is None or t is None:
+                continue
+            dt = datetime.fromtimestamp(int(t), timezone.utc)
+            if dt.weekday() >= 5:
+                continue
+            by_day[dt.strftime("%Y-%m-%d")] = round(float(c), 4)
+        return sorted(by_day.items(), key=lambda x: x[0])
+
+    out: dict[str, Any] = {"sr3Sym": sr3_sym, "sr3Label": sr3_lbl, "zqSym": zq_sym, "zqLabel": zq_lbl}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_sr3 = pool.submit(_fetch_sr3)
+        f_zq = pool.submit(_fetch_zq)
+        try:
+            out["sr3"] = f_sr3.result() or []
+        except Exception:
+            out["sr3"] = []
+        try:
+            out["zq"] = f_zq.result() or []
+        except Exception:
+            out["zq"] = []
+    return out if (out["sr3"] or out["zq"]) else None
+
+
+def _pearson_corr(xs: list[float], ys: list[float]) -> float | None:
+    n = min(len(xs), len(ys))
+    if n < 5:
+        return None
+    mx = sum(xs[:n]) / n
+    my = sum(ys[:n]) / n
+    num = sum((xs[i] - mx) * (ys[i] - my) for i in range(n))
+    dx = sum((xs[i] - mx) ** 2 for i in range(n))
+    dy = sum((ys[i] - my) ** 2 for i in range(n))
+    if dx <= 1e-12 or dy <= 1e-12:
+        return 0.0
+    return round(num / ((dx * dy) ** 0.5), 2)
+
+
+def build_rates_trio_payload(
+    trio_raw: dict[str, Any] | None,
+    us2y_pts: list[tuple[str, float]],
+    de2y_pts: list[tuple[str, float]],
+) -> dict[str, Any] | None:
+    """Aligns 3M SOFR Futures (SR3), US02Y-DE02Y Spread, and ZQ Fed Funds Futures and detects divergences."""
+    if not trio_raw:
+        return None
+    sr3_pts = sorted([(str(d), float(v)) for d, v in (trio_raw.get("sr3") or [])], key=lambda x: x[0])
+    zq_pts = sorted([(str(d), float(v)) for d, v in (trio_raw.get("zq") or [])], key=lambda x: x[0])
+    u2_pts = sorted([(str(d), float(v)) for d, v in (us2y_pts or []) if re.match(r"^\d{4}-\d{2}-\d{2}$", str(d))], key=lambda x: x[0])
+    d2_pts = sorted([(str(d), float(v)) for d, v in (de2y_pts or []) if re.match(r"^\d{4}-\d{2}-\d{2}$", str(d))], key=lambda x: x[0])
+    if len(sr3_pts) < 10 or len(zq_pts) < 10 or len(u2_pts) < 10 or len(d2_pts) < 10:
+        return None
+
+    def _ffill_map(pts: list[tuple[str, float]], dates: list[str]) -> dict[str, float]:
+        out_m: dict[str, float] = {}
+        j = 0
+        last_v: float | None = None
+        for d in dates:
+            while j < len(pts) and pts[j][0] <= d:
+                last_v = pts[j][1]
+                j += 1
+            if last_v is not None:
+                out_m[d] = last_v
+        return out_m
+
+    start_iso = max(sr3_pts[0][0], zq_pts[0][0], u2_pts[0][0], d2_pts[0][0])
+    all_dates = sorted({d for d, _ in zq_pts if d >= start_iso})[-95:]
+    if len(all_dates) < 10:
+        return None
+
+    m_sr3 = _ffill_map(sr3_pts, all_dates)
+    m_zq = _ffill_map(zq_pts, all_dates)
+    m_u2 = _ffill_map(u2_pts, all_dates)
+    m_d2 = _ffill_map(d2_pts, all_dates)
+
+    series: list[dict[str, Any]] = []
+    for iso in all_dates:
+        if iso in m_sr3 and iso in m_zq and iso in m_u2 and iso in m_d2:
+            series.append({
+                "iso": iso,
+                "d": _fmt_day_de(iso),
+                "sofr3m": round(m_sr3[iso], 4),
+                "spread2y": round(m_u2[iso] - m_d2[iso], 3),
+                "zq": round(m_zq[iso], 4),
+            })
+    if len(series) < 10:
+        return None
+
+    def _stats(key: str, invert_for_eurusd: bool) -> dict[str, Any]:
+        vals = [float(r[key]) for r in series]
+        now_v = vals[-1]
+        v1 = vals[-2] if len(vals) >= 2 else now_v
+        v5 = vals[max(0, len(vals) - 6)]
+        v20 = vals[max(0, len(vals) - 21)]
+        d1_bps = round((now_v - v1) * 100.0, 1)
+        d5_bps = round((now_v - v5) * 100.0, 1)
+        d20_bps = round((now_v - v20) * 100.0, 1)
+        eff5 = -d5_bps if invert_for_eurusd else d5_bps
+        sig5 = "BULL" if eff5 > 2.0 else ("BEAR" if eff5 < -2.0 else "NEUT")
+        eff1 = -d1_bps if invert_for_eurusd else d1_bps
+        sig1 = "BULL" if eff1 > 1.0 else ("BEAR" if eff1 < -1.0 else "NEUT")
+        w20 = vals[-20:]
+        hi20, lo20 = max(w20), min(w20)
+        pos20 = round(((now_v - lo20) / (hi20 - lo20)) * 100) if (hi20 - lo20) > 1e-6 else 50
+        return {
+            "now": now_v,
+            "impliedRate": round(100.0 - now_v, 2) if not invert_for_eurusd else None,
+            "d1Bps": d1_bps,
+            "d5Bps": d5_bps,
+            "d20Bps": d20_bps,
+            "eurUsdSig5d": sig5,
+            "eurUsdSig1d": sig1,
+            "high20": round(hi20, 4),
+            "low20": round(lo20, 4),
+            "pos20Pct": pos20,
+        }
+
+    st_sofr = _stats("sofr3m", invert_for_eurusd=False)
+    st_sp = _stats("spread2y", invert_for_eurusd=True)
+    st_zq = _stats("zq", invert_for_eurusd=False)
+
+    w_len = min(20, len(series))
+    w_sofr = [r["sofr3m"] for r in series[-w_len:]]
+    w_sp = [r["spread2y"] for r in series[-w_len:]]
+    w_zq = [r["zq"] for r in series[-w_len:]]
+    corr_sofr_zq = _pearson_corr(w_sofr, w_zq)
+    corr_zq_sp = _pearson_corr(w_zq, w_sp)
+
+    # Detect concrete movement differences / divergences across the 3 charts
+    divergences: list[str] = []
+    us_curve_div = (
+        (st_sofr["eurUsdSig5d"] == "BULL" and st_zq["eurUsdSig5d"] == "BEAR")
+        or (st_sofr["eurUsdSig5d"] == "BEAR" and st_zq["eurUsdSig5d"] == "BULL")
+        or abs(st_sofr["d5Bps"] - st_zq["d5Bps"]) >= 12.0
+    )
+    spread_div_5d = (
+        (st_zq["eurUsdSig5d"] == "BULL" and st_sp["eurUsdSig5d"] == "BEAR")
+        or (st_zq["eurUsdSig5d"] == "BEAR" and st_sp["eurUsdSig5d"] == "BULL")
+        or (st_sofr["eurUsdSig5d"] == "BULL" and st_sp["eurUsdSig5d"] == "BEAR")
+        or (st_sofr["eurUsdSig5d"] == "BEAR" and st_sp["eurUsdSig5d"] == "BULL")
+    )
+    # Structural SMT check: ZQ near 20d low/high while US02Y-DE02Y is NOT at the inverse extreme
+    inv_sp_pos = 100 - st_sp["pos20Pct"]
+    smt_struct_gap = abs(st_zq["pos20Pct"] - inv_sp_pos)
+    smt_struct_div = smt_struct_gap >= 30
+
+    if spread_div_5d:
+        if st_sp["eurUsdSig5d"] == "BEAR" and (st_zq["eurUsdSig5d"] == "BULL" or st_sofr["eurUsdSig5d"] == "BULL"):
+            divergences.append(
+                f"Transatlantische Divergenz (5T): US-Futures steigen (dovisher), aber US02Y−DE02Y weitet sich trotzdem um {st_sp['d5Bps']:+.1f} bps aus → deutsche 2Y-Renditen fallen schneller (EZB-Schwäche bremst EUR)."
+            )
+        else:
+            divergences.append(
+                f"Transatlantische Divergenz (5T): US-Futures fallen (Fed hawkisher), aber US02Y−DE02Y engt sich um {st_sp['d5Bps']:+.1f} bps ein → DE02Y steigt stärker als US02Y (EUR-Stütze durch EZB)."
+            )
+    if us_curve_div:
+        divergences.append(
+            f"US-Kurven-Unterschied (5T): {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bps) und {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bps) laufen auseinander — unterschiedliche Einpreisung von Front-End vs. 12M-Fed-Pfad."
+        )
+    if smt_struct_div:
+        divergences.append(
+            f"Struktur-Unterschied (20T-Range): {trio_raw['zqLabel']} steht bei {st_zq['pos20Pct']}% seiner 20T-Spanne, während US02Y−DE02Y (invers) bei {inv_sp_pos}% steht (Abstand {smt_struct_gap} Pkt. → potenzielle Zins-SMT-Divergenz)."
+        )
+
+    if divergences:
+        has_diff = True
+        status = "DIVERGENZ"
+        status_cls = "neutral"
+        headline = f"Unterschied in der Bewegung erkannt ({len(divergences)} Signal{'e' if len(divergences) > 1 else ''})"
+        detail = divergences[0]
+    else:
+        has_diff = False
+        sigs = [st_sofr["eurUsdSig5d"], st_sp["eurUsdSig5d"], st_zq["eurUsdSig5d"]]
+        bulls = sigs.count("BULL")
+        bears = sigs.count("BEAR")
+        if bears >= 2:
+            status = "SYNC_BEAR"
+            status_cls = "weak"
+            headline = "Synchron (Kein Unterschied) · Alle 3 drücken EUR/USD ↓"
+            detail = (
+                f"Sauberer Gleichlauf: {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bps) & {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bps) fallen (Fed hawkisher), "
+                f"während US02Y−DE02Y spiegelbildlich steigt ({st_sp['d5Bps']:+.1f} bps) → klarer USD-Zinsvorteil."
+            )
+        elif bulls >= 2:
+            status = "SYNC_BULL"
+            status_cls = "strong"
+            headline = "Synchron (Kein Unterschied) · Alle 3 stützen EUR/USD ↑"
+            detail = (
+                f"Sauberer Gleichlauf: {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bps) & {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bps) steigen (Fed dovisher), "
+                f"während US02Y−DE02Y spiegelbildlich fällt ({st_sp['d5Bps']:+.1f} bps) → klarer EUR-Rückenwind."
+            )
+        else:
+            status = "SYNC_FLAT"
+            status_cls = "neutral"
+            headline = "Synchron / Seitwärts · Kaum 5T-Dynamik"
+            detail = "Alle 3 Zinskurven bewegen sich im Gleichschritt seitwärts — aktuell kein starker Zins-Impuls."
+
+    return {
+        "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
+        "sr3Label": trio_raw["sr3Label"],
+        "sr3Sym": trio_raw["sr3Sym"],
+        "zqLabel": trio_raw["zqLabel"],
+        "zqSym": trio_raw["zqSym"],
+        "spreadLabel": "US02Y-DE02Y",
+        "hasDifference": has_diff,
+        "status": status,
+        "statusCls": status_cls,
+        "headline": headline,
+        "detail": detail,
+        "divergences": divergences,
+        "corrSofrZq20d": corr_sofr_zq,
+        "corrZqSpread20d": corr_zq_sp,
+        "stats": {
+            "sofr3m": st_sofr,
+            "spread2y": st_sp,
+            "zq": st_zq,
+        },
+        "series": series,
+    }
+
+
 def fetch_rate_path_live(ecb_rate: float = 2.50, fed_mid: float = 3.875) -> dict[str, Any] | None:
     """Fast standalone refresh for short-term interest rate expectations (Fed Futures, ECB Path, SOFR, 3M-2Y)."""
     tasks = {
@@ -3069,6 +3352,7 @@ def fetch_all_live() -> dict[str, Any]:
         "yahoo_2yy": lambda: fetch_yahoo_daily_close("2YY=F", "1mo", 15),
         "yahoo_tnx": lambda: fetch_yahoo_daily_close("^TNX", "3mo", 50),
         "fed_futures": lambda: fetch_fed_futures_path(float(data["centralBanks"]["USD"]["midRate"])),
+        "rates_trio_raw": lambda: fetch_rates_trio_futures(),
         "nyfed_overnight": lambda: fetch_nyfed_overnight(),
         "yahoo_vix": lambda: fetch_yahoo_daily_close("^VIX", "6mo", 140),
         "stfv_inputs": lambda: fetch_stfv_inputs(),
@@ -3425,6 +3709,15 @@ def fetch_all_live() -> dict[str, Any]:
             ecb_short_curve,
             us_tr_curve,
         )
+
+    # Build 3-Pane Synchronized Rates Trio (SOFR 3M · US02Y-DE02Y · ZQ Fed Funds) + Divergence Check
+    trio_payload = build_rates_trio_payload(
+        results.get("rates_trio_raw"),
+        (results.get("us_treasury") or {}).get("us2y") or results.get("fred_dgs2") or [],
+        results.get("ecb_yc_2y") or [],
+    )
+    if trio_payload:
+        data["ratesTrio"] = trio_payload
 
     # Compute 90-Day Rolling OLS EUR/USD Short-Term Fair Value (STFV)
     stfv_model = compute_stfv_model(

@@ -339,6 +339,31 @@
       </div>
     </section>
 
+    <!-- Zins-Trio & Bewegungs-Divergenz (SOFR 3M · US02Y−DE02Y · ZQ Fed Funds) -->
+    <section id="rates-trio-panel" class="panel rp-panel" aria-label="Zins-Trio und Divergenz-Check">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Zins-Trio &amp; Bewegungs-Divergenz &middot; SOFR 3M &middot; US02Y&minus;DE02Y &middot; ZQ Fed Funds</h2>
+          <p class="section-sub">Synchronisierter 3-fach Chart (CME 3M SOFR Futures, 2J US&minus;DE Renditespread &amp; CME 30T Fed Funds Futures) inkl. Bewegungsrichtung &amp; Divergenz-Analyse (Hinweis: Futures-Preise = 100 &minus; Zins, laufen im Gleichschritt invers zum US02Y&minus;DE02Y Spread)</p>
+        </div>
+        <div class="filter-group" id="rt-win-controls">
+          <span id="rt-status-pill" class="status-pill neutral"><span class="status-dot"></span>Lade Zins-Trio…</span>
+          <button type="button" class="btn btn-xs rt-win-btn" data-rtwin="20">20T</button>
+          <button type="button" class="btn btn-xs btn-active rt-win-btn" data-rtwin="60">60T</button>
+          <button type="button" class="btn btn-xs rt-win-btn" data-rtwin="90">90T</button>
+        </div>
+      </div>
+
+      <!-- Divergenz / Gleichlauf Banner -->
+      <div id="rt-verdict-box" class="rt-verdict-box"></div>
+
+      <!-- 3 Bewegungs-Karten -->
+      <div id="rt-kpi-grid" class="rt-kpi-grid"></div>
+
+      <!-- Synchronisierter 3-Pane Chart -->
+      <div class="rt-chart-box" id="rt-chart-wrap"></div>
+    </section>
+
     <!-- EUR/USD Short-Term Fair Value (STFV · 90T-OLS Regressionsmodell) -->
     <section id="stfv-panel" class="panel rp-panel" aria-label="EUR/USD Short-Term Fair Value Modell">
       <div class="section-head">

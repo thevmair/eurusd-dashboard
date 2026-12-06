@@ -5267,6 +5267,403 @@ function _renderRepricing5dHistory(rp, repCol) {
   `;
 }
 
+let activeRatesTrioWin = 60;
+
+function renderRatesTrio() {
+  const pillEl = document.getElementById("rt-status-pill");
+  const verdictEl = document.getElementById("rt-verdict-box");
+  const kpiEl = document.getElementById("rt-kpi-grid");
+  const chartEl = document.getElementById("rt-chart-wrap");
+  if (!verdictEl || !kpiEl || !chartEl) return;
+
+  const rt = state && state.ratesTrio;
+  if (!rt || !Array.isArray(rt.series) || rt.series.length < 5) {
+    if (pillEl) {
+      pillEl.className = "status-pill neutral";
+      pillEl.innerHTML = `<span class="status-dot"></span>Keine Trio-Daten`;
+    }
+    verdictEl.className = "rt-verdict-box";
+    verdictEl.innerHTML = `<div class="rt-verdict-detail">Daten für SOFR 3M, US02Y&minus;DE02Y und ZQ Fed Funds werden beim nächsten Live-Abruf geladen…</div>`;
+    kpiEl.innerHTML = "";
+    chartEl.innerHTML = "";
+    return;
+  }
+
+  const stSofr = rt.stats?.sofr3m || {};
+  const stSp = rt.stats?.spread2y || {};
+  const stZq = rt.stats?.zq || {};
+
+  // 1. Header Status Pill
+  if (pillEl) {
+    const pillCls = rt.hasDifference ? "neutral" : (rt.statusCls || "neutral");
+    const pillTxt = rt.hasDifference
+      ? "Divergenz erkannt"
+      : (rt.status === "SYNC_BULL" ? "Synchron · EUR ↑" : rt.status === "SYNC_BEAR" ? "Synchron · EUR ↓" : "Synchron · Seitwärts");
+    pillEl.className = `status-pill ${pillCls}`;
+    pillEl.innerHTML = `<span class="status-dot"></span>${escHtml(pillTxt)}`;
+  }
+
+  // 2. Divergence / Sync Verdict Banner
+  const vCls = rt.hasDifference
+    ? "is-div"
+    : (rt.status === "SYNC_BULL" ? "is-bull" : rt.status === "SYNC_BEAR" ? "is-bear" : "");
+  verdictEl.className = `rt-verdict-box ${vCls}`;
+
+  const corrSZ = typeof rt.corrSofrZq20d === "number" ? `${rt.corrSofrZq20d >= 0 ? "+" : ""}${rt.corrSofrZq20d.toFixed(2)}` : "—";
+  const corrZS = typeof rt.corrZqSpread20d === "number" ? `${rt.corrZqSpread20d >= 0 ? "+" : ""}${rt.corrZqSpread20d.toFixed(2)}` : "—";
+  const corrZSNote = typeof rt.corrZqSpread20d === "number"
+    ? (rt.corrZqSpread20d <= -0.55 ? "invers-synchron" : rt.corrZqSpread20d >= -0.2 ? "entkoppelt!" : "mäßig invers")
+    : "";
+
+  const divList = Array.isArray(rt.divergences) && rt.divergences.length
+    ? `<ul class="rt-div-list">${rt.divergences.map(d => `<li>${escHtml(d)}</li>`).join("")}</ul>`
+    : `<div class="rt-verdict-detail">${escHtml(rt.detail || "")}</div>`;
+
+  verdictEl.innerHTML = `
+    <div class="rt-verdict-top">
+      <div class="rt-verdict-head">${rt.hasDifference ? "⚠ " : "✓ "}${escHtml(rt.headline || "")}</div>
+      <div class="rt-corr-chips mono">
+        <span class="rt-corr-chip" title="20-Tage-Korrelation zwischen 3M SOFR Futures & ZQ Fed Funds Futures (Normal: stark positiv)">20T-Korr. SOFR/ZQ: <strong>${corrSZ}</strong></span>
+        <span class="rt-corr-chip" title="20-Tage-Korrelation zwischen ZQ-Preis und US02Y−DE02Y Spread (Normal: stark negativ, da ZQ = 100 − Zins)">20T-Korr. ZQ/Spread: <strong>${corrZS}</strong>${corrZSNote ? ` (${corrZSNote})` : ""}</span>
+      </div>
+    </div>
+    ${divList}
+  `;
+
+  // 3. Movement KPI Cards
+  const fmtBps = (v) => {
+    if (typeof v !== "number" || Number.isNaN(v)) return "—";
+    return `${v >= 0 ? "+" : ""}${v.toFixed(1)} bps`;
+  };
+  const sigBadge = (sig) => {
+    if (sig === "BULL") return `<span class="status-pill strong" style="padding:2px 7px; font-size:10px;"><span class="status-dot"></span>EUR/USD ↑</span>`;
+    if (sig === "BEAR") return `<span class="status-pill weak" style="padding:2px 7px; font-size:10px;"><span class="status-dot"></span>EUR/USD ↓</span>`;
+    return `<span class="status-pill neutral" style="padding:2px 7px; font-size:10px;"><span class="status-dot"></span>Neutral →</span>`;
+  };
+  const bpsColor = (v, invertForEur) => {
+    if (typeof v !== "number") return "var(--text-muted)";
+    const eff = invertForEur ? -v : v;
+    if (eff > 1.5) return "var(--strong)";
+    if (eff < -1.5) return "var(--weak)";
+    return "var(--text-secondary)";
+  };
+  const moveDesc = (st, isSpread) => {
+    const d5 = Number(st.d5Bps || 0);
+    if (isSpread) {
+      if (d5 > 2) return "Spread weitet sich aus → USD-Zinsvorteil wächst";
+      if (d5 < -2) return "Spread engt sich ein → EUR holt Zins-Boden auf";
+      return "Spread seitwärts → kein klarer 5T-Zinsimpuls";
+    }
+    if (d5 > 2) return "Futures steigen → Markt preist dovishere Fed ein";
+    if (d5 < -2) return "Futures fallen → Markt preist hawkishere Fed ein";
+    return "Futures stabil → Fed-Zinspfad unverändert";
+  };
+
+  const cards = [
+    {
+      title: rt.sr3Label || "SOFR3M",
+      sub: "CME 3M SOFR Futures",
+      color: "#7c6cf6",
+      st: stSofr,
+      isSpread: false,
+      valStr: typeof stSofr.now === "number" ? stSofr.now.toFixed(4) : "—",
+      impliedStr: typeof stSofr.impliedRate === "number" ? `Impl. Zins: ${stSofr.impliedRate.toFixed(2)}%` : "",
+      rangeStr: typeof stSofr.low20 === "number" ? `20T: ${stSofr.low20.toFixed(3)} – ${stSofr.high20.toFixed(3)} (${stSofr.pos20Pct}%)` : ""
+    },
+    {
+      title: rt.spreadLabel || "US02Y-DE02Y",
+      sub: "2J US − DE Renditespread",
+      color: "#22c55e",
+      st: stSp,
+      isSpread: true,
+      valStr: typeof stSp.now === "number" ? `${stSp.now.toFixed(3)}%` : "—",
+      impliedStr: "Invers zu Futures-Preisen",
+      rangeStr: typeof stSp.low20 === "number" ? `20T: ${stSp.low20.toFixed(3)}% – ${stSp.high20.toFixed(3)}% (${stSp.pos20Pct}%)` : ""
+    },
+    {
+      title: rt.zqLabel || "ZQ",
+      sub: "CME 30T Fed Funds Futures",
+      color: "#10b981",
+      st: stZq,
+      isSpread: false,
+      valStr: typeof stZq.now === "number" ? stZq.now.toFixed(4) : "—",
+      impliedStr: typeof stZq.impliedRate === "number" ? `Impl. Fed: ${stZq.impliedRate.toFixed(2)}%` : "",
+      rangeStr: typeof stZq.low20 === "number" ? `20T: ${stZq.low20.toFixed(3)} – ${stZq.high20.toFixed(3)} (${stZq.pos20Pct}%)` : ""
+    }
+  ];
+
+  kpiEl.innerHTML = cards.map(c => `
+    <div class="rt-kpi-card">
+      <div class="rt-kpi-head">
+        <div class="rt-kpi-title">
+          <span class="rt-swatch" style="background:${c.color};"></span>
+          <span>${escHtml(c.title)}</span>
+          <span style="font-size:10px; font-weight:500; color:var(--text-muted);">${escHtml(c.sub)}</span>
+        </div>
+        ${sigBadge(c.st.eurUsdSig5d)}
+      </div>
+      <div class="rt-kpi-val-row mono">
+        <span class="rt-kpi-price">${escHtml(c.valStr)}</span>
+        <span class="rt-kpi-implied">${escHtml(c.impliedStr)}</span>
+      </div>
+      <div class="rt-deltas-row mono">
+        <div class="rt-delta-cell">
+          <span>1T &Delta;</span>
+          <strong style="color:${bpsColor(c.st.d1Bps, c.isSpread)};">${fmtBps(c.st.d1Bps)}</strong>
+        </div>
+        <div class="rt-delta-cell">
+          <span>5T &Delta;</span>
+          <strong style="color:${bpsColor(c.st.d5Bps, c.isSpread)};">${fmtBps(c.st.d5Bps)}</strong>
+        </div>
+        <div class="rt-delta-cell">
+          <span>20T &Delta;</span>
+          <strong style="color:${bpsColor(c.st.d20Bps, c.isSpread)};">${fmtBps(c.st.d20Bps)}</strong>
+        </div>
+      </div>
+      <div class="rt-kpi-foot">
+        <span>${escHtml(moveDesc(c.st, c.isSpread))}</span>
+        <span class="mono" style="white-space:nowrap;">${escHtml(c.rangeStr)}</span>
+      </div>
+    </div>
+  `).join("");
+
+  // 4. Synchronized 3-Pane Stacked SVG Chart
+  const win = Math.max(15, Math.min(rt.series.length, activeRatesTrioWin || 60));
+  const rows = rt.series.slice(-win);
+  const n = rows.length;
+
+  const W = 920;
+  const H = 390;
+  const padL = 14;
+  const padR = 76;
+  const plotW = W - padL - padR;
+
+  const panes = [
+    {
+      id: "sofr",
+      key: "sofr3m",
+      label: rt.sr3Label || "SOFR3M",
+      sub: "3M SOFR Futures (Preis = 100 − Zins)",
+      yTop: 12,
+      yBot: 114,
+      stroke: "#7c6cf6",
+      badgeBg: "#4f46e5",
+      gradId: "rtGradSofr",
+      decimals: 3,
+      suffix: "",
+      hi20: stSofr.high20,
+      lo20: stSofr.low20,
+      showStructLines: false
+    },
+    {
+      id: "sp",
+      key: "spread2y",
+      label: "US02Y-DE02Y",
+      sub: "2J Renditespread (%) · invers zu Futures",
+      yTop: 132,
+      yBot: 234,
+      stroke: "#22c55e",
+      badgeBg: "#15803d",
+      gradId: "rtGradSp",
+      decimals: 3,
+      suffix: "%",
+      hi20: stSp.high20,
+      lo20: stSp.low20,
+      showStructLines: true
+    },
+    {
+      id: "zq",
+      key: "zq",
+      label: rt.zqLabel || "ZQ",
+      sub: "30T Fed Funds Futures (Preis = 100 − Zins)",
+      yTop: 252,
+      yBot: 354,
+      stroke: "#22c55e",
+      badgeBg: "#15803d",
+      gradId: "rtGradZq",
+      decimals: 3,
+      suffix: "",
+      hi20: stZq.high20,
+      lo20: stZq.low20,
+      showStructLines: true
+    }
+  ];
+
+  const xAt = (i) => padL + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2);
+
+  // Compute y-scales for each pane and keep them for interactive hover
+  const paneMeta = panes.map(p => {
+    const vals = rows.map(r => Number(r[p.key]));
+    let mn = Math.min(...vals);
+    let mx = Math.max(...vals);
+    if (p.showStructLines && typeof p.hi20 === "number" && typeof p.lo20 === "number") {
+      mn = Math.min(mn, p.lo20);
+      mx = Math.max(mx, p.hi20);
+    }
+    const span = Math.max(0.02, mx - mn);
+    mn -= span * 0.14;
+    mx += span * 0.14;
+    const h = p.yBot - p.yTop;
+    const yAt = (v) => p.yTop + (1 - (v - mn) / (mx - mn)) * h;
+    const pts = vals.map((v, i) => ({ x: xAt(i), y: yAt(v), v }));
+    const lineD = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+    const areaD = `${lineD} L${pts[pts.length - 1].x.toFixed(1)},${p.yBot} L${pts[0].x.toFixed(1)},${p.yBot} Z`;
+    return { ...p, vals, mn, mx, yAt, pts, lineD, areaD };
+  });
+
+  const defsHtml = paneMeta.map(p => `
+    <linearGradient id="${p.gradId}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${p.stroke}" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="${p.stroke}" stop-opacity="0.01" />
+    </linearGradient>
+  `).join("");
+
+  const panesHtml = paneMeta.map((p, pIdx) => {
+    const ticks = [0, 0.5, 1].map(f => {
+      const v = p.mn + (p.mx - p.mn) * f;
+      const y = p.yAt(v);
+      return `
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.10)" stroke-width="1" />
+        <text x="${W - padR + 7}" y="${(y + 3.5).toFixed(1)}" fill="#64748b" font-size="9.5" font-family="var(--font-mono)">${v.toFixed(p.decimals)}${p.suffix}</text>
+      `;
+    }).join("");
+
+    // 20T Swing High/Low dashed structure lines (just like reference screenshot)
+    let structHtml = "";
+    if (p.showStructLines && typeof p.hi20 === "number" && typeof p.lo20 === "number") {
+      const yHi = p.yAt(p.hi20);
+      const yLo = p.yAt(p.lo20);
+      structHtml = `
+        <line x1="${padL}" y1="${yHi.toFixed(1)}" x2="${W - padR}" y2="${yHi.toFixed(1)}" stroke="rgba(34,197,94,0.45)" stroke-width="1" stroke-dasharray="4 3" />
+        <text x="${W - padR - 4}" y="${(yHi - 3).toFixed(1)}" text-anchor="end" fill="rgba(74,222,128,0.72)" font-size="8.5" font-family="var(--font-mono)">20T-Hoch ${p.hi20.toFixed(p.decimals)}${p.suffix}</text>
+        <line x1="${padL}" y1="${yLo.toFixed(1)}" x2="${W - padR}" y2="${yLo.toFixed(1)}" stroke="rgba(34,197,94,0.45)" stroke-width="1" stroke-dasharray="4 3" />
+        <text x="${W - padR - 4}" y="${(yLo - 3).toFixed(1)}" text-anchor="end" fill="rgba(74,222,128,0.72)" font-size="8.5" font-family="var(--font-mono)">20T-Tief ${p.lo20.toFixed(p.decimals)}${p.suffix}</text>
+      `;
+    }
+
+    const lastPt = p.pts[p.pts.length - 1];
+    const badgeY = Math.max(p.yTop + 8, Math.min(p.yBot - 8, lastPt.y));
+    const sepY = p.yBot + 9;
+    const sepLine = pIdx < paneMeta.length - 1
+      ? `<line x1="${padL}" y1="${sepY}" x2="${W - 6}" y2="${sepY}" stroke="rgba(148,163,184,0.22)" stroke-width="1" />`
+      : "";
+
+    return `
+      <rect x="${padL}" y="${p.yTop}" width="${plotW}" height="${p.yBot - p.yTop}" fill="rgba(15,23,42,0.42)" rx="3" />
+      ${ticks}
+      ${structHtml}
+      <path d="${p.areaD}" fill="url(#${p.gradId})" />
+      <path d="${p.lineD}" fill="none" stroke="${p.stroke}" stroke-width="1.9" stroke-linejoin="round" />
+      <line x1="${padL}" y1="${lastPt.y.toFixed(1)}" x2="${W - padR}" y2="${lastPt.y.toFixed(1)}" stroke="${p.stroke}" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="2 3" />
+      <circle cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="3.2" fill="${p.stroke}" stroke="#0b101b" stroke-width="1.3" />
+      <rect x="${W - padR + 3}" y="${(badgeY - 8.5).toFixed(1)}" width="${padR - 6}" height="17" rx="3" fill="${p.badgeBg}" />
+      <text x="${W - padR + 7}" y="${(badgeY + 3.5).toFixed(1)}" fill="#ffffff" font-size="9.5" font-weight="700" font-family="var(--font-mono)">${lastPt.v.toFixed(p.decimals)}${p.suffix}</text>
+      <text x="${padL + 8}" y="${p.yTop + 14}" fill="#e2e8f0" font-size="10.5" font-weight="700" font-family="var(--font-mono)">${escHtml(p.label)}</text>
+      <text x="${padL + 8 + (p.label.length * 6.8 + 8)}" y="${p.yTop + 14}" fill="#94a3b8" font-size="9.5">${escHtml(p.sub)}</text>
+      <circle id="rt-dot-${p.id}" cx="0" cy="0" r="4.2" fill="${p.stroke}" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
+      ${sepLine}
+    `;
+  }).join("");
+
+  // Shared X-axis date labels (6-7 labels + latest)
+  const tickCount = Math.min(7, n);
+  const tickIdxs = new Set();
+  for (let k = 0; k < tickCount; k++) {
+    tickIdxs.add(Math.round((k * (n - 1)) / Math.max(1, tickCount - 1)));
+  }
+  const xAxisHtml = Array.from(tickIdxs).sort((a, b) => a - b).map(idx => {
+    const x = xAt(idx);
+    const isLast = idx === n - 1;
+    const anchor = idx === 0 ? "start" : isLast ? "end" : "middle";
+    return `
+      <line x1="${x.toFixed(1)}" y1="12" x2="${x.toFixed(1)}" y2="354" stroke="rgba(148,163,184,0.06)" stroke-width="1" />
+      <text x="${x.toFixed(1)}" y="376" text-anchor="${anchor}" fill="${isLast ? "#e2e8f0" : "#94a3b8"}" font-size="10" font-weight="${isLast ? "700" : "400"}" font-family="var(--font-mono)">${escHtml(rows[idx].d)}</text>
+    `;
+  }).join("");
+
+  chartEl.innerHTML = `
+    <div id="rt-tooltip" class="rt-tooltip mono"></div>
+    <svg id="rt-svg" class="rt-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Synchronisierter 3-fach Zinschart: SOFR 3M, US02Y-DE02Y und ZQ Fed Funds">
+      <defs>${defsHtml}</defs>
+      ${xAxisHtml}
+      ${panesHtml}
+      <line id="rt-vline" x1="0" y1="12" x2="0" y2="354" stroke="rgba(248,250,252,0.55)" stroke-width="1" stroke-dasharray="3 3" style="display:none;" />
+      <rect id="rt-hit-overlay" x="${padL}" y="12" width="${plotW}" height="342" fill="transparent" style="cursor:crosshair;" />
+    </svg>
+  `;
+
+  // Bind synchronized crosshair hover across all 3 panes
+  const svgEl = document.getElementById("rt-svg");
+  const hitEl = document.getElementById("rt-hit-overlay");
+  const vlineEl = document.getElementById("rt-vline");
+  const tipEl = document.getElementById("rt-tooltip");
+  const dotSofr = document.getElementById("rt-dot-sofr");
+  const dotSp = document.getElementById("rt-dot-sp");
+  const dotZq = document.getElementById("rt-dot-zq");
+
+  if (svgEl && hitEl && vlineEl && tipEl) {
+    hitEl.addEventListener("mousemove", (e) => {
+      const rect = svgEl.getBoundingClientRect();
+      const relX = ((e.clientX - rect.left) / rect.width) * W;
+      const frac = Math.max(0, Math.min(1, (relX - padL) / plotW));
+      const idx = Math.round(frac * (n - 1));
+      const r = rows[idx];
+      const prev = idx > 0 ? rows[idx - 1] : null;
+      if (!r) return;
+
+      const cx = xAt(idx);
+      vlineEl.setAttribute("x1", cx.toFixed(1));
+      vlineEl.setAttribute("x2", cx.toFixed(1));
+      vlineEl.style.display = "block";
+
+      const pSofr = paneMeta[0].pts[idx];
+      const pSp = paneMeta[1].pts[idx];
+      const pZq = paneMeta[2].pts[idx];
+      if (dotSofr && pSofr) { dotSofr.setAttribute("cx", pSofr.x.toFixed(1)); dotSofr.setAttribute("cy", pSofr.y.toFixed(1)); dotSofr.style.display = "block"; }
+      if (dotSp && pSp) { dotSp.setAttribute("cx", pSp.x.toFixed(1)); dotSp.setAttribute("cy", pSp.y.toFixed(1)); dotSp.style.display = "block"; }
+      if (dotZq && pZq) { dotZq.setAttribute("cx", pZq.x.toFixed(1)); dotZq.setAttribute("cy", pZq.y.toFixed(1)); dotZq.style.display = "block"; }
+
+      const dSofr = prev ? (r.sofr3m - prev.sofr3m) * 100 : null;
+      const dSp = prev ? (r.spread2y - prev.spread2y) * 100 : null;
+      const dZq = prev ? (r.zq - prev.zq) * 100 : null;
+      const dStr = (v) => v === null ? "" : ` (${v >= 0 ? "+" : ""}${v.toFixed(1)}bp)`;
+
+      let daySync = "";
+      if (dZq !== null && dSp !== null && (Math.abs(dZq) >= 1.5 || Math.abs(dSp) >= 1.5)) {
+        const sameSign = (dZq > 1.0 && dSp > 1.0) || (dZq < -1.0 && dSp < -1.0);
+        daySync = sameSign
+          ? `<div style="margin-top:4px; padding-top:4px; border-top:1px solid rgba(148,163,184,0.2); color:#fbbf24;">⚠ Tages-Divergenz: ZQ &amp; Spread laufen gleichgerichtet</div>`
+          : `<div style="margin-top:4px; padding-top:4px; border-top:1px solid rgba(148,163,184,0.2); color:#34d399;">✓ Invers-Synchron (normaler Gleichlauf)</div>`;
+      }
+
+      tipEl.innerHTML = `
+        <div style="font-weight:700; color:#f8fafc; margin-bottom:4px;">${escHtml(r.d)} (${escHtml(r.iso)})</div>
+        <div class="rt-tip-row"><span style="color:#a5b4fc;">${escHtml(rt.sr3Label || "SOFR3M")}:</span><span><strong>${r.sofr3m.toFixed(4)}</strong> <span style="color:#94a3b8;">(${(100 - r.sofr3m).toFixed(2)}%)${dStr(dSofr)}</span></span></div>
+        <div class="rt-tip-row"><span style="color:#4ade80;">US02Y&minus;DE02Y:</span><span><strong>${r.spread2y.toFixed(3)}%</strong> <span style="color:#94a3b8;">${dStr(dSp)}</span></span></div>
+        <div class="rt-tip-row"><span style="color:#34d399;">${escHtml(rt.zqLabel || "ZQ")}:</span><span><strong>${r.zq.toFixed(4)}</strong> <span style="color:#94a3b8;">(${(100 - r.zq).toFixed(2)}%)${dStr(dZq)}</span></span></div>
+        ${daySync}
+      `;
+      tipEl.style.display = "block";
+
+      if ((e.clientX - rect.left) > rect.width * 0.52) {
+        tipEl.style.left = "14px";
+        tipEl.style.right = "auto";
+      } else {
+        tipEl.style.left = "auto";
+        tipEl.style.right = "86px";
+      }
+    });
+
+    hitEl.addEventListener("mouseleave", () => {
+      vlineEl.style.display = "none";
+      tipEl.style.display = "none";
+      if (dotSofr) dotSofr.style.display = "none";
+      if (dotSp) dotSp.style.display = "none";
+      if (dotZq) dotZq.style.display = "none";
+    });
+  }
+}
+
 async function refreshRatePathDirect() {
   if (!state || !state.ratePath) return false;
   let updatedAny = false;
@@ -6384,6 +6781,7 @@ function renderAll() {
 
   renderHero();
   renderRatePath();
+  renderRatesTrio();
   renderStfv();
   renderMtfAnalysis();
   renderTradeCockpit();
@@ -6834,6 +7232,14 @@ document.querySelectorAll(".rp-tab-btn").forEach(btn => {
     activeRatePathTab = btn.dataset.rptab || "meetings";
     document.querySelectorAll(".rp-tab-btn").forEach(b => b.classList.toggle("btn-active", b.dataset.rptab === activeRatePathTab));
     renderRatePath();
+  });
+});
+
+document.querySelectorAll(".rt-win-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    activeRatesTrioWin = Number(btn.dataset.rtwin) || 60;
+    document.querySelectorAll(".rt-win-btn").forEach(b => b.classList.toggle("btn-active", Number(b.dataset.rtwin) === activeRatesTrioWin));
+    renderRatesTrio();
   });
 });
 
