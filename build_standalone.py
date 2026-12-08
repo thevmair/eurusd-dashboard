@@ -46,6 +46,7 @@ async function fetchDirectCorsUpdates(baseData) {
           const prevRpRep5d = data.ratePath?.repricing5dHistory;
           const prevRatesTrio = data.ratesTrio;
           const prevFv6 = data.fairValue?.last6Days;
+          const prevY2Long = data.marketContext?.yields?.history2yLong;
           const prevCot = data.marketContext?.cot || {};
           Object.assign(data, fresh);
           if (!data.centralBanks?.EUR?.schedule && prevEcbSched) data.centralBanks.EUR.schedule = prevEcbSched;
@@ -54,6 +55,9 @@ async function fetchDirectCorsUpdates(baseData) {
           if (data.ratePath && !data.ratePath.repricing5dHistory && prevRpRep5d) data.ratePath.repricing5dHistory = prevRpRep5d;
           if (!data.ratesTrio && prevRatesTrio) data.ratesTrio = prevRatesTrio;
           if (data.fairValue && !data.fairValue.last6Days && prevFv6) data.fairValue.last6Days = prevFv6;
+          if (data.marketContext?.yields && !data.marketContext.yields.history2yLong && prevY2Long) {
+            data.marketContext.yields.history2yLong = prevY2Long;
+          }
           if (data.marketContext?.cot) {
             if (!data.marketContext.cot.tffLev && prevCot.tffLev) data.marketContext.cot.tffLev = prevCot.tffLev;
             if (!data.marketContext.cot.tffAsset && prevCot.tffAsset) data.marketContext.cot.tffAsset = prevCot.tffAsset;

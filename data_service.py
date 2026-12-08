@@ -2888,6 +2888,97 @@ def build_rates_trio_payload(
     }
 
 
+def fetch_yields_2y_long_history(years: int = 5) -> dict[str, Any] | None:
+    """Fetches multi-year (~5Y) official daily US 2Y (US Treasury) & DE 2Y (ECB AAA) yields."""
+    cur_yr = datetime.now(timezone.utc).year
+    start_yr = max(2020, cur_yr - max(1, years) + 1)
+
+    def _fetch_ust_yr(yr: int) -> list[tuple[str, float]]:
+        url = (
+            f"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+            f"daily-treasury-rates.csv/{yr}/all?type=daily_treasury_yield_curve&field_tdr_date_value={yr}&page&_format=csv"
+        )
+        txt = http_get_text(url, timeout=11)
+        out: list[tuple[str, float]] = []
+        for row in csv.DictReader(io.StringIO(txt)):
+            d = (row.get("Date") or "").strip()
+            v = (row.get("2 Yr") or "").strip()
+            if "/" not in d or not v:
+                continue
+            parts = d.split("/")
+            if len(parts) != 3:
+                continue
+            try:
+                iso = f"{parts[2]}-{parts[0].zfill(2)}-{parts[1].zfill(2)}"
+                out.append((iso, round(float(v), 3)))
+            except ValueError:
+                continue
+        return out
+
+    def _fetch_ecb_de2y() -> list[tuple[str, float]]:
+        url = (
+            f"https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y"
+            f"?format=csvdata&startPeriod={start_yr - 1}-12-01"
+        )
+        txt = http_get_text(url, timeout=12)
+        out: list[tuple[str, float]] = []
+        for row in csv.DictReader(io.StringIO(txt)):
+            d = (row.get("TIME_PERIOD") or "").strip()
+            v = (row.get("OBS_VALUE") or "").strip()
+            if len(d) != 10 or not v:
+                continue
+            try:
+                out.append((d, round(float(v), 3)))
+            except ValueError:
+                continue
+        return out
+
+    us_map: dict[str, float] = {}
+    de_map: dict[str, float] = {}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        f_ust = [pool.submit(_fetch_ust_yr, yr) for yr in range(start_yr, cur_yr + 1)]
+        f_ecb = pool.submit(_fetch_ecb_de2y)
+        for fut in f_ust:
+            try:
+                for iso, val in fut.result():
+                    us_map[iso] = val
+            except Exception:
+                continue
+        try:
+            for iso, val in f_ecb.result():
+                de_map[iso] = val
+        except Exception:
+            pass
+
+    if len(us_map) < 20 or len(de_map) < 20:
+        return None
+
+    us_pts = sorted(us_map.items(), key=lambda x: x[0])
+    de_pts = sorted(de_map.items(), key=lambda x: x[0])
+    first_common = max(us_pts[0][0], de_pts[0][0])
+    all_dates = sorted(d for d in (set(us_map.keys()) | set(de_map.keys())) if d >= first_common)
+
+    rows: list[list[Any]] = []
+    last_us: float | None = None
+    last_de: float | None = None
+    for d in all_dates:
+        if d in us_map:
+            last_us = us_map[d]
+        if d in de_map:
+            last_de = de_map[d]
+        if last_us is not None and last_de is not None:
+            rows.append([d, last_us, last_de])
+
+    if len(rows) < 20:
+        return None
+
+    return {
+        "asOf": rows[-1][0],
+        "count": len(rows),
+        "rows": rows,
+    }
+
+
 def fetch_rate_path_live(ecb_rate: float = 2.50, fed_mid: float = 3.875) -> dict[str, Any] | None:
     """Fast standalone refresh for short-term interest rate expectations (Fed Futures, ECB Path, SOFR, 3M-2Y)."""
     tasks = {
@@ -3353,6 +3444,7 @@ def fetch_all_live() -> dict[str, Any]:
         "yahoo_tnx": lambda: fetch_yahoo_daily_close("^TNX", "3mo", 50),
         "fed_futures": lambda: fetch_fed_futures_path(float(data["centralBanks"]["USD"]["midRate"])),
         "rates_trio_raw": lambda: fetch_rates_trio_futures(),
+        "yields_2y_long": lambda: fetch_yields_2y_long_history(5),
         "nyfed_overnight": lambda: fetch_nyfed_overnight(),
         "yahoo_vix": lambda: fetch_yahoo_daily_close("^VIX", "6mo", 140),
         "stfv_inputs": lambda: fetch_stfv_inputs(),
@@ -3550,6 +3642,9 @@ def fetch_all_live() -> dict[str, Any]:
             mc["yields"]["us10yPrev"] = round(us10y_pts[-2][1], 2)
         if "ecb_yc_10y" in results:
             mc["yields"]["history10y"] = _align_spread_history(results["ecb_yc_10y"], us10y_pts, 40)
+
+    if results.get("yields_2y_long"):
+        mc["yields"]["history2yLong"] = results["yields_2y_long"]
 
     vix_pts = results.get("yahoo_vix") or results.get("fred_vix")
     if vix_pts:

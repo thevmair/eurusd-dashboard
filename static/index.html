@@ -826,6 +826,68 @@
       </article>
     </section>
 
+    <!-- Interaktiver 2Y Anleiherenditen Pro-Chart (US 2Y & DE 2Y · 5 Jahre · TradingEconomics-Level) -->
+    <section id="yields-pro-chart-panel" class="panel panel-pad ypc-panel" aria-label="Interaktiver 2Y Anleiherenditen Chart (US02Y und DE02Y)">
+      <div class="ypc-head">
+        <div>
+          <div class="eyebrow">Anleiherenditen &middot; Interaktiver Pro-Chart (5 Jahre)</div>
+          <h3 class="panel-title" id="ypc-title">United States 2-Year Note Yield (US02Y)</h3>
+        </div>
+        <div class="ypc-head-controls">
+          <div class="filter-group" id="ypc-sym-group" role="tablist" aria-label="Anleihe auswählen">
+            <button type="button" class="btn btn-xs btn-active ypc-sym-btn" data-ypcsym="us2y">US 2Y (US02Y)</button>
+            <button type="button" class="btn btn-xs ypc-sym-btn" data-ypcsym="de2y">DE 2Y (DE02Y)</button>
+            <button type="button" class="btn btn-xs ypc-sym-btn" data-ypcsym="compare">Vergleich (US &amp; DE)</button>
+            <button type="button" class="btn btn-xs ypc-sym-btn" data-ypcsym="spread">2Y Spread (US&minus;DE)</button>
+          </div>
+          <div class="filter-group" id="ypc-eng-group" role="tablist" aria-label="Chart-Modus">
+            <button type="button" class="btn btn-xs btn-active ypc-eng-btn" data-ypceng="pro" title="Eigener interaktiver 5-Jahres-Chart (US Treasury &amp; EZB)">Pro-Chart (5J)</button>
+            <button type="button" class="btn btn-xs ypc-eng-btn" data-ypceng="tv" title="Live Intraday-Chart mit Kerzen &amp; Zeichenwerkzeugen von TradingView">TradingView Live</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TradingEconomics-Style Quote & Period-Stats Strip -->
+      <div class="ypc-quote-strip" id="ypc-quote-strip"></div>
+
+      <!-- Interactive Toolbar (Timeframes, Style, Moving Averages, Reset, External Links) -->
+      <div class="ypc-toolbar" id="ypc-toolbar">
+        <div class="filter-group" id="ypc-tf-group">
+          <button type="button" class="btn btn-xs ypc-tf-btn" data-ypctf="1M">1M</button>
+          <button type="button" class="btn btn-xs ypc-tf-btn" data-ypctf="3M">3M</button>
+          <button type="button" class="btn btn-xs ypc-tf-btn" data-ypctf="6M">6M</button>
+          <button type="button" class="btn btn-xs btn-active ypc-tf-btn" data-ypctf="1Y">1J</button>
+          <button type="button" class="btn btn-xs ypc-tf-btn" data-ypctf="2Y">2J</button>
+          <button type="button" class="btn btn-xs ypc-tf-btn" data-ypctf="5Y">5J</button>
+          <button type="button" class="btn btn-xs ypc-tf-btn" data-ypctf="MAX">MAX</button>
+        </div>
+        <div class="filter-group ypc-opt-group">
+          <button type="button" class="btn btn-xs btn-active" id="ypc-btn-style" title="Zwischen Flächen- und Linienchart wechseln">Fläche</button>
+          <button type="button" class="btn btn-xs btn-active" id="ypc-btn-sma20">SMA 20</button>
+          <button type="button" class="btn btn-xs" id="ypc-btn-sma50">SMA 50</button>
+          <button type="button" class="btn btn-xs btn-active" id="ypc-btn-hl52">52W-Linien</button>
+          <button type="button" class="btn btn-xs" id="ypc-btn-reset" title="Zoom zurücksetzen">Reset Zoom</button>
+        </div>
+        <div class="ypc-ext-links mono">
+          <a href="https://tradingeconomics.com/united-states/2-year-note-yield" target="_blank" rel="noopener noreferrer">TE US 2Y &#8599;</a>
+          <a href="https://tradingeconomics.com/germany/2-year-note-yield" target="_blank" rel="noopener noreferrer">TE DE 2Y &#8599;</a>
+        </div>
+      </div>
+
+      <!-- Live Crosshair Readout Bar -->
+      <div class="ypc-crosshair-bar mono" id="ypc-crosshair-bar"></div>
+
+      <!-- LightweightCharts Canvas Host -->
+      <div class="ypc-chart-shell" id="ypc-pro-wrap">
+        <div id="ypc-chart-host" class="ypc-chart-host"></div>
+      </div>
+
+      <!-- Optional TradingView Live Advanced Chart Host (Intraday) -->
+      <div class="ypc-chart-shell hidden" id="ypc-tv-wrap">
+        <div id="ypc-tv-host" class="ypc-tv-host"></div>
+      </div>
+    </section>
+
     <!-- CFTC COT Positioning: Leveraged Funds, Asset Manager & Non-Commercials Heatmap + Trendline -->
     <section class="section-bar" aria-label="CFTC COT Gruppen-Heatmap und Trendlinie">
       <div>

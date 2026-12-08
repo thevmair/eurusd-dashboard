@@ -3752,3 +3752,185 @@ body:not(.pin-locked) .pin-overlay {
     height: 350px;
   }
 }
+
+/* ============================================================================
+   PRO 2Y BOND YIELD CHART BOX (TRADINGECONOMICS-LEVEL · LIGHTWEIGHT CHARTS)
+   ============================================================================ */
+.ypc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.ypc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ypc-head-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ypc-quote-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.ypc-quote-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ypc-big-val {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+.ypc-delta-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.ypc-delta-pill.up {
+  color: var(--strong);
+  border-color: rgba(22, 199, 132, 0.35);
+  background: var(--strong-soft);
+}
+
+.ypc-delta-pill.down {
+  color: var(--weak);
+  border-color: rgba(234, 57, 67, 0.35);
+  background: var(--weak-soft);
+}
+
+.ypc-delta-pill.flat {
+  color: var(--text-secondary);
+}
+
+.ypc-stats-grid {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.ypc-stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 66px;
+}
+
+.ypc-stat-item span {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.ypc-stat-item strong {
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.ypc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ypc-ext-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.ypc-ext-links a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.ypc-ext-links a:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.ypc-crosshair-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  min-height: 30px;
+}
+
+.ypc-crosshair-bar strong {
+  color: var(--text);
+}
+
+.ypc-chart-shell {
+  position: relative;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.ypc-chart-host {
+  width: 100%;
+  height: 410px;
+}
+
+.ypc-tv-host {
+  width: 100%;
+  height: 450px;
+}
+
+@media (max-width: 760px) {
+  .ypc-big-val {
+    font-size: 22px;
+  }
+  .ypc-chart-host {
+    height: 330px;
+  }
+  .ypc-tv-host {
+    height: 380px;
+  }
+}
+

@@ -2155,6 +2155,13 @@ function ensureTvChart() {
 function applyTvChartTheme() {
   const opts = getTvThemeOptions();
   if (tvChart) tvChart.applyOptions(opts);
+  if (typeof ypcChart !== "undefined" && ypcChart) {
+    ypcChart.applyOptions(opts);
+  }
+  if (typeof ypcEngine !== "undefined" && ypcEngine === "tv") {
+    ypcLastTvKey = "";
+    renderYieldsProChart();
+  }
 }
 
 function renderInteractiveCandleChart(tfKey, candles, analysis, htfPools, tsResult) {
@@ -5701,6 +5708,436 @@ function renderRatesTrio() {
   }
 }
 
+// ============================================================================
+// PRO 2Y BOND YIELD CHART BOX (US 2Y & DE 2Y · 5Y INTERACTIVE + TV LIVE)
+// ============================================================================
+let ypcSym = "us2y";       // "us2y" | "de2y" | "compare" | "spread"
+let ypcEngine = "pro";     // "pro" | "tv"
+let ypcTf = "1Y";          // "1M" | "3M" | "6M" | "1Y" | "2Y" | "5Y" | "MAX"
+let ypcAreaStyle = true;   // true = Area, false = Line
+let ypcShowSma20 = true;
+let ypcShowSma50 = false;
+let ypcShowHl52 = true;
+let ypcChart = null;
+let ypcResizeObs = null;
+let ypcActiveSeries = [];
+let ypcRowByIso = new Map();
+let ypcSma20ByIso = new Map();
+let ypcSma50ByIso = new Map();
+let ypcLatestRows = [];
+let ypcLastTvKey = "";
+
+function _ypcFmtDeDate(iso) {
+  if (!iso || String(iso).length < 10) return String(iso || "—");
+  const [y, m, d] = String(iso).slice(0, 10).split("-");
+  return `${d}.${m}.${y}`;
+}
+
+function _ypcComputeSma(points, period) {
+  const out = [];
+  let sum = 0;
+  for (let i = 0; i < points.length; i++) {
+    sum += points[i].value;
+    if (i >= period) sum -= points[i - period].value;
+    if (i >= period - 1) {
+      out.push({ time: points[i].time, value: Number((sum / period).toFixed(3)) });
+    }
+  }
+  return out;
+}
+
+function _ypcUpdateCrosshairBar(iso) {
+  const bar = document.getElementById("ypc-crosshair-bar");
+  if (!bar) return;
+  const row = (iso && ypcRowByIso.get(iso)) || (ypcLatestRows.length ? ypcLatestRows[ypcLatestRows.length - 1] : null);
+  if (!row) {
+    bar.innerHTML = `<span>Keine 2Y-Verlaufsdaten verfügbar.</span>`;
+    return;
+  }
+  const [dIso, usV, deV] = row;
+  const spV = usV - deV;
+  const s20 = ypcSma20ByIso.get(dIso);
+  const s50 = ypcSma50ByIso.get(dIso);
+  const isLatest = ypcLatestRows.length && dIso === ypcLatestRows[ypcLatestRows.length - 1][0];
+  bar.innerHTML = `
+    <span>Datum: <strong>${escHtml(_ypcFmtDeDate(dIso))}</strong>${isLatest ? ' <span style="color:var(--accent);">(Aktuell)</span>' : ""}</span>
+    <span><span class="rt-swatch" style="display:inline-block; background:#f59e0b; margin-right:4px; vertical-align:middle;"></span>US 2Y: <strong style="color:#f59e0b;">${usV.toFixed(3)}%</strong></span>
+    <span><span class="rt-swatch" style="display:inline-block; background:#3b82f6; margin-right:4px; vertical-align:middle;"></span>DE 2Y: <strong style="color:#60a5fa;">${deV.toFixed(3)}%</strong></span>
+    <span>Spread (US&minus;DE): <strong>${spV >= 0 ? "+" : ""}${spV.toFixed(3)}%</strong> (${Math.round(spV * 100)} bps)</span>
+    ${ypcShowSma20 && typeof s20 === "number" && ypcSym !== "compare" ? `<span>SMA20: <strong style="color:#38bdf8;">${s20.toFixed(3)}%</strong></span>` : ""}
+    ${ypcShowSma50 && typeof s50 === "number" && ypcSym !== "compare" ? `<span>SMA50: <strong style="color:#c084fc;">${s50.toFixed(3)}%</strong></span>` : ""}
+  `;
+}
+
+function _ypcApplyTimeframeRange() {
+  if (!ypcChart || !ypcLatestRows.length) return;
+  const total = ypcLatestRows.length;
+  const barsMap = { "1M": 23, "3M": 66, "6M": 132, "1Y": 258, "2Y": 515, "5Y": 1265, "MAX": total };
+  const want = barsMap[ypcTf] || 258;
+  if (ypcTf === "MAX" || want >= total) {
+    ypcChart.timeScale().fitContent();
+  } else {
+    ypcChart.timeScale().setVisibleLogicalRange({
+      from: Math.max(0, total - want),
+      to: total + 4
+    });
+  }
+}
+
+function _ypcMountTradingViewLive() {
+  const host = document.getElementById("ypc-tv-host");
+  if (!host) return;
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  const theme = isLight ? "light" : "dark";
+  const symMap = {
+    us2y: "TVC:US02Y",
+    de2y: "TVC:DE02Y",
+    compare: "TVC:US02Y",
+    spread: "TVC:US02Y-TVC:DE02Y"
+  };
+  const tvSym = symMap[ypcSym] || "TVC:US02Y";
+  const key = `${tvSym}|${ypcSym}|${theme}`;
+  if (ypcLastTvKey === key && host.childElementCount > 0) return;
+  ypcLastTvKey = key;
+
+  host.innerHTML = "";
+  const wrap = document.createElement("div");
+  wrap.className = "tradingview-widget-container";
+  wrap.style.height = "100%";
+  wrap.style.width = "100%";
+  const inner = document.createElement("div");
+  inner.className = "tradingview-widget-container__widget";
+  inner.style.height = "100%";
+  inner.style.width = "100%";
+  wrap.appendChild(inner);
+
+  const cfg = {
+    autosize: true,
+    symbol: tvSym,
+    interval: "D",
+    timezone: "Europe/Berlin",
+    theme,
+    style: "2",
+    locale: "de_DE",
+    allow_symbol_change: true,
+    calendar: false,
+    hide_side_toolbar: false,
+    support_host: "https://www.tradingview.com"
+  };
+  if (ypcSym === "compare") {
+    cfg.compareSymbols = [{ symbol: "TVC:DE02Y", position: "SameScale" }];
+  }
+
+  const sc = document.createElement("script");
+  sc.type = "text/javascript";
+  sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+  sc.async = true;
+  sc.text = JSON.stringify(cfg);
+  wrap.appendChild(sc);
+  host.appendChild(wrap);
+}
+
+function renderYieldsProChart() {
+  const panel = document.getElementById("yields-pro-chart-panel");
+  const titleEl = document.getElementById("ypc-title");
+  const quoteEl = document.getElementById("ypc-quote-strip");
+  const proWrap = document.getElementById("ypc-pro-wrap");
+  const tvWrap = document.getElementById("ypc-tv-wrap");
+  const toolbarEl = document.getElementById("ypc-toolbar");
+  const chBarEl = document.getElementById("ypc-crosshair-bar");
+  const host = document.getElementById("ypc-chart-host");
+  if (!panel || !quoteEl || !host) return;
+
+  const y = state?.marketContext?.yields;
+  let rows = Array.isArray(y?.history2yLong?.rows) && y.history2yLong.rows.length >= 10
+    ? y.history2yLong.rows
+    : (Array.isArray(y?.history2y) ? y.history2y.map(p => [p.iso, Number(p.us), Number(p.de)]) : []);
+
+  // Ensure rows are sorted & deduplicated by ISO date for LightweightCharts
+  const byDate = new Map();
+  for (const r of rows) {
+    if (!Array.isArray(r) || r.length < 3) continue;
+    const iso = String(r[0] || "").slice(0, 10);
+    const u = Number(r[1]);
+    const d = Number(r[2]);
+    if (iso.length === 10 && !Number.isNaN(u) && !Number.isNaN(d)) {
+      byDate.set(iso, [iso, u, d]);
+    }
+  }
+  rows = Array.from(byDate.keys()).sort().map(k => byDate.get(k));
+  ypcLatestRows = rows;
+  ypcRowByIso = byDate;
+
+  // Dynamic Title
+  const titles = {
+    us2y: "United States 2-Year Note Yield (US02Y)",
+    de2y: "Germany 2-Year Bond Yield (DE02Y · Bund)",
+    compare: "US 2Y (US02Y) vs. Germany 2Y (DE02Y) · Direktvergleich",
+    spread: "2Y Renditespread · US 2Y minus DE 2Y (US02Y−DE02Y)"
+  };
+  if (titleEl) titleEl.textContent = titles[ypcSym] || titles.us2y;
+
+  // Engine toggle visibility
+  if (proWrap) proWrap.classList.toggle("hidden", ypcEngine !== "pro");
+  if (tvWrap) tvWrap.classList.toggle("hidden", ypcEngine !== "tv");
+  if (toolbarEl) toolbarEl.classList.toggle("hidden", ypcEngine !== "pro");
+  if (chBarEl) chBarEl.classList.toggle("hidden", ypcEngine !== "pro");
+
+  // Render TradingEconomics-style Quote & Period Stats Strip
+  if (rows.length >= 2) {
+    const valFn = (r) => ypcSym === "de2y" ? r[2] : ypcSym === "spread" ? (r[1] - r[2]) : r[1];
+    const vals = rows.map(valFn);
+    const n = vals.length;
+    const nowV = vals[n - 1];
+    const prevV = vals[n - 2];
+    const d1 = nowV - prevV;
+    const d1Bps = Math.round(d1 * 100);
+    const atBack = (k) => vals[Math.max(0, n - 1 - k)];
+    const d5Bps = Math.round((nowV - atBack(5)) * 100);
+    const d1mBps = Math.round((nowV - atBack(22)) * 100);
+    const d6mBps = Math.round((nowV - atBack(126)) * 100);
+    const d1yBps = Math.round((nowV - atBack(252)) * 100);
+    const w52 = vals.slice(-Math.min(252, n));
+    const hi52 = Math.max(...w52);
+    const lo52 = Math.min(...w52);
+
+    const fmtBp = (b) => {
+      const col = b > 0 ? "var(--strong)" : b < 0 ? "var(--weak)" : "var(--text-secondary)";
+      return `<strong style="color:${col};">${b >= 0 ? "+" : ""}${b} bps</strong>`;
+    };
+    const pillCls = d1Bps > 0 ? "up" : d1Bps < 0 ? "down" : "flat";
+    const mainCol = ypcSym === "de2y" ? "#3b82f6" : ypcSym === "spread" ? "#16c784" : "#f59e0b";
+
+    if (ypcSym === "compare") {
+      const last = rows[n - 1];
+      const prev = rows[n - 2];
+      const uD1 = Math.round((last[1] - prev[1]) * 100);
+      const dD1 = Math.round((last[2] - prev[2]) * 100);
+      const spNow = Math.round((last[1] - last[2]) * 100);
+      const sp1y = Math.round(((last[1] - last[2]) - (rows[Math.max(0, n - 253)][1] - rows[Math.max(0, n - 253)][2])) * 100);
+      quoteEl.innerHTML = `
+        <div class="ypc-quote-main mono">
+          <span style="font-size:12px; color:#f59e0b; font-weight:700;">US 2Y</span>
+          <span class="ypc-big-val" style="color:#f59e0b;">${last[1].toFixed(2)}%</span>
+          <span class="ypc-delta-pill ${uD1 > 0 ? "up" : uD1 < 0 ? "down" : "flat"}">${uD1 >= 0 ? "+" : ""}${uD1} bps</span>
+          <span style="font-size:12px; color:#60a5fa; font-weight:700; margin-left:8px;">DE 2Y</span>
+          <span class="ypc-big-val" style="color:#3b82f6;">${last[2].toFixed(2)}%</span>
+          <span class="ypc-delta-pill ${dD1 > 0 ? "up" : dD1 < 0 ? "down" : "flat"}">${dD1 >= 0 ? "+" : ""}${dD1} bps</span>
+        </div>
+        <div class="ypc-stats-grid mono">
+          <div class="ypc-stat-item"><span>Spread (US&minus;DE)</span><strong>+${spNow} bps</strong></div>
+          <div class="ypc-stat-item"><span>Spread 1J &Delta;</span>${fmtBp(sp1y)}</div>
+          <div class="ypc-stat-item"><span>Datenpunkte</span><strong>${n} Tage</strong></div>
+          <div class="ypc-stat-item"><span>Stand</span><strong>${escHtml(_ypcFmtDeDate(last[0]))}</strong></div>
+        </div>
+      `;
+    } else {
+      quoteEl.innerHTML = `
+        <div class="ypc-quote-main mono">
+          <span class="ypc-big-val" style="color:${mainCol};">${ypcSym === "spread" && nowV >= 0 ? "+" : ""}${nowV.toFixed(2)}%</span>
+          <span class="ypc-delta-pill ${pillCls}">${d1 >= 0 ? "+" : ""}${d1.toFixed(2)}% (${d1Bps >= 0 ? "+" : ""}${d1Bps} bps)</span>
+          <span style="font-size:11.5px; color:var(--text-muted);">Stand: ${escHtml(_ypcFmtDeDate(rows[n - 1][0]))} &middot; ${n} Handelstage</span>
+        </div>
+        <div class="ypc-stats-grid mono">
+          <div class="ypc-stat-item"><span>5T &Delta;</span>${fmtBp(d5Bps)}</div>
+          <div class="ypc-stat-item"><span>1M &Delta;</span>${fmtBp(d1mBps)}</div>
+          <div class="ypc-stat-item"><span>6M &Delta;</span>${fmtBp(d6mBps)}</div>
+          <div class="ypc-stat-item"><span>1J &Delta;</span>${fmtBp(d1yBps)}</div>
+          <div class="ypc-stat-item"><span>52W Hoch</span><strong>${hi52.toFixed(2)}%</strong></div>
+          <div class="ypc-stat-item"><span>52W Tief</span><strong>${lo52.toFixed(2)}%</strong></div>
+        </div>
+      `;
+    }
+  } else {
+    quoteEl.innerHTML = `<span style="font-size:12px; color:var(--text-muted);">Lade 5-Jahres-Renditedaten…</span>`;
+  }
+
+  // If TradingView Live mode is selected, mount embed and return
+  if (ypcEngine === "tv") {
+    _ypcMountTradingViewLive();
+    return;
+  }
+
+  if (!rows.length || typeof LightweightCharts === "undefined") {
+    host.innerHTML = `<div style="padding:24px; color:var(--text-muted); font-size:12px;">Interaktive Chart-Engine wird geladen…</div>`;
+    return;
+  }
+
+  // Create LightweightCharts instance once
+  if (!ypcChart) {
+    host.innerHTML = "";
+    ypcChart = LightweightCharts.createChart(host, {
+      width: host.clientWidth || 960,
+      height: host.clientHeight || 410,
+      ...getTvThemeOptions(),
+      rightPriceScale: {
+        borderVisible: true,
+        scaleMargins: { top: 0.12, bottom: 0.12 }
+      },
+      timeScale: {
+        borderVisible: true,
+        timeVisible: false,
+        rightOffset: 6
+      },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
+    });
+
+    ypcChart.subscribeCrosshairMove((param) => {
+      if (!param || !param.time) {
+        _ypcUpdateCrosshairBar(null);
+        return;
+      }
+      const iso = typeof param.time === "string"
+        ? param.time
+        : `${param.time.year}-${String(param.time.month).padStart(2, "0")}-${String(param.time.day).padStart(2, "0")}`;
+      _ypcUpdateCrosshairBar(iso);
+    });
+
+    if (typeof ResizeObserver !== "undefined") {
+      ypcResizeObs = new ResizeObserver(() => {
+        if (ypcChart && host.clientWidth > 0) {
+          ypcChart.applyOptions({ width: host.clientWidth, height: host.clientHeight || 410 });
+        }
+      });
+      ypcResizeObs.observe(host);
+    }
+  }
+
+  // Clear previous series cleanly
+  for (const s of ypcActiveSeries) {
+    try { ypcChart.removeSeries(s); } catch (_) {}
+  }
+  ypcActiveSeries = [];
+  ypcSma20ByIso = new Map();
+  ypcSma50ByIso = new Map();
+
+  const pctFmt = { type: "custom", minMove: 0.001, formatter: (p) => `${Number(p).toFixed(2)}%` };
+
+  if (ypcSym === "compare") {
+    const usData = rows.map(r => ({ time: r[0], value: r[1] }));
+    const deData = rows.map(r => ({ time: r[0], value: r[2] }));
+    const sUs = ypcChart.addLineSeries({
+      color: "#f59e0b",
+      lineWidth: 2.3,
+      title: "US 2Y",
+      priceFormat: pctFmt
+    });
+    const sDe = ypcChart.addLineSeries({
+      color: "#3b82f6",
+      lineWidth: 2.3,
+      title: "DE 2Y",
+      priceFormat: pctFmt
+    });
+    sUs.setData(usData);
+    sDe.setData(deData);
+    ypcActiveSeries.push(sUs, sDe);
+  } else {
+    const lineCol = ypcSym === "de2y" ? "#3b82f6" : ypcSym === "spread" ? "#16c784" : "#f59e0b";
+    const topFill = ypcSym === "de2y"
+      ? "rgba(59, 130, 246, 0.30)"
+      : ypcSym === "spread"
+        ? "rgba(22, 199, 132, 0.28)"
+        : "rgba(245, 158, 11, 0.30)";
+    const botFill = ypcSym === "de2y"
+      ? "rgba(59, 130, 246, 0.01)"
+      : ypcSym === "spread"
+        ? "rgba(22, 199, 132, 0.01)"
+        : "rgba(245, 158, 11, 0.01)";
+    const mainTitle = ypcSym === "de2y" ? "DE 2Y" : ypcSym === "spread" ? "US−DE 2Y" : "US 2Y";
+    const mainData = rows.map(r => ({
+      time: r[0],
+      value: Number((ypcSym === "de2y" ? r[2] : ypcSym === "spread" ? (r[1] - r[2]) : r[1]).toFixed(3))
+    }));
+
+    const mainSeries = ypcAreaStyle
+      ? ypcChart.addAreaSeries({
+          lineColor: lineCol,
+          topColor: topFill,
+          bottomColor: botFill,
+          lineWidth: 2.2,
+          title: mainTitle,
+          priceFormat: pctFmt
+        })
+      : ypcChart.addLineSeries({
+          color: lineCol,
+          lineWidth: 2.3,
+          title: mainTitle,
+          priceFormat: pctFmt
+        });
+    mainSeries.setData(mainData);
+    ypcActiveSeries.push(mainSeries);
+
+    // 52W High / Low dashed reference lines
+    if (ypcShowHl52 && mainData.length >= 20) {
+      const w52 = mainData.slice(-Math.min(252, mainData.length)).map(p => p.value);
+      const hi52 = Math.max(...w52);
+      const lo52 = Math.min(...w52);
+      mainSeries.createPriceLine({
+        price: hi52,
+        color: "rgba(22, 199, 132, 0.65)",
+        lineWidth: 1,
+        lineStyle: LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: "52W Hoch"
+      });
+      mainSeries.createPriceLine({
+        price: lo52,
+        color: "rgba(234, 57, 67, 0.65)",
+        lineWidth: 1,
+        lineStyle: LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: "52W Tief"
+      });
+    }
+
+    if (ypcSym === "spread") {
+      mainSeries.createPriceLine({
+        price: 0,
+        color: "rgba(148, 163, 184, 0.45)",
+        lineWidth: 1,
+        lineStyle: LightweightCharts.LineStyle.Dotted,
+        axisLabelVisible: false,
+        title: "0.00%"
+      });
+    }
+
+    // SMA 20 & SMA 50 overlays
+    if (ypcShowSma20 && mainData.length >= 20) {
+      const s20Data = _ypcComputeSma(mainData, 20);
+      s20Data.forEach(p => ypcSma20ByIso.set(p.time, p.value));
+      const s20 = ypcChart.addLineSeries({
+        color: "#38bdf8",
+        lineWidth: 1.5,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+        priceFormat: pctFmt
+      });
+      s20.setData(s20Data);
+      ypcActiveSeries.push(s20);
+    }
+
+    if (ypcShowSma50 && mainData.length >= 50) {
+      const s50Data = _ypcComputeSma(mainData, 50);
+      s50Data.forEach(p => ypcSma50ByIso.set(p.time, p.value));
+      const s50 = ypcChart.addLineSeries({
+        color: "#c084fc",
+        lineWidth: 1.5,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+        priceFormat: pctFmt
+      });
+      s50.setData(s50Data);
+      ypcActiveSeries.push(s50);
+    }
+  }
+
+  _ypcApplyTimeframeRange();
+  _ypcUpdateCrosshairBar(null);
+}
+
 async function refreshRatePathDirect() {
   if (!state || !state.ratePath) return false;
   let updatedAny = false;
@@ -6828,6 +7265,7 @@ function renderAll() {
   renderTradeJournal();
   renderHistoryCharts();
   renderMarketPulse();
+  renderYieldsProChart();
   renderTables();
   renderNewsTracker();
   renderBankReports();
@@ -7279,6 +7717,75 @@ document.querySelectorAll(".rt-win-btn").forEach(btn => {
     renderRatesTrio();
   });
 });
+
+// Pro 2Y Bond Yield Chart Controls
+document.querySelectorAll(".ypc-sym-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    ypcSym = btn.dataset.ypcsym || "us2y";
+    document.querySelectorAll(".ypc-sym-btn").forEach(b => b.classList.toggle("btn-active", b.dataset.ypcsym === ypcSym));
+    renderYieldsProChart();
+  });
+});
+
+document.querySelectorAll(".ypc-eng-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    ypcEngine = btn.dataset.ypceng || "pro";
+    document.querySelectorAll(".ypc-eng-btn").forEach(b => b.classList.toggle("btn-active", b.dataset.ypceng === ypcEngine));
+    renderYieldsProChart();
+  });
+});
+
+document.querySelectorAll(".ypc-tf-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    ypcTf = btn.dataset.ypctf || "1Y";
+    document.querySelectorAll(".ypc-tf-btn").forEach(b => b.classList.toggle("btn-active", b.dataset.ypctf === ypcTf));
+    _ypcApplyTimeframeRange();
+  });
+});
+
+const ypcStyleBtn = document.getElementById("ypc-btn-style");
+if (ypcStyleBtn) {
+  ypcStyleBtn.addEventListener("click", () => {
+    ypcAreaStyle = !ypcAreaStyle;
+    ypcStyleBtn.textContent = ypcAreaStyle ? "Fläche" : "Linie";
+    ypcStyleBtn.classList.toggle("btn-active", ypcAreaStyle);
+    renderYieldsProChart();
+  });
+}
+
+const ypcSma20Btn = document.getElementById("ypc-btn-sma20");
+if (ypcSma20Btn) {
+  ypcSma20Btn.addEventListener("click", () => {
+    ypcShowSma20 = !ypcShowSma20;
+    ypcSma20Btn.classList.toggle("btn-active", ypcShowSma20);
+    renderYieldsProChart();
+  });
+}
+
+const ypcSma50Btn = document.getElementById("ypc-btn-sma50");
+if (ypcSma50Btn) {
+  ypcSma50Btn.addEventListener("click", () => {
+    ypcShowSma50 = !ypcShowSma50;
+    ypcSma50Btn.classList.toggle("btn-active", ypcShowSma50);
+    renderYieldsProChart();
+  });
+}
+
+const ypcHl52Btn = document.getElementById("ypc-btn-hl52");
+if (ypcHl52Btn) {
+  ypcHl52Btn.addEventListener("click", () => {
+    ypcShowHl52 = !ypcShowHl52;
+    ypcHl52Btn.classList.toggle("btn-active", ypcShowHl52);
+    renderYieldsProChart();
+  });
+}
+
+const ypcResetBtn = document.getElementById("ypc-btn-reset");
+if (ypcResetBtn) {
+  ypcResetBtn.addEventListener("click", () => {
+    _ypcApplyTimeframeRange();
+  });
+}
 
 const refreshRatesBtn = document.getElementById("btn-refresh-rates");
 if (refreshRatesBtn) {
