@@ -2158,10 +2158,6 @@ function applyTvChartTheme() {
   if (typeof ypcChart !== "undefined" && ypcChart) {
     ypcChart.applyOptions(opts);
   }
-  if (typeof ypcEngine !== "undefined" && ypcEngine === "tv") {
-    ypcLastTvKey = "";
-    renderYieldsProChart();
-  }
 }
 
 function renderInteractiveCandleChart(tfKey, candles, analysis, htfPools, tsResult) {
@@ -5709,28 +5705,45 @@ function renderRatesTrio() {
 }
 
 // ============================================================================
-// PRO 2Y BOND YIELD CHART BOX (US 2Y & DE 2Y · 5Y INTERACTIVE + TV LIVE)
+// PRO 2Y BOND YIELD CHART BOX (US 2Y & DE 2Y · LIVE OHLC INTRADAY + 5Y DAILY)
 // ============================================================================
-let ypcSym = "us2y";       // "us2y" | "de2y" | "compare" | "spread"
-let ypcEngine = "pro";     // "pro" | "tv"
-let ypcTf = "1Y";          // "1M" | "3M" | "6M" | "1Y" | "2Y" | "5Y" | "MAX"
-let ypcAreaStyle = true;   // true = Area, false = Line
+let ypcSym = "us2y";        // "us2y" | "de2y" | "compare" | "spread"
+let ypcTf = "1Y";           // "5m" | "15m" | "30m" | "1H" | "4H" | "1M" | "3M" | "6M" | "1Y" | "2Y" | "5Y" | "MAX"
+let ypcStyle = "candles";   // "candles" | "area" | "line"
 let ypcShowSma20 = true;
 let ypcShowSma50 = false;
 let ypcShowHl52 = true;
 let ypcChart = null;
 let ypcResizeObs = null;
 let ypcActiveSeries = [];
-let ypcRowByIso = new Map();
-let ypcSma20ByIso = new Map();
-let ypcSma50ByIso = new Map();
-let ypcLatestRows = [];
-let ypcLastTvKey = "";
+let ypcBarByKey = new Map();
+let ypcSma20ByKey = new Map();
+let ypcSma50ByKey = new Map();
+let ypcLatestBars = [];
+let ypcDailyRows = [];
+let ypcLiveCache = {};      // { "5M": { us, de, ts }, "30M": ..., "1H": ... }
+let ypcLiveQuote = null;    // { us, usChg, usTime, de, deChg, deTime }
+
+function _ypcIsIntraday(tf) {
+  return tf === "5m" || tf === "15m" || tf === "30m" || tf === "1H" || tf === "4H";
+}
 
 function _ypcFmtDeDate(iso) {
   if (!iso || String(iso).length < 10) return String(iso || "—");
   const [y, m, d] = String(iso).slice(0, 10).split("-");
   return `${d}.${m}.${y}`;
+}
+
+function _ypcFmtTimeKey(k) {
+  if (typeof k === "number") {
+    const dt = new Date(k * 1000);
+    const dd = String(dt.getDate()).padStart(2, "0");
+    const mm = String(dt.getMonth() + 1).padStart(2, "0");
+    const hh = String(dt.getHours()).padStart(2, "0");
+    const mi = String(dt.getMinutes()).padStart(2, "0");
+    return `${dd}.${mm}.${dt.getFullYear()} ${hh}:${mi}`;
+  }
+  return _ypcFmtDeDate(k);
 }
 
 function _ypcComputeSma(points, period) {
@@ -5740,38 +5753,105 @@ function _ypcComputeSma(points, period) {
     sum += points[i].value;
     if (i >= period) sum -= points[i - period].value;
     if (i >= period - 1) {
-      out.push({ time: points[i].time, value: Number((sum / period).toFixed(3)) });
+      out.push({ time: points[i].time, value: Number((sum / period).toFixed(4)) });
     }
   }
   return out;
 }
 
-function _ypcUpdateCrosshairBar(iso) {
+function _ypcAggregateOhlc(bars, bucketSec) {
+  if (!Array.isArray(bars) || !bars.length) return [];
+  const buckets = new Map();
+  for (const b of bars) {
+    const t = Number(b[0]);
+    const bk = Math.floor(t / bucketSec) * bucketSec;
+    const prev = buckets.get(bk);
+    if (!prev) {
+      buckets.set(bk, [bk, b[1], b[2], b[3], b[4]]);
+    } else {
+      prev[2] = Math.max(prev[2], b[2]);
+      prev[3] = Math.min(prev[3], b[3]);
+      prev[4] = b[4];
+    }
+  }
+  return Array.from(buckets.keys()).sort((a, b) => a - b).map(k => buckets.get(k));
+}
+
+function _ypcAlignSpreadBars(usBars, deBars) {
+  if (!usBars.length || !deBars.length) return [];
+  const usMap = new Map(usBars.map(b => [b[0], b]));
+  const deMap = new Map(deBars.map(b => [b[0], b]));
+  const allKeys = Array.from(new Set([...usMap.keys(), ...deMap.keys()])).sort((a, b) => (a > b ? 1 : a < b ? -1 : 0));
+  const out = [];
+  let lastU = null, lastD = null;
+  for (const k of allKeys) {
+    if (usMap.has(k)) lastU = usMap.get(k);
+    if (deMap.has(k)) lastD = deMap.get(k);
+    if (!lastU || !lastD) continue;
+    const o = Number((lastU[1] - lastD[1]).toFixed(4));
+    const c = Number((lastU[4] - lastD[4]).toFixed(4));
+    const h = Number(Math.max(o, c, lastU[2] - lastD[3]).toFixed(4));
+    const l = Number(Math.min(o, c, lastU[3] - lastD[2]).toFixed(4));
+    out.push([k, o, h, l, c, lastU[4], lastD[4]]);
+  }
+  return out;
+}
+
+function _ypcUpdateCrosshairBar(timeKey) {
   const bar = document.getElementById("ypc-crosshair-bar");
   if (!bar) return;
-  const row = (iso && ypcRowByIso.get(iso)) || (ypcLatestRows.length ? ypcLatestRows[ypcLatestRows.length - 1] : null);
-  if (!row) {
+  const b = (timeKey !== null && timeKey !== undefined && ypcBarByKey.get(timeKey))
+    || (ypcLatestBars.length ? ypcLatestBars[ypcLatestBars.length - 1] : null);
+  if (!b) {
     bar.innerHTML = `<span>Keine 2Y-Verlaufsdaten verfügbar.</span>`;
     return;
   }
-  const [dIso, usV, deV] = row;
-  const spV = usV - deV;
-  const s20 = ypcSma20ByIso.get(dIso);
-  const s50 = ypcSma50ByIso.get(dIso);
-  const isLatest = ypcLatestRows.length && dIso === ypcLatestRows[ypcLatestRows.length - 1][0];
+  const tKey = b[0];
+  const isLatest = ypcLatestBars.length && tKey === ypcLatestBars[ypcLatestBars.length - 1][0];
+  const s20 = ypcSma20ByKey.get(tKey);
+  const s50 = ypcSma50ByKey.get(tKey);
+
+  if (ypcSym === "compare") {
+    const usV = Number(b[5] ?? b[4]);
+    const deV = Number(b[6] ?? b[4]);
+    const spV = usV - deV;
+    bar.innerHTML = `
+      <span>Zeit: <strong>${escHtml(_ypcFmtTimeKey(tKey))}</strong>${isLatest ? ' <span style="color:var(--accent);">(Aktuell)</span>' : ""}</span>
+      <span><span class="rt-swatch" style="display:inline-block; background:#f59e0b; margin-right:4px; vertical-align:middle;"></span>US 2Y: <strong style="color:#f59e0b;">${usV.toFixed(3)}%</strong></span>
+      <span><span class="rt-swatch" style="display:inline-block; background:#3b82f6; margin-right:4px; vertical-align:middle;"></span>DE 2Y: <strong style="color:#60a5fa;">${deV.toFixed(3)}%</strong></span>
+      <span>Spread (US&minus;DE): <strong>${spV >= 0 ? "+" : ""}${spV.toFixed(3)}%</strong> (${Math.round(spV * 100)} bps)</span>
+    `;
+    return;
+  }
+
+  const o = Number(b[1]), h = Number(b[2]), l = Number(b[3]), c = Number(b[4]);
+  const chg = c - o;
+  const col = chg >= 0 ? "var(--strong)" : "var(--weak)";
+  const symLbl = ypcSym === "de2y" ? "DE 2Y" : ypcSym === "spread" ? "US−DE 2Y" : "US 2Y";
   bar.innerHTML = `
-    <span>Datum: <strong>${escHtml(_ypcFmtDeDate(dIso))}</strong>${isLatest ? ' <span style="color:var(--accent);">(Aktuell)</span>' : ""}</span>
-    <span><span class="rt-swatch" style="display:inline-block; background:#f59e0b; margin-right:4px; vertical-align:middle;"></span>US 2Y: <strong style="color:#f59e0b;">${usV.toFixed(3)}%</strong></span>
-    <span><span class="rt-swatch" style="display:inline-block; background:#3b82f6; margin-right:4px; vertical-align:middle;"></span>DE 2Y: <strong style="color:#60a5fa;">${deV.toFixed(3)}%</strong></span>
-    <span>Spread (US&minus;DE): <strong>${spV >= 0 ? "+" : ""}${spV.toFixed(3)}%</strong> (${Math.round(spV * 100)} bps)</span>
-    ${ypcShowSma20 && typeof s20 === "number" && ypcSym !== "compare" ? `<span>SMA20: <strong style="color:#38bdf8;">${s20.toFixed(3)}%</strong></span>` : ""}
-    ${ypcShowSma50 && typeof s50 === "number" && ypcSym !== "compare" ? `<span>SMA50: <strong style="color:#c084fc;">${s50.toFixed(3)}%</strong></span>` : ""}
+    <span>${escHtml(_ypcFmtTimeKey(tKey))}${isLatest ? ' <span style="color:var(--accent);">(Aktuell)</span>' : ""}</span>
+    <span><strong>${symLbl}</strong></span>
+    <span>O <strong>${o.toFixed(3)}%</strong></span>
+    <span>H <strong style="color:var(--strong);">${h.toFixed(3)}%</strong></span>
+    <span>L <strong style="color:var(--weak);">${l.toFixed(3)}%</strong></span>
+    <span>C <strong style="color:${col};">${c.toFixed(3)}%</strong></span>
+    ${ypcShowSma20 && typeof s20 === "number" ? `<span>SMA20 <strong style="color:#38bdf8;">${s20.toFixed(3)}%</strong></span>` : ""}
+    ${ypcShowSma50 && typeof s50 === "number" ? `<span>SMA50 <strong style="color:#c084fc;">${s50.toFixed(3)}%</strong></span>` : ""}
   `;
 }
 
 function _ypcApplyTimeframeRange() {
-  if (!ypcChart || !ypcLatestRows.length) return;
-  const total = ypcLatestRows.length;
+  if (!ypcChart || !ypcLatestBars.length) return;
+  const total = ypcLatestBars.length;
+  if (_ypcIsIntraday(ypcTf)) {
+    const wantIntra = { "5m": 120, "15m": 110, "30m": 100, "1H": 120, "4H": 90 }[ypcTf] || 110;
+    if (total <= wantIntra) {
+      ypcChart.timeScale().fitContent();
+    } else {
+      ypcChart.timeScale().setVisibleLogicalRange({ from: total - wantIntra, to: total + 4 });
+    }
+    return;
+  }
   const barsMap = { "1M": 23, "3M": 66, "6M": 132, "1Y": 258, "2Y": 515, "5Y": 1265, "MAX": total };
   const want = barsMap[ypcTf] || 258;
   if (ypcTf === "MAX" || want >= total) {
@@ -5779,118 +5859,152 @@ function _ypcApplyTimeframeRange() {
   } else {
     ypcChart.timeScale().setVisibleLogicalRange({
       from: Math.max(0, total - want),
-      to: total + 4
+      to: total + 5
     });
   }
 }
 
-function _ypcMountTradingViewLive() {
-  const host = document.getElementById("ypc-tv-host");
-  if (!host) return;
-  const isLight = document.documentElement.getAttribute("data-theme") === "light";
-  const theme = isLight ? "light" : "dark";
-  const symMap = {
-    us2y: "TVC:US02Y",
-    de2y: "TVC:DE02Y",
-    compare: "TVC:US02Y",
-    spread: "TVC:US02Y-TVC:DE02Y"
-  };
-  const tvSym = symMap[ypcSym] || "TVC:US02Y";
-  const key = `${tvSym}|${ypcSym}|${theme}`;
-  if (ypcLastTvKey === key && host.childElementCount > 0) return;
-  ypcLastTvKey = key;
-
-  host.innerHTML = "";
-  const wrap = document.createElement("div");
-  wrap.className = "tradingview-widget-container";
-  wrap.style.height = "100%";
-  wrap.style.width = "100%";
-  const inner = document.createElement("div");
-  inner.className = "tradingview-widget-container__widget";
-  inner.style.height = "100%";
-  inner.style.width = "100%";
-  wrap.appendChild(inner);
-
-  const cfg = {
-    autosize: true,
-    symbol: tvSym,
-    interval: "D",
-    timezone: "Europe/Berlin",
-    theme,
-    style: "2",
-    locale: "de_DE",
-    allow_symbol_change: true,
-    calendar: false,
-    hide_side_toolbar: false,
-    support_host: "https://www.tradingview.com"
-  };
-  if (ypcSym === "compare") {
-    cfg.compareSymbols = [{ symbol: "TVC:DE02Y", position: "SameScale" }];
+async function fetchYpcLiveCnbc(tf, force = false) {
+  const badge = document.getElementById("ypc-live-badge");
+  const liveBtn = document.getElementById("ypc-btn-live");
+  const apiIv = (tf === "5m" || tf === "15m") ? "5M" : (tf === "30m" ? "30M" : "1H");
+  const nowMs = Date.now();
+  const cached = ypcLiveCache[apiIv];
+  if (!force && cached && (nowMs - cached.ts) < 90000) {
+    return true;
   }
 
-  const sc = document.createElement("script");
-  sc.type = "text/javascript";
-  sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
-  sc.async = true;
-  sc.text = JSON.stringify(cfg);
-  wrap.appendChild(sc);
-  host.appendChild(wrap);
+  if (badge) badge.textContent = `Lade Live ${tf}…`;
+  if (liveBtn) liveBtn.disabled = true;
+
+  const fmtCnbcDate = (dt) => {
+    const y = dt.getUTCFullYear();
+    const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(dt.getUTCDate()).padStart(2, "0");
+    return `${y}${m}${d}000000`;
+  };
+  const endDt = new Date(nowMs + 2 * 86400000);
+  const lookbackDays = apiIv === "5M" ? 7 : apiIv === "30M" ? 16 : 45;
+  const startDt = new Date(nowMs - lookbackDays * 86400000);
+  const sStr = fmtCnbcDate(startDt);
+  const eStr = fmtCnbcDate(endDt);
+
+  const parseBars = (json) => {
+    const raw = (json?.barData?.priceBars) || [];
+    const byT = new Map();
+    for (const b of raw) {
+      const o = parseFloat(b.open), h = parseFloat(b.high), l = parseFloat(b.low), c = parseFloat(b.close);
+      const ms = Number(b.tradeTimeinMills);
+      if (!ms || [o, h, l, c].some(Number.isNaN)) continue;
+      const sec = Math.floor(ms / 1000);
+      byT.set(sec, [sec, Number(o.toFixed(4)), Number(h.toFixed(4)), Number(l.toFixed(4)), Number(c.toFixed(4))]);
+    }
+    return Array.from(byT.keys()).sort((a, b) => a - b).map(k => byT.get(k));
+  };
+
+  try {
+    const [rUs, rDe, rQ] = await Promise.all([
+      fetch(`https://ts-api.cnbc.com/harmony/app/bars/US2Y/${apiIv}/${sStr}/${eStr}/adjusted/EST5EDT.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(`https://ts-api.cnbc.com/harmony/app/bars/DE2Y-DE/${apiIv}/${sStr}/${eStr}/adjusted/EST5EDT.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch("https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=US2Y|DE2Y-DE&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json").then(r => r.ok ? r.json() : null).catch(() => null)
+    ]);
+
+    const usBars = parseBars(rUs);
+    const deBars = parseBars(rDe);
+    if (usBars.length || deBars.length) {
+      ypcLiveCache[apiIv] = { us: usBars, de: deBars, ts: Date.now() };
+    }
+
+    const qList = rQ?.FormattedQuoteResult?.FormattedQuote || [];
+    if (qList.length) {
+      const qUs = qList.find(q => q.symbol === "US2Y");
+      const qDe = qList.find(q => q.symbol === "DE2Y-DE");
+      const pNum = (s) => {
+        const v = parseFloat(String(s || "").replace("%", "").replace("+", ""));
+        return Number.isNaN(v) ? null : v;
+      };
+      ypcLiveQuote = {
+        us: pNum(qUs?.last),
+        usChg: pNum(qUs?.change),
+        usTime: qUs?.last_timedate || "",
+        de: pNum(qDe?.last),
+        deChg: pNum(qDe?.change),
+        deTime: qDe?.last_timedate || ""
+      };
+    }
+
+    if (badge) {
+      const tStr = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+      badge.textContent = `● Live ${tStr} · CNBC OHLC`;
+    }
+    return true;
+  } catch (_) {
+    if (badge) badge.textContent = "Snapshot · OHLC";
+    return false;
+  } finally {
+    if (liveBtn) liveBtn.disabled = false;
+  }
 }
 
 function renderYieldsProChart() {
   const panel = document.getElementById("yields-pro-chart-panel");
   const titleEl = document.getElementById("ypc-title");
   const quoteEl = document.getElementById("ypc-quote-strip");
-  const proWrap = document.getElementById("ypc-pro-wrap");
-  const tvWrap = document.getElementById("ypc-tv-wrap");
-  const toolbarEl = document.getElementById("ypc-toolbar");
-  const chBarEl = document.getElementById("ypc-crosshair-bar");
   const host = document.getElementById("ypc-chart-host");
   if (!panel || !quoteEl || !host) return;
 
   const y = state?.marketContext?.yields;
-  let rows = Array.isArray(y?.history2yLong?.rows) && y.history2yLong.rows.length >= 10
-    ? y.history2yLong.rows
+  const hl = y?.history2yLong || {};
+  let dailyRows = Array.isArray(hl.rows) && hl.rows.length >= 10
+    ? hl.rows
     : (Array.isArray(y?.history2y) ? y.history2y.map(p => [p.iso, Number(p.us), Number(p.de)]) : []);
 
-  // Ensure rows are sorted & deduplicated by ISO date for LightweightCharts
   const byDate = new Map();
-  for (const r of rows) {
+  for (const r of dailyRows) {
     if (!Array.isArray(r) || r.length < 3) continue;
     const iso = String(r[0] || "").slice(0, 10);
-    const u = Number(r[1]);
-    const d = Number(r[2]);
-    if (iso.length === 10 && !Number.isNaN(u) && !Number.isNaN(d)) {
-      byDate.set(iso, [iso, u, d]);
-    }
+    const u = Number(r[1]), d = Number(r[2]);
+    if (iso.length === 10 && !Number.isNaN(u) && !Number.isNaN(d)) byDate.set(iso, [iso, u, d]);
   }
-  rows = Array.from(byDate.keys()).sort().map(k => byDate.get(k));
-  ypcLatestRows = rows;
-  ypcRowByIso = byDate;
+  dailyRows = Array.from(byDate.keys()).sort().map(k => byDate.get(k));
+  ypcDailyRows = dailyRows;
 
   // Dynamic Title
+  const tfSuffix = _ypcIsIntraday(ypcTf) ? ` · Intraday ${ypcTf}` : ` · Tageschart (${ypcTf === "1Y" ? "1J" : ypcTf === "2Y" ? "2J" : ypcTf === "5Y" ? "5J" : ypcTf})`;
   const titles = {
-    us2y: "United States 2-Year Note Yield (US02Y)",
-    de2y: "Germany 2-Year Bond Yield (DE02Y · Bund)",
-    compare: "US 2Y (US02Y) vs. Germany 2Y (DE02Y) · Direktvergleich",
-    spread: "2Y Renditespread · US 2Y minus DE 2Y (US02Y−DE02Y)"
+    us2y: `United States 2-Year Note Yield (US02Y)${tfSuffix}`,
+    de2y: `Germany 2-Year Bond Yield (DE02Y · Bund)${tfSuffix}`,
+    compare: `US 2Y (US02Y) vs. Germany 2Y (DE02Y) · Direktvergleich${tfSuffix}`,
+    spread: `2Y Renditespread · US 2Y minus DE 2Y (US02Y−DE02Y)${tfSuffix}`
   };
   if (titleEl) titleEl.textContent = titles[ypcSym] || titles.us2y;
 
-  // Engine toggle visibility
-  if (proWrap) proWrap.classList.toggle("hidden", ypcEngine !== "pro");
-  if (tvWrap) tvWrap.classList.toggle("hidden", ypcEngine !== "tv");
-  if (toolbarEl) toolbarEl.classList.toggle("hidden", ypcEngine !== "pro");
-  if (chBarEl) chBarEl.classList.toggle("hidden", ypcEngine !== "pro");
-
   // Render TradingEconomics-style Quote & Period Stats Strip
-  if (rows.length >= 2) {
+  if (dailyRows.length >= 2) {
     const valFn = (r) => ypcSym === "de2y" ? r[2] : ypcSym === "spread" ? (r[1] - r[2]) : r[1];
-    const vals = rows.map(valFn);
+    const vals = dailyRows.map(valFn);
     const n = vals.length;
-    const nowV = vals[n - 1];
-    const prevV = vals[n - 2];
-    const d1 = nowV - prevV;
+    let nowV = vals[n - 1];
+    let prevV = vals[n - 2];
+    let d1 = nowV - prevV;
+    let liveTimeNote = `Stand: ${_ypcFmtDeDate(dailyRows[n - 1][0])}`;
+
+    if (ypcLiveQuote) {
+      if (ypcSym === "us2y" && typeof ypcLiveQuote.us === "number") {
+        nowV = ypcLiveQuote.us;
+        if (typeof ypcLiveQuote.usChg === "number") d1 = ypcLiveQuote.usChg;
+        if (ypcLiveQuote.usTime) liveTimeNote = `Live: ${ypcLiveQuote.usTime}`;
+      } else if (ypcSym === "de2y" && typeof ypcLiveQuote.de === "number") {
+        nowV = ypcLiveQuote.de;
+        if (typeof ypcLiveQuote.deChg === "number") d1 = ypcLiveQuote.deChg;
+        if (ypcLiveQuote.deTime) liveTimeNote = `Live: ${ypcLiveQuote.deTime}`;
+      } else if (ypcSym === "spread" && typeof ypcLiveQuote.us === "number" && typeof ypcLiveQuote.de === "number") {
+        nowV = ypcLiveQuote.us - ypcLiveQuote.de;
+        d1 = (ypcLiveQuote.usChg || 0) - (ypcLiveQuote.deChg || 0);
+        if (ypcLiveQuote.usTime) liveTimeNote = `Live: ${ypcLiveQuote.usTime}`;
+      }
+    }
+
     const d1Bps = Math.round(d1 * 100);
     const atBack = (k) => vals[Math.max(0, n - 1 - k)];
     const d5Bps = Math.round((nowV - atBack(5)) * 100);
@@ -5898,8 +6012,8 @@ function renderYieldsProChart() {
     const d6mBps = Math.round((nowV - atBack(126)) * 100);
     const d1yBps = Math.round((nowV - atBack(252)) * 100);
     const w52 = vals.slice(-Math.min(252, n));
-    const hi52 = Math.max(...w52);
-    const lo52 = Math.min(...w52);
+    const hi52 = Math.max(...w52, nowV);
+    const lo52 = Math.min(...w52, nowV);
 
     const fmtBp = (b) => {
       const col = b > 0 ? "var(--strong)" : b < 0 ? "var(--weak)" : "var(--text-secondary)";
@@ -5909,34 +6023,35 @@ function renderYieldsProChart() {
     const mainCol = ypcSym === "de2y" ? "#3b82f6" : ypcSym === "spread" ? "#16c784" : "#f59e0b";
 
     if (ypcSym === "compare") {
-      const last = rows[n - 1];
-      const prev = rows[n - 2];
-      const uD1 = Math.round((last[1] - prev[1]) * 100);
-      const dD1 = Math.round((last[2] - prev[2]) * 100);
-      const spNow = Math.round((last[1] - last[2]) * 100);
-      const sp1y = Math.round(((last[1] - last[2]) - (rows[Math.max(0, n - 253)][1] - rows[Math.max(0, n - 253)][2])) * 100);
+      const last = dailyRows[n - 1];
+      const prev = dailyRows[n - 2];
+      const usNow = (ypcLiveQuote && typeof ypcLiveQuote.us === "number") ? ypcLiveQuote.us : last[1];
+      const deNow = (ypcLiveQuote && typeof ypcLiveQuote.de === "number") ? ypcLiveQuote.de : last[2];
+      const uD1 = Math.round(((ypcLiveQuote && typeof ypcLiveQuote.usChg === "number") ? ypcLiveQuote.usChg : (usNow - prev[1])) * 100);
+      const dD1 = Math.round(((ypcLiveQuote && typeof ypcLiveQuote.deChg === "number") ? ypcLiveQuote.deChg : (deNow - prev[2])) * 100);
+      const spNow = Math.round((usNow - deNow) * 100);
+      const sp1y = Math.round(((usNow - deNow) - (dailyRows[Math.max(0, n - 253)][1] - dailyRows[Math.max(0, n - 253)][2])) * 100);
       quoteEl.innerHTML = `
         <div class="ypc-quote-main mono">
           <span style="font-size:12px; color:#f59e0b; font-weight:700;">US 2Y</span>
-          <span class="ypc-big-val" style="color:#f59e0b;">${last[1].toFixed(2)}%</span>
+          <span class="ypc-big-val" style="color:#f59e0b;">${usNow.toFixed(3)}%</span>
           <span class="ypc-delta-pill ${uD1 > 0 ? "up" : uD1 < 0 ? "down" : "flat"}">${uD1 >= 0 ? "+" : ""}${uD1} bps</span>
           <span style="font-size:12px; color:#60a5fa; font-weight:700; margin-left:8px;">DE 2Y</span>
-          <span class="ypc-big-val" style="color:#3b82f6;">${last[2].toFixed(2)}%</span>
+          <span class="ypc-big-val" style="color:#3b82f6;">${deNow.toFixed(3)}%</span>
           <span class="ypc-delta-pill ${dD1 > 0 ? "up" : dD1 < 0 ? "down" : "flat"}">${dD1 >= 0 ? "+" : ""}${dD1} bps</span>
         </div>
         <div class="ypc-stats-grid mono">
-          <div class="ypc-stat-item"><span>Spread (US&minus;DE)</span><strong>+${spNow} bps</strong></div>
+          <div class="ypc-stat-item"><span>Spread (US&minus;DE)</span><strong>${spNow >= 0 ? "+" : ""}${spNow} bps</strong></div>
           <div class="ypc-stat-item"><span>Spread 1J &Delta;</span>${fmtBp(sp1y)}</div>
-          <div class="ypc-stat-item"><span>Datenpunkte</span><strong>${n} Tage</strong></div>
-          <div class="ypc-stat-item"><span>Stand</span><strong>${escHtml(_ypcFmtDeDate(last[0]))}</strong></div>
+          <div class="ypc-stat-item"><span>Daten</span><strong>${n} Tage</strong></div>
         </div>
       `;
     } else {
       quoteEl.innerHTML = `
         <div class="ypc-quote-main mono">
-          <span class="ypc-big-val" style="color:${mainCol};">${ypcSym === "spread" && nowV >= 0 ? "+" : ""}${nowV.toFixed(2)}%</span>
-          <span class="ypc-delta-pill ${pillCls}">${d1 >= 0 ? "+" : ""}${d1.toFixed(2)}% (${d1Bps >= 0 ? "+" : ""}${d1Bps} bps)</span>
-          <span style="font-size:11.5px; color:var(--text-muted);">Stand: ${escHtml(_ypcFmtDeDate(rows[n - 1][0]))} &middot; ${n} Handelstage</span>
+          <span class="ypc-big-val" style="color:${mainCol};">${ypcSym === "spread" && nowV >= 0 ? "+" : ""}${nowV.toFixed(3)}%</span>
+          <span class="ypc-delta-pill ${pillCls}">${d1 >= 0 ? "+" : ""}${d1.toFixed(3)}% (${d1Bps >= 0 ? "+" : ""}${d1Bps} bps)</span>
+          <span style="font-size:11.5px; color:var(--text-muted);">${escHtml(liveTimeNote)}</span>
         </div>
         <div class="ypc-stats-grid mono">
           <div class="ypc-stat-item"><span>5T &Delta;</span>${fmtBp(d5Bps)}</div>
@@ -5949,17 +6064,56 @@ function renderYieldsProChart() {
       `;
     }
   } else {
-    quoteEl.innerHTML = `<span style="font-size:12px; color:var(--text-muted);">Lade 5-Jahres-Renditedaten…</span>`;
+    quoteEl.innerHTML = `<span style="font-size:12px; color:var(--text-muted);">Lade 2Y-Renditedaten…</span>`;
   }
 
-  // If TradingView Live mode is selected, mount embed and return
-  if (ypcEngine === "tv") {
-    _ypcMountTradingViewLive();
+  if (typeof LightweightCharts === "undefined") {
+    host.innerHTML = `<div style="padding:24px; color:var(--text-muted); font-size:12px;">Interaktive Chart-Engine wird geladen…</div>`;
     return;
   }
 
-  if (!rows.length || typeof LightweightCharts === "undefined") {
-    host.innerHTML = `<div style="padding:24px; color:var(--text-muted); font-size:12px;">Interaktive Chart-Engine wird geladen…</div>`;
+  // Select OHLC series for current timeframe (Intraday vs Daily)
+  const isIntra = _ypcIsIntraday(ypcTf);
+  let usBars = [];
+  let deBars = [];
+
+  if (isIntra) {
+    if (ypcTf === "5m") {
+      usBars = ypcLiveCache["5M"]?.us || [];
+      deBars = ypcLiveCache["5M"]?.de || [];
+    } else if (ypcTf === "15m") {
+      usBars = _ypcAggregateOhlc(ypcLiveCache["5M"]?.us || [], 900);
+      deBars = _ypcAggregateOhlc(ypcLiveCache["5M"]?.de || [], 900);
+    } else if (ypcTf === "30m") {
+      usBars = ypcLiveCache["30M"]?.us || [];
+      deBars = ypcLiveCache["30M"]?.de || [];
+    } else if (ypcTf === "1H") {
+      usBars = (ypcLiveCache["1H"]?.us && ypcLiveCache["1H"].us.length) ? ypcLiveCache["1H"].us : (hl.usOhlc1h || []);
+      deBars = (ypcLiveCache["1H"]?.de && ypcLiveCache["1H"].de.length) ? ypcLiveCache["1H"].de : (hl.deOhlc1h || []);
+    } else if (ypcTf === "4H") {
+      const baseU = (ypcLiveCache["1H"]?.us && ypcLiveCache["1H"].us.length) ? ypcLiveCache["1H"].us : (hl.usOhlc1h || []);
+      const baseD = (ypcLiveCache["1H"]?.de && ypcLiveCache["1H"].de.length) ? ypcLiveCache["1H"].de : (hl.deOhlc1h || []);
+      usBars = _ypcAggregateOhlc(baseU, 14400);
+      deBars = _ypcAggregateOhlc(baseD, 14400);
+    }
+  } else {
+    usBars = (Array.isArray(hl.usOhlc1d) && hl.usOhlc1d.length >= 10)
+      ? hl.usOhlc1d
+      : dailyRows.map(r => [r[0], r[1], r[1], r[1], r[1]]);
+    deBars = (Array.isArray(hl.deOhlc1d) && hl.deOhlc1d.length >= 10)
+      ? hl.deOhlc1d
+      : dailyRows.map(r => [r[0], r[2], r[2], r[2], r[2]]);
+  }
+
+  let activeBars = [];
+  if (ypcSym === "us2y") activeBars = usBars;
+  else if (ypcSym === "de2y") activeBars = deBars;
+  else activeBars = _ypcAlignSpreadBars(usBars, deBars);
+
+  if (!activeBars.length) {
+    if (!ypcChart && isIntra) {
+      host.innerHTML = `<div style="padding:36px; text-align:center; color:var(--text-muted); font-size:12.5px;">Lade Live ${escHtml(ypcTf)}-Kerzen für US 2Y &amp; DE 2Y…</div>`;
+    }
     return;
   }
 
@@ -5976,7 +6130,8 @@ function renderYieldsProChart() {
       },
       timeScale: {
         borderVisible: true,
-        timeVisible: false,
+        timeVisible: isIntra,
+        secondsVisible: false,
         rightOffset: 6
       },
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
@@ -5984,14 +6139,16 @@ function renderYieldsProChart() {
     });
 
     ypcChart.subscribeCrosshairMove((param) => {
-      if (!param || !param.time) {
+      if (!param || param.time === undefined || param.time === null) {
         _ypcUpdateCrosshairBar(null);
         return;
       }
-      const iso = typeof param.time === "string"
+      const key = typeof param.time === "number"
         ? param.time
-        : `${param.time.year}-${String(param.time.month).padStart(2, "0")}-${String(param.time.day).padStart(2, "0")}`;
-      _ypcUpdateCrosshairBar(iso);
+        : typeof param.time === "string"
+          ? param.time
+          : `${param.time.year}-${String(param.time.month).padStart(2, "0")}-${String(param.time.day).padStart(2, "0")}`;
+      _ypcUpdateCrosshairBar(key);
     });
 
     if (typeof ResizeObserver !== "undefined") {
@@ -6002,6 +6159,8 @@ function renderYieldsProChart() {
       });
       ypcResizeObs.observe(host);
     }
+  } else {
+    ypcChart.applyOptions({ timeScale: { timeVisible: isIntra, secondsVisible: false } });
   }
 
   // Clear previous series cleanly
@@ -6009,14 +6168,16 @@ function renderYieldsProChart() {
     try { ypcChart.removeSeries(s); } catch (_) {}
   }
   ypcActiveSeries = [];
-  ypcSma20ByIso = new Map();
-  ypcSma50ByIso = new Map();
+  ypcLatestBars = activeBars;
+  ypcBarByKey = new Map(activeBars.map(b => [b[0], b]));
+  ypcSma20ByKey = new Map();
+  ypcSma50ByKey = new Map();
 
-  const pctFmt = { type: "custom", minMove: 0.001, formatter: (p) => `${Number(p).toFixed(2)}%` };
+  const pctFmt = { type: "custom", minMove: 0.001, formatter: (p) => `${Number(p).toFixed(3)}%` };
 
   if (ypcSym === "compare") {
-    const usData = rows.map(r => ({ time: r[0], value: r[1] }));
-    const deData = rows.map(r => ({ time: r[0], value: r[2] }));
+    const usData = activeBars.map(b => ({ time: b[0], value: Number(b[5]) }));
+    const deData = activeBars.map(b => ({ time: b[0], value: Number(b[6]) }));
     const sUs = ypcChart.addLineSeries({
       color: "#f59e0b",
       lineWidth: 2.3,
@@ -6045,49 +6206,63 @@ function renderYieldsProChart() {
         ? "rgba(22, 199, 132, 0.01)"
         : "rgba(245, 158, 11, 0.01)";
     const mainTitle = ypcSym === "de2y" ? "DE 2Y" : ypcSym === "spread" ? "US−DE 2Y" : "US 2Y";
-    const mainData = rows.map(r => ({
-      time: r[0],
-      value: Number((ypcSym === "de2y" ? r[2] : ypcSym === "spread" ? (r[1] - r[2]) : r[1]).toFixed(3))
-    }));
+    const closeData = activeBars.map(b => ({ time: b[0], value: Number(b[4]) }));
+    const ohlcData = activeBars.map(b => ({ time: b[0], open: Number(b[1]), high: Number(b[2]), low: Number(b[3]), close: Number(b[4]) }));
 
-    const mainSeries = ypcAreaStyle
-      ? ypcChart.addAreaSeries({
-          lineColor: lineCol,
-          topColor: topFill,
-          bottomColor: botFill,
-          lineWidth: 2.2,
-          title: mainTitle,
-          priceFormat: pctFmt
-        })
-      : ypcChart.addLineSeries({
-          color: lineCol,
-          lineWidth: 2.3,
-          title: mainTitle,
-          priceFormat: pctFmt
-        });
-    mainSeries.setData(mainData);
+    let mainSeries;
+    if (ypcStyle === "candles") {
+      mainSeries = ypcChart.addCandlestickSeries({
+        upColor: "#16c784",
+        downColor: "#ea3943",
+        borderUpColor: "#16c784",
+        borderDownColor: "#ea3943",
+        wickUpColor: "#16c784",
+        wickDownColor: "#ea3943",
+        title: mainTitle,
+        priceFormat: pctFmt
+      });
+      mainSeries.setData(ohlcData);
+    } else if (ypcStyle === "area") {
+      mainSeries = ypcChart.addAreaSeries({
+        lineColor: lineCol,
+        topColor: topFill,
+        bottomColor: botFill,
+        lineWidth: 2.2,
+        title: mainTitle,
+        priceFormat: pctFmt
+      });
+      mainSeries.setData(closeData);
+    } else {
+      mainSeries = ypcChart.addLineSeries({
+        color: lineCol,
+        lineWidth: 2.3,
+        title: mainTitle,
+        priceFormat: pctFmt
+      });
+      mainSeries.setData(closeData);
+    }
     ypcActiveSeries.push(mainSeries);
 
-    // 52W High / Low dashed reference lines
-    if (ypcShowHl52 && mainData.length >= 20) {
-      const w52 = mainData.slice(-Math.min(252, mainData.length)).map(p => p.value);
-      const hi52 = Math.max(...w52);
-      const lo52 = Math.min(...w52);
+    // 52W High / Low dashed lines (on daily) or Period High / Low (on intraday)
+    if (ypcShowHl52 && activeBars.length >= 10) {
+      const slice = isIntra ? activeBars : activeBars.slice(-Math.min(252, activeBars.length));
+      const hiV = Math.max(...slice.map(b => Number(b[2])));
+      const loV = Math.min(...slice.map(b => Number(b[3])));
       mainSeries.createPriceLine({
-        price: hi52,
+        price: hiV,
         color: "rgba(22, 199, 132, 0.65)",
         lineWidth: 1,
         lineStyle: LightweightCharts.LineStyle.Dashed,
         axisLabelVisible: true,
-        title: "52W Hoch"
+        title: isIntra ? "Range Hoch" : "52W Hoch"
       });
       mainSeries.createPriceLine({
-        price: lo52,
+        price: loV,
         color: "rgba(234, 57, 67, 0.65)",
         lineWidth: 1,
         lineStyle: LightweightCharts.LineStyle.Dashed,
         axisLabelVisible: true,
-        title: "52W Tief"
+        title: isIntra ? "Range Tief" : "52W Tief"
       });
     }
 
@@ -6103,9 +6278,9 @@ function renderYieldsProChart() {
     }
 
     // SMA 20 & SMA 50 overlays
-    if (ypcShowSma20 && mainData.length >= 20) {
-      const s20Data = _ypcComputeSma(mainData, 20);
-      s20Data.forEach(p => ypcSma20ByIso.set(p.time, p.value));
+    if (ypcShowSma20 && closeData.length >= 20) {
+      const s20Data = _ypcComputeSma(closeData, 20);
+      s20Data.forEach(p => ypcSma20ByKey.set(p.time, p.value));
       const s20 = ypcChart.addLineSeries({
         color: "#38bdf8",
         lineWidth: 1.5,
@@ -6118,9 +6293,9 @@ function renderYieldsProChart() {
       ypcActiveSeries.push(s20);
     }
 
-    if (ypcShowSma50 && mainData.length >= 50) {
-      const s50Data = _ypcComputeSma(mainData, 50);
-      s50Data.forEach(p => ypcSma50ByIso.set(p.time, p.value));
+    if (ypcShowSma50 && closeData.length >= 50) {
+      const s50Data = _ypcComputeSma(closeData, 50);
+      s50Data.forEach(p => ypcSma50ByKey.set(p.time, p.value));
       const s50 = ypcChart.addLineSeries({
         color: "#c084fc",
         lineWidth: 1.5,
@@ -6136,6 +6311,13 @@ function renderYieldsProChart() {
 
   _ypcApplyTimeframeRange();
   _ypcUpdateCrosshairBar(null);
+
+  if (!window._ypcAutoBooted) {
+    window._ypcAutoBooted = true;
+    fetchYpcLiveCnbc("1H", false).then((ok) => {
+      if (ok) renderYieldsProChart();
+    }).catch(() => {});
+  }
 }
 
 async function refreshRatePathDirect() {
@@ -7727,28 +7909,33 @@ document.querySelectorAll(".ypc-sym-btn").forEach(btn => {
   });
 });
 
-document.querySelectorAll(".ypc-eng-btn").forEach(btn => {
+document.querySelectorAll(".ypc-tf-btn").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    ypcTf = btn.dataset.ypctf || "1Y";
+    document.querySelectorAll(".ypc-tf-btn").forEach(b => b.classList.toggle("btn-active", b.dataset.ypctf === ypcTf));
+    if (_ypcIsIntraday(ypcTf)) {
+      renderYieldsProChart();
+      await fetchYpcLiveCnbc(ypcTf, false);
+      renderYieldsProChart();
+    } else {
+      renderYieldsProChart();
+    }
+  });
+});
+
+document.querySelectorAll(".ypc-style-btn").forEach(btn => {
   btn.addEventListener("click", () => {
-    ypcEngine = btn.dataset.ypceng || "pro";
-    document.querySelectorAll(".ypc-eng-btn").forEach(b => b.classList.toggle("btn-active", b.dataset.ypceng === ypcEngine));
+    ypcStyle = btn.dataset.ypcstyle || "candles";
+    document.querySelectorAll(".ypc-style-btn").forEach(b => b.classList.toggle("btn-active", b.dataset.ypcstyle === ypcStyle));
     renderYieldsProChart();
   });
 });
 
-document.querySelectorAll(".ypc-tf-btn").forEach(btn => {
-  btn.addEventListener("click", () => {
-    ypcTf = btn.dataset.ypctf || "1Y";
-    document.querySelectorAll(".ypc-tf-btn").forEach(b => b.classList.toggle("btn-active", b.dataset.ypctf === ypcTf));
-    _ypcApplyTimeframeRange();
-  });
-});
-
-const ypcStyleBtn = document.getElementById("ypc-btn-style");
-if (ypcStyleBtn) {
-  ypcStyleBtn.addEventListener("click", () => {
-    ypcAreaStyle = !ypcAreaStyle;
-    ypcStyleBtn.textContent = ypcAreaStyle ? "Fläche" : "Linie";
-    ypcStyleBtn.classList.toggle("btn-active", ypcAreaStyle);
+const ypcLiveBtn = document.getElementById("ypc-btn-live");
+if (ypcLiveBtn) {
+  ypcLiveBtn.addEventListener("click", async () => {
+    const tfToFetch = _ypcIsIntraday(ypcTf) ? ypcTf : "1H";
+    await fetchYpcLiveCnbc(tfToFetch, true);
     renderYieldsProChart();
   });
 }

@@ -2889,9 +2889,40 @@ def build_rates_trio_payload(
 
 
 def fetch_yields_2y_long_history(years: int = 5) -> dict[str, Any] | None:
-    """Fetches multi-year (~5Y) official daily US 2Y (US Treasury) & DE 2Y (ECB AAA) yields."""
-    cur_yr = datetime.now(timezone.utc).year
+    """Fetches multi-year (~5Y) daily OHLC & recent 1H intraday OHLC for US 2Y and DE 2Y (CNBC free feed + UST/ECB fallback)."""
+    now_utc = datetime.now(timezone.utc)
+    cur_yr = now_utc.year
     start_yr = max(2020, cur_yr - max(1, years) + 1)
+    end_str = (now_utc + timedelta(days=2)).strftime("%Y%m%d000000")
+    start_1d = f"{start_yr}0101000000"
+    start_1h = (now_utc - timedelta(days=38)).strftime("%Y%m%d000000")
+
+    def _fetch_cnbc_bars(sym: str, interval: str, start_s: str, is_intraday: bool) -> list[list[Any]]:
+        url = f"https://ts-api.cnbc.com/harmony/app/bars/{urllib.parse.quote(sym, safe='')}/{interval}/{start_s}/{end_str}/adjusted/EST5EDT.json"
+        raw = json.loads(http_get_text(url, timeout=11))
+        bars = (raw.get("barData") or {}).get("priceBars") or []
+        by_key: dict[Any, list[Any]] = {}
+        for b in bars:
+            try:
+                o = round(float(b["open"]), 4)
+                h = round(float(b["high"]), 4)
+                l = round(float(b["low"]), 4)
+                c = round(float(b["close"]), 4)
+            except (KeyError, TypeError, ValueError):
+                continue
+            if is_intraday:
+                ms = b.get("tradeTimeinMills")
+                if not ms:
+                    continue
+                t_key = int(int(ms) // 1000)
+                by_key[t_key] = [t_key, o, h, l, c]
+            else:
+                tt = str(b.get("tradeTime") or "")
+                if len(tt) < 8:
+                    continue
+                iso = f"{tt[0:4]}-{tt[4:6]}-{tt[6:8]}"
+                by_key[iso] = [iso, o, h, l, c]
+        return [by_key[k] for k in sorted(by_key.keys())]
 
     def _fetch_ust_yr(yr: int) -> list[tuple[str, float]]:
         url = (
@@ -2933,29 +2964,56 @@ def fetch_yields_2y_long_history(years: int = 5) -> dict[str, Any] | None:
                 continue
         return out
 
-    us_map: dict[str, float] = {}
-    de_map: dict[str, float] = {}
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        f_ust = [pool.submit(_fetch_ust_yr, yr) for yr in range(start_yr, cur_yr + 1)]
-        f_ecb = pool.submit(_fetch_ecb_de2y)
-        for fut in f_ust:
-            try:
-                for iso, val in fut.result():
-                    us_map[iso] = val
-            except Exception:
-                continue
-        try:
-            for iso, val in f_ecb.result():
-                de_map[iso] = val
-        except Exception:
-            pass
+    us_1d: list[list[Any]] = []
+    de_1d: list[list[Any]] = []
+    us_1h: list[list[Any]] = []
+    de_1h: list[list[Any]] = []
 
-    if len(us_map) < 20 or len(de_map) < 20:
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        f_u1d = pool.submit(_fetch_cnbc_bars, "US2Y", "1D", start_1d, False)
+        f_d1d = pool.submit(_fetch_cnbc_bars, "DE2Y-DE", "1D", start_1d, False)
+        f_u1h = pool.submit(_fetch_cnbc_bars, "US2Y", "1H", start_1h, True)
+        f_d1h = pool.submit(_fetch_cnbc_bars, "DE2Y-DE", "1H", start_1h, True)
+        for fut, target in ((f_u1d, "u1d"), (f_d1d, "d1d"), (f_u1h, "u1h"), (f_d1h, "d1h")):
+            try:
+                res = fut.result() or []
+            except Exception:
+                res = []
+            if target == "u1d":
+                us_1d = res
+            elif target == "d1d":
+                de_1d = res
+            elif target == "u1h":
+                us_1h = res[-240:]
+            else:
+                de_1h = res[-240:]
+
+    # Fallback to official US Treasury & ECB close series if CNBC 1D ever fails
+    if len(us_1d) < 20 or len(de_1d) < 20:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            if len(us_1d) < 20:
+                f_ust = [pool.submit(_fetch_ust_yr, yr) for yr in range(start_yr, cur_yr + 1)]
+                u_map: dict[str, float] = {}
+                for fut in f_ust:
+                    try:
+                        for iso, val in fut.result():
+                            u_map[iso] = val
+                    except Exception:
+                        continue
+                us_1d = [[d, v, v, v, v] for d, v in sorted(u_map.items())]
+            if len(de_1d) < 20:
+                try:
+                    d_pts = sorted(_fetch_ecb_de2y(), key=lambda x: x[0])
+                    de_1d = [[d, v, v, v, v] for d, v in d_pts]
+                except Exception:
+                    pass
+
+    if len(us_1d) < 20 or len(de_1d) < 20:
         return None
 
-    us_pts = sorted(us_map.items(), key=lambda x: x[0])
-    de_pts = sorted(de_map.items(), key=lambda x: x[0])
-    first_common = max(us_pts[0][0], de_pts[0][0])
+    us_map = {r[0]: r[4] for r in us_1d}
+    de_map = {r[0]: r[4] for r in de_1d}
+    first_common = max(us_1d[0][0], de_1d[0][0])
     all_dates = sorted(d for d in (set(us_map.keys()) | set(de_map.keys())) if d >= first_common)
 
     rows: list[list[Any]] = []
@@ -2967,15 +3025,20 @@ def fetch_yields_2y_long_history(years: int = 5) -> dict[str, Any] | None:
         if d in de_map:
             last_de = de_map[d]
         if last_us is not None and last_de is not None:
-            rows.append([d, last_us, last_de])
+            rows.append([d, round(last_us, 4), round(last_de, 4)])
 
     if len(rows) < 20:
         return None
 
     return {
         "asOf": rows[-1][0],
+        "source": "CNBC Live OHLC (US2Y & DE2Y-DE)",
         "count": len(rows),
         "rows": rows,
+        "usOhlc1d": us_1d,
+        "deOhlc1d": de_1d,
+        "usOhlc1h": us_1h,
+        "deOhlc1h": de_1h,
     }
 
 
