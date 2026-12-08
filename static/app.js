@@ -962,9 +962,46 @@ function renderMarketPulse() {
     `;
   };
 
+  const renderSingleYieldBox = (idKey, title, curVal, prevVal, hist, valKey, lineCol, invertForEur) => {
+    const validHist = Array.isArray(hist) ? hist.filter(p => typeof p[valKey] === "number" && !Number.isNaN(p[valKey])) : [];
+    const lastV = validHist.length ? Number(validHist[validHist.length - 1][valKey]) : Number(curVal);
+    const prevV = validHist.length >= 2 ? Number(validHist[validHist.length - 2][valKey]) : Number(prevVal ?? curVal);
+    const v5 = validHist.length >= 6 ? Number(validHist[validHist.length - 6][valKey]) : (validHist.length ? Number(validHist[0][valKey]) : lastV);
+    const d1Bps = Math.round((lastV - prevV) * 100);
+    const d5Bps = Math.round((lastV - v5) * 100);
+    const eff5 = invertForEur ? -d5Bps : d5Bps;
+    const cls = eff5 > 2 ? "strong" : eff5 < -2 ? "weak" : "neutral";
+    const biasLbl = eff5 > 2 ? "5T: EUR/USD ↑" : eff5 < -2 ? "5T: EUR/USD ↓" : "5T: Stabil →";
+    const curveHtml = buildPulseCurveSvg(validHist, {
+      idPrefix: idKey,
+      valKey,
+      color: lineCol,
+      height: 68,
+      unit: "%",
+      decimals: 2,
+      tooltipFn: (p) => `${p.d}: ${title.split(" (")[0]} ${Number(p[valKey]).toFixed(2)}% (2Y Spread: ${p.sp > 0 ? "+" : ""}${p.sp} bps)`
+    });
+    return `
+      <div class="sub-box">
+        <div class="sub-box-top">
+          <span>${title}</span>
+          <span class="status-pill ${cls}" style="padding:2px 6px; font-size:10.5px;">${biasLbl}</span>
+        </div>
+        <div class="spread-big mono" style="color:${lineCol};">${Number(curVal).toFixed(2)}%</div>
+        <div class="yield-pair-line mono">
+          <span>Vortag: <strong>${prevV.toFixed(2)}%</strong> (${d1Bps >= 0 ? "+" : ""}${d1Bps} bps)</span>
+          <span>5T: <strong>${d5Bps >= 0 ? "+" : ""}${d5Bps} bps</strong></span>
+        </div>
+        ${curveHtml}
+      </div>
+    `;
+  };
+
   document.getElementById("yield-spreads-box").innerHTML =
     renderSpreadBox("sp2y", "2Y Spread (Zinserwartung)", y.de2y, y.us2y, sp2, y.history2y) +
-    renderSpreadBox("sp10y", "10Y Spread (Langfrist-Zins)", y.de10y, y.us10y, sp10, y.history10y);
+    renderSpreadBox("sp10y", "10Y Spread (Langfrist-Zins)", y.de10y, y.us10y, sp10, y.history10y) +
+    renderSingleYieldBox("us2yc", "US 2Y Yield (US02Y)", y.us2y, y.us2yPrev, y.history2y, "us", "#f59e0b", true) +
+    renderSingleYieldBox("de2yc", "DE 2Y Yield (DE02Y · Bund)", y.de2y, y.de2yPrev, y.history2y, "de", "var(--eur)", false);
 
   // 2. VIX Risk-Sentiment + 40-day VIX trend curve with 16/22 regime lines
   const v = mc.vix;
