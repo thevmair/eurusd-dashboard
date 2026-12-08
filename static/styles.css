@@ -3934,3 +3934,117 @@ body:not(.pin-locked) .pin-overlay {
   }
 }
 
+/* ============================================================================
+   COT WEEKLY CHANGES (Δ NETTO VERLAUF) INSIDE #cot-box
+   ============================================================================ */
+.cot-wow-chip {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg);
+}
+
+.cot-wow-chip.pos {
+  color: var(--strong);
+  background: var(--strong-soft);
+  border-color: rgba(22, 199, 132, 0.35);
+}
+
+.cot-wow-chip.neg {
+  color: var(--weak);
+  background: var(--weak-soft);
+  border-color: rgba(234, 57, 67, 0.35);
+}
+
+.cot-delta-wrap {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cot-delta-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.cot-delta-btns {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cot-delta-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg);
+  color: var(--text-muted);
+  border-radius: 4px;
+  padding: 1.5px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.cot-delta-btn:hover {
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.cot-delta-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.cot-delta-chart-host {
+  position: relative;
+}
+
+.cot-delta-tip {
+  display: none;
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  z-index: 10;
+  pointer-events: none;
+  background: rgba(11, 15, 23, 0.96);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #e2e8f0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  min-width: 195px;
+}
+
+.cot-delta-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.cot-delta-summary strong {
+  color: var(--text);
+}

@@ -1177,6 +1177,239 @@ function renderMarketPulse() {
   };
 
   const fmtK = (n) => `${n >= 0 ? "+" : ""}${(n / 1000).toFixed(1)}K`;
+
+  // Extract aligned weekly changes (Δ Netto, Δ Long, Δ Short) from official CFTC tffLev & tffAsset (newest->oldest) or cot.history fallback
+  const buildCotDeltaSeries = () => {
+    const levArr = Array.isArray(cot.tffLev) ? cot.tffLev : [];
+    const amArr = Array.isArray(cot.tffAsset) ? cot.tffAsset : [];
+    if (levArr.length >= 2 && amArr.length >= 2) {
+      const amByIso = new Map(amArr.map(r => [r.iso, r]));
+      const aligned = [];
+      for (const lr of levArr) {
+        const ar = amByIso.get(lr.iso);
+        if (!ar) continue;
+        aligned.push({
+          iso: lr.iso,
+          d: lr.d,
+          date: lr.date || lr.d,
+          dLev: Number((Number(lr.dNet || 0) / 1000).toFixed(1)),
+          dLevL: Number((Number(lr.dLong || 0) / 1000).toFixed(1)),
+          dLevS: Number((Number(lr.dShort || 0) / 1000).toFixed(1)),
+          dAm: Number((Number(ar.dNet || 0) / 1000).toFixed(1)),
+          dAmL: Number((Number(ar.dLong || 0) / 1000).toFixed(1)),
+          dAmS: Number((Number(ar.dShort || 0) / 1000).toFixed(1))
+        });
+      }
+      return aligned.reverse(); // chronological oldest -> newest
+    }
+    const h = Array.isArray(cot.history) ? cot.history : [];
+    const out = [];
+    for (let i = 1; i < h.length; i++) {
+      out.push({
+        iso: h[i].iso || h[i].d,
+        d: h[i].d,
+        date: h[i].d,
+        dLev: Number((Number(h[i].lev) - Number(h[i - 1].lev)).toFixed(1)),
+        dLevL: null,
+        dLevS: null,
+        dAm: Number((Number(h[i].am) - Number(h[i - 1].am)).toFixed(1)),
+        dAmL: null,
+        dAmS: null
+      });
+    }
+    return out;
+  };
+
+  const allDeltas = buildCotDeltaSeries();
+  const latestD = allDeltas.length ? allDeltas[allDeltas.length - 1] : null;
+  const wowChip = (val) => {
+    if (typeof val !== "number" || Number.isNaN(val)) return "";
+    const cls = val > 0.05 ? "pos" : val < -0.05 ? "neg" : "";
+    return `<span class="cot-wow-chip ${cls}" title="Veränderung zur Vorwoche (1W Δ Netto)">1W ${val >= 0 ? "+" : ""}${val.toFixed(1)}K</span>`;
+  };
+
+  if (typeof window._cotPulseDeltaMode === "undefined") window._cotPulseDeltaMode = "both";
+  if (typeof window._cotPulseDeltaWin === "undefined") window._cotPulseDeltaWin = 16;
+
+  const renderCotDeltaWidget = () => {
+    const host = document.getElementById("cot-delta-widget");
+    if (!host) return;
+    if (allDeltas.length < 2) {
+      host.innerHTML = "";
+      return;
+    }
+    const mode = window._cotPulseDeltaMode || "both";
+    const win = Math.min(allDeltas.length, window._cotPulseDeltaWin || 16);
+    const rows = allDeltas.slice(-win);
+    const n = rows.length;
+
+    const W = 380, H = 104;
+    const padL = 6, padR = 40, padT = 10, padB = 10;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const vals = [];
+    rows.forEach(r => {
+      if (mode === "both" || mode === "lev") vals.push(r.dLev);
+      if (mode === "both" || mode === "am") vals.push(r.dAm);
+    });
+    const absMax = Math.max(8, ...vals.map(v => Math.abs(v))) * 1.12;
+    const minV = -absMax;
+    const maxV = absMax;
+    const yAt = (v) => padT + (1 - (v - minV) / (maxV - minV)) * plotH;
+    const yZero = yAt(0);
+    const stepX = plotW / n;
+
+    let barsSvg = "";
+    let smaSvg = "";
+    if (mode === "both") {
+      const pairW = Math.max(3, Math.min(9, stepX * 0.38));
+      barsSvg = rows.map((r, i) => {
+        const cx = padL + stepX * (i + 0.5);
+        const drawBar = (val, xPos, fill, stroke) => {
+          const yTop = val >= 0 ? yAt(val) : yZero;
+          const h = Math.max(1.2, Math.abs(yAt(val) - yZero));
+          return `<rect x="${xPos.toFixed(1)}" y="${yTop.toFixed(1)}" width="${pairW.toFixed(1)}" height="${h.toFixed(1)}" rx="1.2" fill="${fill}" stroke="${stroke}" stroke-width="0.6" />`;
+        };
+        return (
+          drawBar(r.dLev, cx - pairW - 0.6, "rgba(245, 158, 11, 0.72)", "#f59e0b") +
+          drawBar(r.dAm, cx + 0.6, "rgba(59, 130, 246, 0.78)", "#60a5fa")
+        );
+      }).join("");
+    } else {
+      const key = mode === "lev" ? "dLev" : "dAm";
+      const barW = Math.max(4, Math.min(16, stepX * 0.64));
+      barsSvg = rows.map((r, i) => {
+        const v = r[key];
+        const cx = padL + stepX * (i + 0.5);
+        const yTop = v >= 0 ? yAt(v) : yZero;
+        const h = Math.max(1.4, Math.abs(yAt(v) - yZero));
+        const fill = v >= 0 ? "rgba(22, 199, 132, 0.62)" : "rgba(234, 57, 67, 0.62)";
+        const stroke = v >= 0 ? "#16c784" : "#ea3943";
+        return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${fill}" stroke="${stroke}" stroke-width="0.8" />`;
+      }).join("");
+
+      // 4W rolling average trend line on single-group view
+      const smaPts = [];
+      for (let i = 0; i < n; i++) {
+        const from = Math.max(0, i - 3);
+        let s = 0;
+        for (let k = from; k <= i; k++) s += rows[k][key];
+        const avg = s / (i - from + 1);
+        const cx = padL + stepX * (i + 0.5);
+        smaPts.push(`${i === 0 ? "M" : "L"}${cx.toFixed(1)},${yAt(avg).toFixed(1)}`);
+      }
+      smaSvg = `<path d="${smaPts.join(" ")}" fill="none" stroke="#f0b429" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.9" />`;
+    }
+
+    const hitRects = rows.map((r, i) =>
+      `<rect class="cot-delta-hit" data-idx="${i}" x="${(padL + i * stepX).toFixed(1)}" y="${padT}" width="${stepX.toFixed(1)}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`
+    ).join("");
+
+    const last4 = allDeltas.slice(-4);
+    const sum4Lev = last4.reduce((a, r) => a + r.dLev, 0);
+    const sum4Am = last4.reduce((a, r) => a + r.dAm, 0);
+    const fmtS = (v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}K`;
+    const colS = (v) => v > 0.05 ? "var(--strong)" : v < -0.05 ? "var(--weak)" : "var(--text-secondary)";
+
+    const legendHtml = mode === "both"
+      ? `<span><span class="legend-swatch" style="background:#f59e0b; vertical-align:middle; margin-right:3px;"></span>Hedgefonds</span>
+         <span><span class="legend-swatch" style="background:#3b82f6; vertical-align:middle; margin-right:3px;"></span>Asset Mgr</span>`
+      : `<span><span class="legend-swatch" style="background:var(--strong); vertical-align:middle; margin-right:3px;"></span>Aufbau (+)</span>
+         <span><span class="legend-swatch" style="background:var(--weak); vertical-align:middle; margin-right:3px;"></span>Abbau (&minus;)</span>
+         <span><span class="legend-swatch" style="background:#f0b429; vertical-align:middle; margin-right:3px;"></span>4W-&Oslash;</span>`;
+
+    host.innerHTML = `
+      <div class="cot-delta-head">
+        <span class="mono" style="font-weight:700; color:var(--text);">Verlauf der Veränderungen (&Delta; Netto / Woche)</span>
+        <div class="cot-delta-btns mono">
+          <button type="button" class="cot-delta-btn ${mode === "both" ? "active" : ""}" data-cotdmode="both">Beide</button>
+          <button type="button" class="cot-delta-btn ${mode === "lev" ? "active" : ""}" data-cotdmode="lev">Hedgef.</button>
+          <button type="button" class="cot-delta-btn ${mode === "am" ? "active" : ""}" data-cotdmode="am">Asset Mgr</button>
+          <button type="button" class="cot-delta-btn ${win === 16 ? "active" : ""}" data-cotdwin="16" style="margin-left:3px;">16W</button>
+          <button type="button" class="cot-delta-btn ${win >= 26 ? "active" : ""}" data-cotdwin="26">26W</button>
+        </div>
+      </div>
+      <div class="pulse-curve-head mono" style="font-size:10px; gap:10px; justify-content:flex-start;">
+        ${legendHtml}
+      </div>
+      <div class="cot-delta-chart-host">
+        <div class="cot-delta-tip mono" id="cot-delta-tip"></div>
+        <svg class="pulse-curve-svg" id="cot-delta-svg" viewBox="0 0 ${W} ${H}" style="height:${H}px;" role="img" aria-label="Verlauf der wöchentlichen COT-Veränderungen">
+          <line x1="${padL}" y1="${padT}" x2="${(W - padR).toFixed(1)}" y2="${padT}" stroke="rgba(148,163,184,0.12)" stroke-width="1" />
+          <line x1="${padL}" y1="${(H - padB).toFixed(1)}" x2="${(W - padR).toFixed(1)}" y2="${(H - padB).toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-width="1" />
+          <line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${(W - padR).toFixed(1)}" y2="${yZero.toFixed(1)}" stroke="rgba(226,232,240,0.45)" stroke-width="1" stroke-dasharray="3 3" />
+          <rect id="cot-delta-hi" x="0" y="${padT}" width="${stepX.toFixed(1)}" height="${plotH}" fill="rgba(148,163,184,0.10)" style="display:none;" />
+          ${barsSvg}
+          ${smaSvg}
+          <text x="${(W - padR + 4).toFixed(1)}" y="${(padT + 4).toFixed(1)}" fill="var(--text-muted)" font-size="8.5" font-family="var(--font-mono)">+${Math.round(absMax)}K</text>
+          <text x="${(W - padR + 4).toFixed(1)}" y="${(yZero + 3).toFixed(1)}" fill="var(--text-muted)" font-size="8.5" font-family="var(--font-mono)">0</text>
+          <text x="${(W - padR + 4).toFixed(1)}" y="${(H - padB).toFixed(1)}" fill="var(--text-muted)" font-size="8.5" font-family="var(--font-mono)">-${Math.round(absMax)}K</text>
+          ${hitRects}
+        </svg>
+      </div>
+      <div class="pulse-curve-foot mono">
+        <span>${escHtml(rows[0].d)}</span>
+        <span>${escHtml(rows[Math.floor(n / 2)].d)}</span>
+        <span>${escHtml(rows[n - 1].d)}</span>
+      </div>
+      <div class="cot-delta-summary mono">
+        <span>4W-Flow Hedgefonds: <strong style="color:${colS(sum4Lev)};">${fmtS(sum4Lev)}</strong></span>
+        <span>4W-Flow Asset Mgr: <strong style="color:${colS(sum4Am)};">${fmtS(sum4Am)}</strong></span>
+      </div>
+    `;
+
+    host.querySelectorAll("[data-cotdmode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        window._cotPulseDeltaMode = btn.dataset.cotdmode || "both";
+        renderCotDeltaWidget();
+      });
+    });
+    host.querySelectorAll("[data-cotdwin]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        window._cotPulseDeltaWin = Number(btn.dataset.cotdwin) || 16;
+        renderCotDeltaWidget();
+      });
+    });
+
+    const svgEl = document.getElementById("cot-delta-svg");
+    const tipEl = document.getElementById("cot-delta-tip");
+    const hiEl = document.getElementById("cot-delta-hi");
+    if (svgEl && tipEl && hiEl) {
+      svgEl.addEventListener("mousemove", (e) => {
+        const hit = e.target.closest(".cot-delta-hit");
+        if (!hit) return;
+        const idx = Number(hit.dataset.idx);
+        const r = rows[idx];
+        if (!r) return;
+        hiEl.setAttribute("x", (padL + idx * stepX).toFixed(1));
+        hiEl.style.display = "block";
+        const lsLev = r.dLevL !== null ? ` <span style="color:#94a3b8;">(L ${fmtS(r.dLevL)} / S ${fmtS(r.dLevS)})</span>` : "";
+        const lsAm = r.dAmL !== null ? ` <span style="color:#94a3b8;">(L ${fmtS(r.dAmL)} / S ${fmtS(r.dAmS)})</span>` : "";
+        const comb = r.dLev + r.dAm;
+        tipEl.innerHTML = `
+          <div style="font-weight:700; color:#f8fafc; margin-bottom:2px;">Woche ${escHtml(r.date)}</div>
+          <div><span style="color:#f59e0b;">Hedgef.:</span> <strong style="color:${colS(r.dLev)};">${fmtS(r.dLev)}</strong>${lsLev}</div>
+          <div><span style="color:#60a5fa;">Asset Mgr:</span> <strong style="color:${colS(r.dAm)};">${fmtS(r.dAm)}</strong>${lsAm}</div>
+          <div style="margin-top:2px; padding-top:2px; border-top:1px solid rgba(148,163,184,0.2);">Gesamt-Flow: <strong style="color:${colS(comb)};">${fmtS(comb)}</strong></div>
+        `;
+        tipEl.style.display = "block";
+        const rect = svgEl.getBoundingClientRect();
+        if ((e.clientX - rect.left) > rect.width * 0.5) {
+          tipEl.style.left = "6px";
+          tipEl.style.right = "auto";
+        } else {
+          tipEl.style.left = "auto";
+          tipEl.style.right = "44px";
+        }
+      });
+      svgEl.addEventListener("mouseleave", () => {
+        tipEl.style.display = "none";
+        hiEl.style.display = "none";
+      });
+    }
+  };
+
   document.getElementById("cot-box").innerHTML = `
     <div class="sub-box-top">
       <strong style="color:var(--text); font-size:12.5px;">CFTC COT-Report · EUR Futures (CME)</strong>
@@ -1186,7 +1419,7 @@ function renderMarketPulse() {
       <div>
         <div class="prob-label-row" style="font-size:11.5px; margin-bottom:3px;">
           <span>Hedgefonds (Leveraged Funds)</span>
-          <strong class="mono" style="color:${levNet >= 0 ? 'var(--strong)' : 'var(--weak)'};">Netto ${fmtK(levNet)} (${levLongPct}% Long)</strong>
+          <strong class="mono" style="color:${levNet >= 0 ? 'var(--strong)' : 'var(--weak)'};">Netto ${fmtK(levNet)} (${levLongPct}% Long)${latestD ? wowChip(latestD.dLev) : ""}</strong>
         </div>
         <div class="cot-split-track">
           <div class="cot-long-fill" style="width:${levLongPct}%;"></div>
@@ -1196,7 +1429,7 @@ function renderMarketPulse() {
       <div>
         <div class="prob-label-row" style="font-size:11.5px; margin-bottom:3px;">
           <span>Asset Manager (Institutionelle)</span>
-          <strong class="mono" style="color:${assetNet >= 0 ? 'var(--strong)' : 'var(--weak)'};">Netto ${fmtK(assetNet)} (${assetLongPct}% Long)</strong>
+          <strong class="mono" style="color:${assetNet >= 0 ? 'var(--strong)' : 'var(--weak)'};">Netto ${fmtK(assetNet)} (${assetLongPct}% Long)${latestD ? wowChip(latestD.dAm) : ""}</strong>
         </div>
         <div class="cot-split-track">
           <div class="cot-long-fill" style="width:${assetLongPct}%;"></div>
@@ -1205,8 +1438,10 @@ function renderMarketPulse() {
       </div>
     </div>
     ${buildCotCurveSvg(cot.history)}
+    <div id="cot-delta-widget" class="cot-delta-wrap"></div>
   `;
 
+  renderCotDeltaWidget();
   renderCotLegacyPanel();
 }
 
