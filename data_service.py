@@ -497,6 +497,199 @@ def fetch_myfxbook_calendar_actuals() -> list[dict[str, Any]]:
     return out
 
 
+FED_MONETARY_RSS_URL = "https://www.federalreserve.gov/feeds/press_monetary.xml"
+
+
+def _parse_fed_rate_fraction(raw: str) -> float | None:
+    """Parses Fed statement rate text like '4', '4-1/4', '3-3/4', '4-1/2', or '4.25' into float."""
+    s = (raw or "").strip().replace("–", "-").replace("—", "-")
+    if not s:
+        return None
+    m = re.match(r"^(\d+)(?:[-\s]+(\d+)/(\d+))?$", s)
+    if m:
+        whole = float(m.group(1))
+        if m.group(2) and m.group(3) and float(m.group(3)) != 0:
+            whole += float(m.group(2)) / float(m.group(3))
+        return round(whole, 3)
+    try:
+        return round(float(s.replace("%", "")), 3)
+    except Exception:
+        return None
+
+
+def fetch_federalreserve_fomc_official() -> dict[str, Any] | None:
+    """Fetches the latest official FOMC Statement & Projections directly from federalreserve.gov."""
+    xml_text = http_get_text(FED_MONETARY_RSS_URL, timeout=10)
+    root = ET.fromstring(xml_text)
+
+    stmt_item = None
+    proj_url = ""
+    for item in root.iter():
+        if not item.tag.endswith("item"):
+            continue
+        title = html.unescape((item.findtext("title") or "").strip())
+        link = (item.findtext("link") or "").strip()
+        pub = (item.findtext("pubDate") or "").strip()
+        low_t = title.lower()
+        if not stmt_item and "issues fomc statement" in low_t and link:
+            stmt_item = {"title": title, "link": link, "pubDate": pub}
+        elif not proj_url and "economic projections" in low_t and link:
+            proj_url = link
+        if stmt_item and proj_url:
+            break
+
+    if not stmt_item:
+        return None
+
+    try:
+        dt_pub = parsedate_to_datetime(stmt_item["pubDate"])
+        if dt_pub.tzinfo is None:
+            dt_pub = dt_pub.replace(tzinfo=timezone.utc)
+        dt_utc = dt_pub.astimezone(timezone.utc)
+    except Exception:
+        dt_utc = datetime.now(timezone.utc)
+
+    page_html = http_get_text(stmt_item["link"], timeout=10)
+    m_art = re.search(r'<div[^>]+id="article"[^>]*>(.*?)<div[^>]+class="lastUpdate"', page_html, re.S | re.I)
+    body_html = m_art.group(1) if m_art else page_html
+
+    paras: list[str] = []
+    for p_raw in re.findall(r"<p[^>]*>(.*?)</p>", body_html, re.S | re.I):
+        clean = html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", p_raw))).strip()
+        if clean and not clean.lower().startswith("for media inquiries") and not clean.lower().startswith("implementation note"):
+            paras.append(clean)
+
+    full_text = " ".join(paras)
+    low_full = full_text.lower()
+
+    # Extract target range: e.g. "to 4 to 4-1/4 percent" or "at 3-3/4 to 4 percent"
+    target_low: float | None = None
+    target_high: float | None = None
+    m_rng = re.search(
+        r"target range for the federal funds rate[^.]{0,90}?\b(?:to|at)\s+(\d+(?:-\d/\d)?)\s+to\s+(\d+(?:-\d/\d)?)\s+percent",
+        low_full,
+    )
+    if m_rng:
+        target_low = _parse_fed_rate_fraction(m_rng.group(1))
+        target_high = _parse_fed_rate_fraction(m_rng.group(2))
+
+    # Extract policy action & step size
+    action = "maintain"
+    step_bps = 0
+    if re.search(r"decided to (?:raise|increase)\s+the target range", low_full):
+        action = "raise"
+    elif re.search(r"decided to (?:lower|reduce|cut)\s+the target range", low_full):
+        action = "lower"
+
+    m_step = re.search(r"by\s+(\d/\d|\d+(?:\.\d+)?)\s+percentage point", low_full)
+    if m_step:
+        st_v = m_step.group(1)
+        if "/" in st_v:
+            a_s, b_s = st_v.split("/", 1)
+            step_bps = int(round((float(a_s) / float(b_s)) * 100))
+        else:
+            step_bps = int(round(float(st_v) * 100))
+    elif action in ("raise", "lower"):
+        step_bps = 25
+
+    if action == "raise":
+        action_label = f"+{step_bps} bps Zinsanhebung"
+    elif action == "lower":
+        action_label = f"−{step_bps} bps Zinssenkung"
+    else:
+        action_label = "Zinspause (Hold)"
+
+    # Extract vote split (e.g. "by a 12-0 vote")
+    m_vote = re.search(r"(\d+\s*[-–]\s*\d+)\s+vote", low_full)
+    vote_str = m_vote.group(1).replace(" ", "") if m_vote else ""
+
+    # Determine hawkish / dovish tone and EUR/USD impact
+    hawk_hits = sum(
+        1 for kw in (
+            "inflation remains elevated",
+            "inflation remains somewhat elevated",
+            "strong pace",
+            "solid pace",
+            "deliver price stability",
+            "attentive to inflation risks",
+            "additional firming",
+        )
+        if kw in low_full
+    )
+    dove_hits = sum(
+        1 for kw in (
+            "downside risks to employment",
+            "labor market has cooled",
+            "unemployment rate has moved up",
+            "inflation has eased",
+            "moving sustainably toward 2 percent",
+            "further easing",
+        )
+        if kw in low_full
+    )
+
+    if action == "raise" or (action == "maintain" and hawk_hits > dove_hits):
+        tone = "Hawkish Fed"
+        eur_dir = "BEAR"
+        eur_label = "EUR/USD ↓"
+    elif action == "lower" or (action == "maintain" and dove_hits > hawk_hits):
+        tone = "Dovish Fed"
+        eur_dir = "BULL"
+        eur_label = "EUR/USD ↑"
+    else:
+        tone = "Neutral / Hold"
+        eur_dir = "NEUTRAL"
+        eur_label = "Neutral →"
+
+    decision_para = next((p for p in paras if "target range for the federal funds rate" in p.lower()), "")
+    macro_paras = [
+        p for p in paras
+        if any(k in p.lower() for k in ("inflation", "economic activity", "labor market", "job gains"))
+        and p != decision_para
+    ]
+    summary_raw = " ".join(macro_paras[:2]) or decision_para
+    if len(summary_raw) > 440:
+        cut = summary_raw[:440]
+        last_dot = cut.rfind(".")
+        summary_text = cut[: last_dot + 1] if last_dot > 180 else (cut.rsplit(" ", 1)[0] + "…")
+    else:
+        summary_text = summary_raw
+
+    date_iso = dt_utc.strftime("%Y-%m-%d")
+    date_de = dt_utc.strftime("%d.%m.%Y")
+    cet_dt = dt_utc + timedelta(hours=1)
+    range_txt = f"{target_low:.2f}–{target_high:.2f}%" if (target_low is not None and target_high is not None) else ""
+    mid_rate = round((target_low + target_high) / 2.0, 3) if (target_low is not None and target_high is not None) else None
+
+    # Only attach projections URL if from the same FOMC date
+    if proj_url and date_iso.replace("-", "") not in proj_url:
+        proj_url = ""
+
+    return {
+        "source": "federalreserve.gov",
+        "dateIso": date_iso,
+        "dateLabel": date_de,
+        "timeMez": cet_dt.strftime("%H:%M MEZ"),
+        "utcHour": dt_utc.hour,
+        "action": action,
+        "stepBps": step_bps,
+        "actionLabel": action_label,
+        "targetLow": target_low,
+        "targetHigh": target_high,
+        "midRate": mid_rate,
+        "rangeText": range_txt,
+        "vote": vote_str,
+        "tone": tone,
+        "eurUsdDir": eur_dir,
+        "eurUsdLabel": eur_label,
+        "decisionText": decision_para[:320],
+        "summaryText": summary_text,
+        "statementUrl": stmt_item["link"],
+        "projectionsUrl": proj_url,
+        "calendarUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+    }
+
+
 def _cal_unit_compatible(ff_ref: str, cand_act: str, allow_challenger: bool = False) -> bool:
     """Prevents index-level releases (e.g. CPI Index 104.15) from matching percentage releases (e.g. CPI YoY 3.8%)."""
     ref = (ff_ref or "").strip()
@@ -823,6 +1016,8 @@ def enrich_past_speech_events(
         if ccy not in ("EUR", "USD"):
             continue
         if not _SPEECH_EVENT_RE.search(title):
+            continue
+        if isinstance(ev.get("speechEval"), dict) and ev["speechEval"].get("source") == "federalreserve.gov":
             continue
         act = str(ev.get("actual") or "").strip()
         if act and act not in ("", "—", "Offen", "Vergangen"):
@@ -4417,6 +4612,7 @@ def fetch_all_live() -> dict[str, Any]:
 
     tasks = {
         "forexfactory": lambda: fetch_forexfactory_calendar(),
+        "fed_fomc_official": lambda: fetch_federalreserve_fomc_official(),
         "tv_actuals": lambda: fetch_tradingview_calendar_actuals(),
         "fxs_actuals": lambda: fetch_fxstreet_calendar_actuals(),
         "myfxbook_actuals": lambda: fetch_myfxbook_calendar_actuals(),
@@ -4494,12 +4690,31 @@ def fetch_all_live() -> dict[str, Any]:
         if isinstance(prev_ev.get("speechEval"), dict):
             preserved_speech_evals[p_key] = prev_ev["speechEval"]
 
-    # Merge ForexFactory Calendar and enrich with live published Actuals from TradingView, FXStreet & Myfxbook
+    # Official federalreserve.gov FOMC primary source (Statement, Target Range, Vote & Projections)
+    fed_off = results.get("fed_fomc_official")
+    fed_primary_actuals: list[dict[str, Any]] = []
+    if isinstance(fed_off, dict):
+        data["fomcOfficial"] = fed_off
+        if fed_off.get("targetHigh") is not None and fed_off.get("dateIso"):
+            fed_primary_actuals.append({
+                "ccy": "USD",
+                "title": "United States Federal Funds Rate",
+                "norm": "federal funds rate",
+                "utcDate": fed_off["dateIso"],
+                "utcHour": int(fed_off.get("utcHour") or 19),
+                "dtUtc": datetime.now(timezone.utc),
+                "actual": f"{float(fed_off['targetHigh']):.2f}%",
+                "forecast": "—",
+                "previous": "—",
+            })
+
+    # Merge ForexFactory Calendar and enrich with live published Actuals (federalreserve.gov first, then TV/FXS/Mfx)
     if "forexfactory" in results:
         data["calendar"] = results["forexfactory"]
     if data.get("calendar"):
         combined_actuals = (
-            (results.get("tv_actuals") or [])
+            fed_primary_actuals
+            + (results.get("tv_actuals") or [])
             + (results.get("fxs_actuals") or [])
             + (results.get("myfxbook_actuals") or [])
         )
@@ -4508,6 +4723,21 @@ def fetch_all_live() -> dict[str, Any]:
             combined_actuals,
             preserved_actuals=preserved_actuals,
         )
+        # Directly attach official federalreserve.gov FOMC Statement evaluation to the matching calendar row
+        if isinstance(fed_off, dict) and fed_off.get("dateIso"):
+            for ev in data["calendar"]:
+                if (ev.get("ccy") or "").upper() == "USD" and "fomc statement" in (ev.get("title") or "").lower():
+                    if (ev.get("sortKey") or "")[:10] == fed_off["dateIso"]:
+                        vote_part = f" · Vote {fed_off['vote']}" if fed_off.get("vote") else ""
+                        rng_part = f" ({fed_off['rangeText']})" if fed_off.get("rangeText") else ""
+                        ev["speechEval"] = {
+                            "dir": fed_off.get("eurUsdDir", "NEUTRAL"),
+                            "label": fed_off.get("eurUsdLabel", "Neutral →"),
+                            "tone": f"{fed_off.get('tone', 'FOMC')} · {fed_off.get('actionLabel', '')}{rng_part}{vote_part}".strip(),
+                            "summary": fed_off.get("summaryText") or fed_off.get("decisionText") or "",
+                            "source": "federalreserve.gov",
+                            "url": fed_off.get("statementUrl") or fed_off.get("calendarUrl") or "",
+                        }
 
     # Merge ECB Rates & EUR/USD
     if "ecb_dfr" in results:
@@ -4587,14 +4817,39 @@ def fetch_all_live() -> dict[str, Any]:
         _update_ind(data, "eur_ppi", round(v, 1), round(prev, 1), _fmt_month_de(p))
 
     # Merge FRED US Series
+    fred_taru_date = ""
     if "fred_tarl" in results and "fred_taru" in results:
         low = results["fred_tarl"][-1][1]
         high = results["fred_taru"][-1][1]
+        fred_taru_date = str(results["fred_taru"][-1][0] or "")
         mid = round((low + high) / 2.0, 3)
         data["centralBanks"]["USD"]["targetLow"] = round(low, 2)
         data["centralBanks"]["USD"]["targetHigh"] = round(high, 2)
         data["centralBanks"]["USD"]["midRate"] = mid
-        _update_ind(data, "usd_rate", round(mid, 2), period=results["fred_taru"][-1][0])
+        _update_ind(data, "usd_rate", round(mid, 2), period=fred_taru_date)
+
+    # Prefer official federalreserve.gov FOMC Statement target range immediately on FOMC day (FRED lags by 1 business day)
+    if (
+        isinstance(fed_off, dict)
+        and fed_off.get("targetLow") is not None
+        and fed_off.get("targetHigh") is not None
+        and fed_off.get("dateIso")
+        and (not fred_taru_date or str(fed_off["dateIso"]) >= fred_taru_date)
+    ):
+        o_low = round(float(fed_off["targetLow"]), 2)
+        o_high = round(float(fed_off["targetHigh"]), 2)
+        o_mid = round((o_low + o_high) / 2.0, 3)
+        prev_mid = float(data["centralBanks"]["USD"].get("midRate") or o_mid)
+        data["centralBanks"]["USD"]["targetLow"] = o_low
+        data["centralBanks"]["USD"]["targetHigh"] = o_high
+        data["centralBanks"]["USD"]["midRate"] = o_mid
+        _update_ind(
+            data,
+            "usd_rate",
+            round(o_mid, 2),
+            previous=round(prev_mid, 2) if abs(prev_mid - o_mid) >= 0.01 else None,
+            period=str(fed_off["dateIso"]),
+        )
 
     if "fred_dff" in results:
         data["centralBanks"]["USD"]["effectiveRate"] = round(results["fred_dff"][-1][1], 2)

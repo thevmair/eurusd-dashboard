@@ -224,6 +224,37 @@ function renderHero() {
   renderMeetingSchedule("ecb-schedule", "EUR");
   renderMeetingSchedule("fed-schedule", "USD");
 
+  const fomcBox = document.getElementById("fed-fomc-official");
+  const fo = state.fomcOfficial;
+  if (fomcBox) {
+    if (fo && fo.statementUrl) {
+      const pillCls = fo.eurUsdDir === "BULL" ? "strong" : fo.eurUsdDir === "BEAR" ? "weak" : "neutral";
+      const voteTxt = fo.vote ? ` · Vote ${escHtml(fo.vote)}` : "";
+      const rngTxt = fo.rangeText ? ` → ${escHtml(fo.rangeText)}` : "";
+      const links = [
+        `<a href="${escHtml(fo.statementUrl)}" target="_blank" rel="noopener">FOMC Statement (federalreserve.gov) ↗</a>`
+      ];
+      if (fo.projectionsUrl) {
+        links.push(`<a href="${escHtml(fo.projectionsUrl)}" target="_blank" rel="noopener">Economic Projections / Dot-Plot ↗</a>`);
+      }
+      if (fo.calendarUrl) {
+        links.push(`<a href="${escHtml(fo.calendarUrl)}" target="_blank" rel="noopener">FOMC Kalender ↗</a>`);
+      }
+      fomcBox.innerHTML = `
+        <div class="fomc-official-head">
+          <span class="mono" style="font-size:10.5px; color:var(--text-muted); font-weight:700;">FEDERALRESERVE.GOV · ${escHtml(fo.dateLabel || "")} ${escHtml(fo.timeMez || "")}</span>
+          <span class="status-pill ${pillCls}" style="font-size:10px; padding:2px 7px;">${escHtml(fo.tone || "FOMC")} · ${escHtml(fo.eurUsdLabel || "")}</span>
+        </div>
+        <div class="fomc-official-meta mono">${escHtml(fo.actionLabel || "")}${rngTxt}${voteTxt}</div>
+        <div class="fomc-official-quote">${escHtml(fo.summaryText || fo.decisionText || "")}</div>
+        <div class="fomc-official-links">${links.join("")}</div>
+      `;
+      fomcBox.classList.remove("hidden");
+    } else {
+      fomcBox.classList.add("hidden");
+    }
+  }
+
   const eur = computeCurrency("EUR");
   const usd = computeCurrency("USD");
   const eurCls = classifyCurrency(eur.score100);

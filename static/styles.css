@@ -4840,3 +4840,55 @@ html {
 .news-tape-reopen-btn:hover {
   border-color: var(--weak);
 }
+
+/* Official federalreserve.gov FOMC Statement Box (inside Fed Card) */
+.fomc-official-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--usd);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.fomc-official-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+
+.fomc-official-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.fomc-official-quote {
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin-bottom: 7px;
+}
+
+.fomc-official-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 10.5px;
+}
+
+.fomc-official-links a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.fomc-official-links a:hover {
+  text-decoration: underline;
+}
+
