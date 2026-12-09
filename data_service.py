@@ -2602,6 +2602,8 @@ def _fetch_fred_bundle() -> dict[str, list[tuple[str, float]]]:
         ("fred_dgs10", "DGS10", 45),
         ("fred_vix", "VIXCLS", 45),
         ("fred_icsa", "ICSA", 3),
+        ("fred_ic4wsa", "IC4WSA", 12),
+        ("fred_hy_oas", "BAMLH0A0HYM2", 65),
     ]
     out: dict[str, list[tuple[str, float]]] = {}
 
@@ -3786,8 +3788,12 @@ def fetch_fx_desk_bundle() -> dict[str, Any]:
         return {"longPct": avg_long, "shortPct": round(100.0 - avg_long, 1), "brokers": brokers}
 
     def _fetch_fred_csv(series_id: str, tail_n: int) -> list[tuple[str, float]]:
-        url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
-        txt = http_get_text(url, timeout=9)
+        req = urllib.request.Request(
+            f"{FRED_CSV_BASE}{series_id}",
+            headers={"User-Agent": "EURUSD-Macro-Collector/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            txt = resp.read().decode("utf-8", errors="replace")
         pts: list[tuple[str, float]] = []
         for line in txt.splitlines()[1:]:
             if "," not in line:
@@ -5339,13 +5345,22 @@ def fetch_all_live() -> dict[str, Any]:
         )
 
     # Build Institutional FX-Desk Panel (EUR Crosses, BTP/OAT-Bund & Energy, US TIPS & 2s10s, Retail Sentiment & Vola)
+    fx_raw = results.get("fx_desk_raw")
+    if isinstance(fx_raw, dict):
+        if not fx_raw.get("hyOas") and results.get("fred_hy_oas"):
+            fx_raw["hyOas"] = results["fred_hy_oas"]
+        if not fx_raw.get("ic4wsa") and results.get("fred_ic4wsa"):
+            fx_raw["ic4wsa"] = results["fred_ic4wsa"]
+    prev_hy_oas = (data.get("fxDesk") or {}).get("hyOas")
     fx_desk_payload = build_fx_desk_payload(
-        results.get("fx_desk_raw"),
+        fx_raw,
         ohlc_1d=((data.get("candles") or {}).get("timeframes") or {}).get("1D") or [],
         calendar_items=data.get("calendar") or [],
         spot_rate=data.get("meta", {}).get("spotRate"),
     )
     if fx_desk_payload:
+        if not fx_desk_payload.get("hyOas") and prev_hy_oas:
+            fx_desk_payload["hyOas"] = prev_hy_oas
         data["fxDesk"] = fx_desk_payload
 
     # Friendly source summary badges
