@@ -9778,6 +9778,23 @@ if (rpInfoBtn && rpInfoBox) {
   }
 }
 
+// Zins-Trio Info Box Toggle
+const rtInfoBtn = document.getElementById("btn-rt-info");
+const rtInfoBox = document.getElementById("rt-info-box");
+const rtInfoClose = document.getElementById("btn-rt-info-close");
+if (rtInfoBtn && rtInfoBox) {
+  const setRtInfoOpen = (open) => {
+    rtInfoBox.classList.toggle("hidden", !open);
+    rtInfoBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  rtInfoBtn.addEventListener("click", () => {
+    setRtInfoOpen(rtInfoBox.classList.contains("hidden"));
+  });
+  if (rtInfoClose) {
+    rtInfoClose.addEventListener("click", () => setRtInfoOpen(false));
+  }
+}
+
 const rpHistBtn = document.getElementById("btn-rp-history");
 const rpHistBox = document.getElementById("rp-history-box");
 const rpHistClose = document.getElementById("btn-rp-history-close");

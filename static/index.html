@@ -473,7 +473,10 @@
     <section id="rates-trio-panel" class="panel rp-panel" aria-label="Zins-Trio und Divergenz-Check">
       <div class="section-head">
         <div>
-          <h2 class="section-title">Zins-Trio &amp; Bewegungs-Divergenz &middot; SOFR 3M &middot; US02Y&minus;DE02Y &middot; ZQ Fed Funds</h2>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h2 class="section-title">Zins-Trio &amp; Bewegungs-Divergenz &middot; SOFR 3M &middot; US02Y&minus;DE02Y &middot; ZQ Fed Funds</h2>
+            <button type="button" id="btn-rt-info" class="info-icon-btn" aria-expanded="false" aria-controls="rt-info-box" title="Erklärung anzeigen: Wie liest du das Zins-Trio & Divergenzen im EUR/USD-Trading?">i</button>
+          </div>
           <p class="section-sub">Synchronisierter 3-fach Chart (CME 3M SOFR Futures, 2J US&minus;DE Renditespread &amp; CME 30T Fed Funds Futures) inkl. Bewegungsrichtung &amp; Divergenz-Analyse (Hinweis: Futures-Preise = 100 &minus; Zins, laufen im Gleichschritt invers zum US02Y&minus;DE02Y Spread)</p>
         </div>
         <div class="filter-group" id="rt-win-controls">
@@ -481,6 +484,43 @@
           <button type="button" class="btn btn-xs rt-win-btn" data-rtwin="20">20T</button>
           <button type="button" class="btn btn-xs btn-active rt-win-btn" data-rtwin="60">60T</button>
           <button type="button" class="btn btn-xs rt-win-btn" data-rtwin="90">90T</button>
+        </div>
+      </div>
+
+      <!-- Aufklappbare Info-Box (über Klick auf das "i") -->
+      <div id="rt-info-box" class="stfv-info-box hidden" role="region" aria-label="Erklärung zum Zins-Trio und zur Bewegungs-Divergenz">
+        <div class="stfv-info-head">
+          <strong>Wie liest du das Zins-Trio (SOFR 3M · US02Y&minus;DE02Y · ZQ) im EUR/USD-Trading?</strong>
+          <button type="button" id="btn-rt-info-close" class="btn btn-xs">Schließen ✕</button>
+        </div>
+        <div class="stfv-info-grid">
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">1. Was zeigen die 3 Kurven?</div>
+            <ul>
+              <li><strong>SOFR 3M Futures:</strong> Eingepreister US-Geldmarktzins über die nächsten Monate (institutioneller Taktgeber).</li>
+              <li><strong>ZQ Fed Funds Futures:</strong> Kurzfristige Leitzins-Erwartung für die unmittelbar nächsten FOMC-Meetings.</li>
+              <li><strong>US02Y &minus; DE02Y Spread:</strong> 2-Jahres-Zinsvorsprung USA vs. Deutschland — der stärkste fundamentale EUR/USD-Treiber.</li>
+            </ul>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">2. Wichtig: Preis-Logik (100 &minus; Zins)</div>
+            <ul>
+              <li><strong>SOFR &amp; ZQ fallen</strong> = US-Zinsen steigen (Hawkish) → <strong style="color:var(--weak);">EUR/USD ↓</strong>. <strong>SOFR &amp; ZQ steigen</strong> = US-Zinsen fallen (Dovish) → <strong style="color:var(--strong);">EUR/USD ↑</strong>.</li>
+              <li><strong>US02Y &minus; DE02Y steigt</strong> = größerer US-Zinsvorteil → <strong style="color:var(--weak);">EUR/USD ↓</strong>. Im sauberen Gleichlauf bewegen sich Futures &amp; Spread also <strong>spiegelbildlich</strong>.</li>
+            </ul>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">3. Gleichlauf vs. Divergenz &amp; Bein-Zerlegung</div>
+            <ul>
+              <li><strong>Gleichlauf:</strong> Alle 3 ziehen in dieselbe Richtung → höchste Überzeugung für Trendfolge-Setups.</li>
+              <li><strong>DE02Y-Treiber (Euro-Bein):</strong> Spread weitet sich aus, während SOFR/ZQ ruhig bleiben → meist taucht nur <strong>DE02Y</strong> ab (EZB-Dovishness / EU-Schwäche).</li>
+              <li><strong>US-Kurven-Divergenz:</strong> US02Y läuft gegen SOFR/ZQ → oft frühes Warnsignal für einen <strong>Regimewechsel</strong>.</li>
+            </ul>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">4. Konkrete Nutzung im Setup</div>
+            <p>Nutze die Zeitfenster (<strong>20T / 60T / 90T</strong>) und die <strong>5T-&Delta;-Zerlegung</strong> als Filter: Bei <strong>klarem Gleichlauf</strong> Trend-Pullbacks in Zinsrichtung handeln; bei <strong>frischer Divergenz</strong> keine Ausbrüche mehr jagen, Gewinne enger sichern und auf Liquidity-Sweeps / Reversals achten.</p>
+          </div>
         </div>
       </div>
 
