@@ -8491,6 +8491,20 @@ function fireDeskAlert(title, body, tag = "", opts = {}) {
   const cfg = _loadDeskAlertCfg();
   if (cfg.sound) playAlertChime();
   showDeskAlertToast(title, body);
+  if (window.__EURUSD_DESKTOP_APP__) {
+    fetch("/api/desktop-notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title,
+        body,
+        tag: tag || "",
+        dir: (opts && opts.dir) || "neut",
+        sticky: !!cfg.sticky
+      })
+    }).catch(() => {});
+    return;
+  }
   if (typeof Notification !== "undefined" && Notification.permission === "granted") {
     try {
       const iconUrl = opts && opts.dir ? _makePopupIconDataUrl(opts.dir) : undefined;
@@ -8956,13 +8970,18 @@ async function pollPendingEventResults() {
   });
   if (!hasDueWatched) return;
   try {
-    const isLocal = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname || "");
-    const url = isLocal ? `/api/data?refresh=1&t=${Date.now()}` : `./data.json?t=${Date.now()}`;
+    const isLocal = Boolean(window.__EURUSD_DESKTOP_APP__) || /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname || "");
+    const url = isLocal ? `/api/calendar-live?t=${Date.now()}` : `./data.json?t=${Date.now()}`;
     const r = await fetch(url, { cache: "no-store" });
     if (!r.ok) return;
     const fresh = await r.json();
     if (fresh && Array.isArray(fresh.calendar) && fresh.calendar.length) {
       state.calendar = fresh.calendar;
+      if (fresh.fomcOfficial) state.fomcOfficial = fresh.fomcOfficial;
+      if (fresh.centralBanks && fresh.centralBanks.USD && state.centralBanks) {
+        state.centralBanks.USD = fresh.centralBanks.USD;
+        renderHero();
+      }
       renderCalendar();
       renderBestOfBriefing();
       renderDeskEventSelector();
@@ -9120,6 +9139,12 @@ function initDeskAlerts() {
 
   const syncPermBtn = () => {
     if (!btnPerm) return;
+    if (window.__EURUSD_DESKTOP_APP__) {
+      btnPerm.textContent = "✓ Windows-App Alerts aktiv";
+      btnPerm.classList.add("btn-active");
+      btnPerm.disabled = true;
+      return;
+    }
     if (typeof Notification === "undefined") {
       btnPerm.textContent = "Windows-Alerts n/v";
       btnPerm.disabled = true;
@@ -9306,7 +9331,7 @@ function initDeskAlerts() {
   checkDeskAlerts(null, true);
   setInterval(() => checkDeskAlerts(null, false), 15000);
   setInterval(() => pollLiveSpotForAlerts(), 30000);
-  setInterval(() => pollPendingEventResults(), 30000);
+  setInterval(() => pollPendingEventResults(), window.__EURUSD_DESKTOP_APP__ ? 10000 : 30000);
 }
 
 function renderAll() {

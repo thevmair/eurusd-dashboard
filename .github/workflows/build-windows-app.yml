@@ -1,0 +1,97 @@
+name: Build Windows Desktop App (.exe)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktop_app.py"
+      - "build_icon.py"
+      - "requirements-desktop.txt"
+      - "data_service.py"
+      - "static/**"
+      - ".github/workflows/build-windows-app.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-windows-app
+  cancel-in-progress: true
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Windows desktop build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-desktop.txt
+
+      - name: Generate Windows .ico & notification icons
+        run: python build_icon.py
+
+      - name: Build EURUSD-Dashboard.exe with PyInstaller
+        run: |
+          pyinstaller `
+            --noconfirm `
+            --clean `
+            --onefile `
+            --windowed `
+            --name "EURUSD-Dashboard" `
+            --icon "assets/app-icon.ico" `
+            --add-data "static;static" `
+            --add-data "assets;assets" `
+            --add-data "data.json;." `
+            --hidden-import "webview" `
+            --hidden-import "pystray" `
+            --hidden-import "winotify" `
+            --hidden-import "PIL" `
+            desktop_app.py
+
+      - name: Verify executable exists
+        shell: pwsh
+        run: |
+          $exe = Get-Item "dist/EURUSD-Dashboard.exe"
+          Write-Host "Built $($exe.Name) ($([math]::Round($exe.Length / 1MB, 2)) MB)"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EURUSD-Dashboard-Windows
+          path: dist/EURUSD-Dashboard.exe
+          retention-days: 30
+
+      - name: Publish / update rolling GitHub Release (latest-windows)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "latest-windows"
+          $notes = @(
+            "**EUR/USD Pro Trading-Cockpit — Standalone Windows App (.exe)**",
+            "",
+            "- Eigenstaendiges Windows-Fenster (Edge WebView2, keine Python-Installation noetig)",
+            "- **Echtzeit-News-Popups alle 10 Sek.** rund um NFP / CPI / FOMC / EZB direkt von federalreserve.gov, FXStreet, Myfxbook & TradingView (ohne GitHub-Actions-Verzoegerung)",
+            "- **Native Windows 10/11 Desktop-Popups** mit farbigem EUR/USD-Pfeil (Gruen Bullish / Rot Bearish)",
+            "- **Breaking-News Tape-Banner** (TIME | EVENT | PREVIOUS | CONSENSUS | ACTUAL | EUR/USD IMPACT)",
+            "- **Windows System-Tray** neben der Uhr (laeuft beim Schliessen im Hintergrund weiter) + **1-Klick-Autostart mit Windows**",
+            "",
+            "**Hinweis beim ersten Start:** Falls Windows SmartScreen bei einer nicht signierten eigenen .exe nachfragt -> Weitere Informationen -> Trotzdem ausfuehren."
+          ) -join "`n"
+
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag "dist/EURUSD-Dashboard.exe" --title "EUR/USD Pro Trading-Cockpit (Windows App)" --notes $notes
+          } else {
+            gh release upload $tag "dist/EURUSD-Dashboard.exe" --clobber
+            gh release edit $tag --notes $notes
+          }
