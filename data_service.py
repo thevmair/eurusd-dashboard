@@ -2750,12 +2750,14 @@ def build_rates_trio_payload(
                 "d": _fmt_day_de(iso),
                 "sofr3m": round(m_sr3[iso], 4),
                 "spread2y": round(m_u2[iso] - m_d2[iso], 3),
+                "us2y": round(m_u2[iso], 3),
+                "de2y": round(m_d2[iso], 3),
                 "zq": round(m_zq[iso], 4),
             })
     if len(series) < 10:
         return None
 
-    def _stats(key: str, invert_for_eurusd: bool) -> dict[str, Any]:
+    def _stats(key: str, invert_for_eurusd: bool, is_futures: bool = False) -> dict[str, Any]:
         vals = [float(r[key]) for r in series]
         now_v = vals[-1]
         v1 = vals[-2] if len(vals) >= 2 else now_v
@@ -2773,7 +2775,7 @@ def build_rates_trio_payload(
         pos20 = round(((now_v - lo20) / (hi20 - lo20)) * 100) if (hi20 - lo20) > 1e-6 else 50
         return {
             "now": now_v,
-            "impliedRate": round(100.0 - now_v, 2) if not invert_for_eurusd else None,
+            "impliedRate": round(100.0 - now_v, 2) if is_futures else None,
             "d1Bps": d1_bps,
             "d5Bps": d5_bps,
             "d20Bps": d20_bps,
@@ -2784,9 +2786,66 @@ def build_rates_trio_payload(
             "pos20Pct": pos20,
         }
 
-    st_sofr = _stats("sofr3m", invert_for_eurusd=False)
-    st_sp = _stats("spread2y", invert_for_eurusd=True)
-    st_zq = _stats("zq", invert_for_eurusd=False)
+    st_sofr = _stats("sofr3m", invert_for_eurusd=False, is_futures=True)
+    st_sp = _stats("spread2y", invert_for_eurusd=True, is_futures=False)
+    st_zq = _stats("zq", invert_for_eurusd=False, is_futures=True)
+    st_us2y = _stats("us2y", invert_for_eurusd=True, is_futures=False)
+    st_de2y = _stats("de2y", invert_for_eurusd=False, is_futures=False)
+
+    # 5T Spread Decomposition: US02Y vs DE02Y attribution
+    d5_us = st_us2y["d5Bps"]
+    d5_de = st_de2y["d5Bps"]
+    d5_sp = st_sp["d5Bps"]
+    us_contrib_5d = d5_us
+    de_contrib_5d = round(-d5_de, 1)  # falling DE02Y widens US02Y-DE02Y
+    if abs(d5_sp) >= 2.0:
+        dir_sgn = 1.0 if d5_sp > 0 else -1.0
+        us_push = max(0.0, us_contrib_5d * dir_sgn)
+        de_push = max(0.0, de_contrib_5d * dir_sgn)
+        tot_push = us_push + de_push
+        if tot_push > 0.1:
+            us_share = int(round((us_push / tot_push) * 100))
+            de_share = 100 - us_share
+        else:
+            us_share, de_share = 50, 50
+        if us_share >= 65:
+            sp_driver = "US_DRIVEN"
+            sp_driver_label = f"US02Y-getrieben ({us_share}%)"
+            sp_driver_short = "US02Y-Treiber"
+        elif de_share >= 65:
+            sp_driver = "DE_DRIVEN"
+            sp_driver_label = f"DE02Y / EZB-getrieben ({de_share}%)"
+            sp_driver_short = "DE02Y-Treiber"
+        else:
+            sp_driver = "DUAL"
+            sp_driver_label = f"Doppel-Impuls (US {us_share}% · DE {de_share}%)"
+            sp_driver_short = "Doppel-Impuls"
+    else:
+        us_share, de_share = 50, 50
+        if abs(d5_us) >= 4.0 and abs(d5_de) >= 4.0 and (d5_us * d5_de > 0):
+            sp_driver = "PARALLEL"
+            sp_driver_label = "Parallel-Bewegung (US & DE gleichgerichtet)"
+            sp_driver_short = "Parallel"
+        else:
+            sp_driver = "FLAT"
+            sp_driver_label = "Seitwärts (kaum 5T-Spread-Impuls)"
+            sp_driver_short = "Seitwärts"
+
+    spread_decomp = {
+        "us2yNow": st_us2y["now"],
+        "de2yNow": st_de2y["now"],
+        "us2yD1Bps": st_us2y["d1Bps"],
+        "de2yD1Bps": st_de2y["d1Bps"],
+        "us2yD5Bps": d5_us,
+        "de2yD5Bps": d5_de,
+        "us2yD20Bps": st_us2y["d20Bps"],
+        "de2yD20Bps": st_de2y["d20Bps"],
+        "usSharePct": us_share,
+        "deSharePct": de_share,
+        "driver": sp_driver,
+        "driverLabel": sp_driver_label,
+        "driverShort": sp_driver_short,
+    }
 
     w_len = min(20, len(series))
     w_sofr = [r["sofr3m"] for r in series[-w_len:]]
@@ -2795,7 +2854,7 @@ def build_rates_trio_payload(
     corr_sofr_zq = _pearson_corr(w_sofr, w_zq)
     corr_zq_sp = _pearson_corr(w_zq, w_sp)
 
-    # Detect concrete movement differences / divergences across the 3 charts
+    # Detect concrete movement differences / divergences across the 3 charts + US02Y/DE02Y legs
     divergences: list[str] = []
     us_curve_div = (
         (st_sofr["eurUsdSig5d"] == "BULL" and st_zq["eurUsdSig5d"] == "BEAR")
@@ -2808,20 +2867,39 @@ def build_rates_trio_payload(
         or (st_sofr["eurUsdSig5d"] == "BULL" and st_sp["eurUsdSig5d"] == "BEAR")
         or (st_sofr["eurUsdSig5d"] == "BEAR" and st_sp["eurUsdSig5d"] == "BULL")
     )
+    # Check directly whether US02Y itself runs against ZQ (remember: ZQ rising = dovish, US02Y rising = hawkish)
+    us2y_vs_zq_div = (
+        (st_zq["d5Bps"] > 2.5 and d5_us > 2.5)
+        or (st_zq["d5Bps"] < -2.5 and d5_us < -2.5)
+    )
     # Structural SMT check: ZQ near 20d low/high while US02Y-DE02Y is NOT at the inverse extreme
     inv_sp_pos = 100 - st_sp["pos20Pct"]
     smt_struct_gap = abs(st_zq["pos20Pct"] - inv_sp_pos)
     smt_struct_div = smt_struct_gap >= 30
 
     if spread_div_5d:
-        if st_sp["eurUsdSig5d"] == "BEAR" and (st_zq["eurUsdSig5d"] == "BULL" or st_sofr["eurUsdSig5d"] == "BULL"):
+        if de_share >= 60 and not us2y_vs_zq_div:
+            if st_sp["eurUsdSig5d"] == "BEAR":
+                divergences.append(
+                    f"DE02Y-Treiber ({de_share}% Anteil, 5T): US-Futures steigen (ZQ {st_zq['d5Bps']:+.1f} bp) & US02Y ({d5_us:+.1f} bp) läuft mit, aber DE02Y taucht um {d5_de:+.1f} bp ab → echte EZB-/Euro-Schwäche weitet den Spread ({d5_sp:+.1f} bp) aus."
+                )
+            else:
+                divergences.append(
+                    f"DE02Y-Treiber ({de_share}% Anteil, 5T): US-Futures fallen (ZQ {st_zq['d5Bps']:+.1f} bp) & US02Y ({d5_us:+.1f} bp) läuft mit, aber DE02Y zieht um {d5_de:+.1f} bp stärker an → EZB-Stütze engt den Spread ({d5_sp:+.1f} bp) ein."
+                )
+        elif us2y_vs_zq_div and us_share >= 60:
             divergences.append(
-                f"Transatlantische Divergenz (5T): US-Futures steigen (dovisher), aber US02Y−DE02Y weitet sich trotzdem um {st_sp['d5Bps']:+.1f} bps aus → deutsche 2Y-Renditen fallen schneller (EZB-Schwäche bremst EUR)."
+                f"US-Kurven-Divergenz (US02Y vs. Futures, {us_share}% US-Anteil): US02Y ({d5_us:+.1f} bp) läuft gegen {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp), während DE02Y ({d5_de:+.1f} bp) kaum treibt → Verformung in der US-Kurve (2J vs. 12M), kein reines EZB-Abtauchen."
             )
         else:
             divergences.append(
-                f"Transatlantische Divergenz (5T): US-Futures fallen (Fed hawkisher), aber US02Y−DE02Y engt sich um {st_sp['d5Bps']:+.1f} bps ein → DE02Y steigt stärker als US02Y (EUR-Stütze durch EZB)."
+                f"Transatlantische Divergenz (5T): Spread {d5_sp:+.1f} bp (Zerlegung: US02Y {d5_us:+.1f} bp / DE02Y {d5_de:+.1f} bp → {sp_driver_label}) läuft gegen US-Futures ({trio_raw['zqLabel']} {st_zq['d5Bps']:+.1f} bp)."
             )
+    elif us2y_vs_zq_div:
+        divergences.append(
+            f"US-Kurven-Spannung (5T): US02Y ({d5_us:+.1f} bp) und {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp) preisen den US-Zinspfad gegensätzlich ein (DE02Y: {d5_de:+.1f} bp → {sp_driver_label})."
+        )
+
     if us_curve_div:
         divergences.append(
             f"US-Kurven-Unterschied (5T): {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bps) und {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bps) laufen auseinander — unterschiedliche Einpreisung von Front-End vs. 12M-Fed-Pfad."
@@ -2831,6 +2909,7 @@ def build_rates_trio_payload(
             f"Struktur-Unterschied (20T-Range): {trio_raw['zqLabel']} steht bei {st_zq['pos20Pct']}% seiner 20T-Spanne, während US02Y−DE02Y (invers) bei {inv_sp_pos}% steht (Abstand {smt_struct_gap} Pkt. → potenzielle Zins-SMT-Divergenz)."
         )
 
+    decomp_note = f"Zerlegung 5T: US02Y {d5_us:+.1f} bp · DE02Y {d5_de:+.1f} bp → {sp_driver_label}."
     if divergences:
         has_diff = True
         status = "DIVERGENZ"
@@ -2845,24 +2924,24 @@ def build_rates_trio_payload(
         if bears >= 2:
             status = "SYNC_BEAR"
             status_cls = "weak"
-            headline = "Synchron (Kein Unterschied) · Alle 3 drücken EUR/USD ↓"
+            headline = f"Synchron (Kein Unterschied) · Alle 3 drücken EUR/USD ↓ · {sp_driver_short}"
             detail = (
-                f"Sauberer Gleichlauf: {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bps) & {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bps) fallen (Fed hawkisher), "
-                f"während US02Y−DE02Y spiegelbildlich steigt ({st_sp['d5Bps']:+.1f} bps) → klarer USD-Zinsvorteil."
+                f"Sauberer Gleichlauf: {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bp) & {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp) fallen (Fed hawkisher), "
+                f"US02Y−DE02Y steigt ({d5_sp:+.1f} bp). {decomp_note}"
             )
         elif bulls >= 2:
             status = "SYNC_BULL"
             status_cls = "strong"
-            headline = "Synchron (Kein Unterschied) · Alle 3 stützen EUR/USD ↑"
+            headline = f"Synchron (Kein Unterschied) · Alle 3 stützen EUR/USD ↑ · {sp_driver_short}"
             detail = (
-                f"Sauberer Gleichlauf: {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bps) & {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bps) steigen (Fed dovisher), "
-                f"während US02Y−DE02Y spiegelbildlich fällt ({st_sp['d5Bps']:+.1f} bps) → klarer EUR-Rückenwind."
+                f"Sauberer Gleichlauf: {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bp) & {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp) steigen (Fed dovisher), "
+                f"US02Y−DE02Y fällt ({d5_sp:+.1f} bp). {decomp_note}"
             )
         else:
             status = "SYNC_FLAT"
             status_cls = "neutral"
-            headline = "Synchron / Seitwärts · Kaum 5T-Dynamik"
-            detail = "Alle 3 Zinskurven bewegen sich im Gleichschritt seitwärts — aktuell kein starker Zins-Impuls."
+            headline = f"Synchron / Seitwärts · {sp_driver_short}"
+            detail = f"Alle 3 Zinskurven bewegen sich im Gleichschritt seitwärts — aktuell kein starker Zins-Impuls. {decomp_note}"
 
     return {
         "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
@@ -2879,10 +2958,13 @@ def build_rates_trio_payload(
         "divergences": divergences,
         "corrSofrZq20d": corr_sofr_zq,
         "corrZqSpread20d": corr_zq_sp,
+        "spreadDecomp": spread_decomp,
         "stats": {
             "sofr3m": st_sofr,
             "spread2y": st_sp,
             "zq": st_zq,
+            "us2y": st_us2y,
+            "de2y": st_de2y,
         },
         "series": series,
     }

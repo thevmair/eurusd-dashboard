@@ -5567,6 +5567,7 @@ function renderRatesTrio() {
   const stSofr = rt.stats?.sofr3m || {};
   const stSp = rt.stats?.spread2y || {};
   const stZq = rt.stats?.zq || {};
+  const decomp = rt.spreadDecomp || null;
 
   // 1. Header Status Pill
   if (pillEl) {
@@ -5590,6 +5591,13 @@ function renderRatesTrio() {
     ? (rt.corrZqSpread20d <= -0.55 ? "invers-synchron" : rt.corrZqSpread20d >= -0.2 ? "entkoppelt!" : "mäßig invers")
     : "";
 
+  const driverCls = decomp
+    ? (decomp.driver === "US_DRIVEN" ? "us" : decomp.driver === "DE_DRIVEN" ? "de" : decomp.driver === "DUAL" ? "dual" : "")
+    : "";
+  const driverChipHtml = decomp
+    ? `<span class="rt-corr-chip" title="5T-Zerlegung des US02Y−DE02Y Spreads nach US- und DE-Bein">5T-Treiber: <span class="rt-driver-pill ${driverCls}">${escHtml(decomp.driverLabel || decomp.driverShort || "—")}</span> (US <strong style="color:#fbbf24;">${decomp.us2yD5Bps >= 0 ? "+" : ""}${Number(decomp.us2yD5Bps).toFixed(1)}</strong> · DE <strong style="color:#60a5fa;">${decomp.de2yD5Bps >= 0 ? "+" : ""}${Number(decomp.de2yD5Bps).toFixed(1)}</strong> bp)</span>`
+    : "";
+
   const divList = Array.isArray(rt.divergences) && rt.divergences.length
     ? `<ul class="rt-div-list">${rt.divergences.map(d => `<li>${escHtml(d)}</li>`).join("")}</ul>`
     : `<div class="rt-verdict-detail">${escHtml(rt.detail || "")}</div>`;
@@ -5598,6 +5606,7 @@ function renderRatesTrio() {
     <div class="rt-verdict-top">
       <div class="rt-verdict-head">${rt.hasDifference ? "⚠ " : "✓ "}${escHtml(rt.headline || "")}</div>
       <div class="rt-corr-chips mono">
+        ${driverChipHtml}
         <span class="rt-corr-chip" title="20-Tage-Korrelation zwischen 3M SOFR Futures & ZQ Fed Funds Futures (Normal: stark positiv)">20T-Korr. SOFR/ZQ: <strong>${corrSZ}</strong></span>
         <span class="rt-corr-chip" title="20-Tage-Korrelation zwischen ZQ-Preis und US02Y−DE02Y Spread (Normal: stark negativ, da ZQ = 100 − Zins)">20T-Korr. ZQ/Spread: <strong>${corrZS}</strong>${corrZSNote ? ` (${corrZSNote})` : ""}</span>
       </div>
@@ -5634,6 +5643,19 @@ function renderRatesTrio() {
     return "Futures stabil → Fed-Zinspfad unverändert";
   };
 
+  const decompCardHtml = decomp ? `
+    <div class="rt-decomp-box mono">
+      <div class="rt-decomp-row">
+        <span>Zerlegung 5T: <strong style="color:#fbbf24;">US02Y ${decomp.us2yD5Bps >= 0 ? "+" : ""}${Number(decomp.us2yD5Bps).toFixed(1)} bp</strong> &middot; <strong style="color:#60a5fa;">DE02Y ${decomp.de2yD5Bps >= 0 ? "+" : ""}${Number(decomp.de2yD5Bps).toFixed(1)} bp</strong></span>
+        <span class="rt-driver-pill ${driverCls}">${escHtml(decomp.driverShort || "—")}</span>
+      </div>
+      <div class="rt-decomp-bar" title="Anteil an der 5T-Spread-Bewegung: US02Y ${decomp.usSharePct}% vs. DE02Y ${decomp.deSharePct}%">
+        <div class="rt-decomp-us" style="width:${Number(decomp.usSharePct || 50)}%;"></div>
+        <div class="rt-decomp-de" style="width:${Number(decomp.deSharePct || 50)}%;"></div>
+      </div>
+    </div>
+  ` : "";
+
   const cards = [
     {
       title: rt.sr3Label || "SOFR3M",
@@ -5643,7 +5665,8 @@ function renderRatesTrio() {
       isSpread: false,
       valStr: typeof stSofr.now === "number" ? stSofr.now.toFixed(4) : "—",
       impliedStr: typeof stSofr.impliedRate === "number" ? `Impl. Zins: ${stSofr.impliedRate.toFixed(2)}%` : "",
-      rangeStr: typeof stSofr.low20 === "number" ? `20T: ${stSofr.low20.toFixed(3)} – ${stSofr.high20.toFixed(3)} (${stSofr.pos20Pct}%)` : ""
+      rangeStr: typeof stSofr.low20 === "number" ? `20T: ${stSofr.low20.toFixed(3)} – ${stSofr.high20.toFixed(3)} (${stSofr.pos20Pct}%)` : "",
+      extraHtml: ""
     },
     {
       title: rt.spreadLabel || "US02Y-DE02Y",
@@ -5652,8 +5675,9 @@ function renderRatesTrio() {
       st: stSp,
       isSpread: true,
       valStr: typeof stSp.now === "number" ? `${stSp.now.toFixed(3)}%` : "—",
-      impliedStr: "Invers zu Futures-Preisen",
-      rangeStr: typeof stSp.low20 === "number" ? `20T: ${stSp.low20.toFixed(3)}% – ${stSp.high20.toFixed(3)}% (${stSp.pos20Pct}%)` : ""
+      impliedStr: decomp ? `US ${Number(decomp.us2yNow).toFixed(2)}% − DE ${Number(decomp.de2yNow).toFixed(2)}%` : "Invers zu Futures-Preisen",
+      rangeStr: typeof stSp.low20 === "number" ? `20T: ${stSp.low20.toFixed(3)}% – ${stSp.high20.toFixed(3)}% (${stSp.pos20Pct}%)` : "",
+      extraHtml: decompCardHtml
     },
     {
       title: rt.zqLabel || "ZQ",
@@ -5663,7 +5687,8 @@ function renderRatesTrio() {
       isSpread: false,
       valStr: typeof stZq.now === "number" ? stZq.now.toFixed(4) : "—",
       impliedStr: typeof stZq.impliedRate === "number" ? `Impl. Fed: ${stZq.impliedRate.toFixed(2)}%` : "",
-      rangeStr: typeof stZq.low20 === "number" ? `20T: ${stZq.low20.toFixed(3)} – ${stZq.high20.toFixed(3)} (${stZq.pos20Pct}%)` : ""
+      rangeStr: typeof stZq.low20 === "number" ? `20T: ${stZq.low20.toFixed(3)} – ${stZq.high20.toFixed(3)} (${stZq.pos20Pct}%)` : "",
+      extraHtml: ""
     }
   ];
 
@@ -5695,6 +5720,7 @@ function renderRatesTrio() {
           <strong style="color:${bpsColor(c.st.d20Bps, c.isSpread)};">${fmtBps(c.st.d20Bps)}</strong>
         </div>
       </div>
+      ${c.extraHtml}
       <div class="rt-kpi-foot">
         <span>${escHtml(moveDesc(c.st, c.isSpread))}</span>
         <span class="mono" style="white-space:nowrap;">${escHtml(c.rangeStr)}</span>
@@ -5901,7 +5927,13 @@ function renderRatesTrio() {
       const dSofr = prev ? (r.sofr3m - prev.sofr3m) * 100 : null;
       const dSp = prev ? (r.spread2y - prev.spread2y) * 100 : null;
       const dZq = prev ? (r.zq - prev.zq) * 100 : null;
+      const dUs = (prev && typeof r.us2y === "number" && typeof prev.us2y === "number") ? (r.us2y - prev.us2y) * 100 : null;
+      const dDe = (prev && typeof r.de2y === "number" && typeof prev.de2y === "number") ? (r.de2y - prev.de2y) * 100 : null;
       const dStr = (v) => v === null ? "" : ` (${v >= 0 ? "+" : ""}${v.toFixed(1)}bp)`;
+
+      const legsTip = (typeof r.us2y === "number" && typeof r.de2y === "number")
+        ? `<div class="rt-tip-row" style="font-size:10px; color:#94a3b8;"><span>↳ Zerlegung:</span><span><strong style="color:#fbbf24;">US ${r.us2y.toFixed(2)}%</strong>${dStr(dUs)} · <strong style="color:#60a5fa;">DE ${r.de2y.toFixed(2)}%</strong>${dStr(dDe)}</span></div>`
+        : "";
 
       let daySync = "";
       if (dZq !== null && dSp !== null && (Math.abs(dZq) >= 1.5 || Math.abs(dSp) >= 1.5)) {
@@ -5915,6 +5947,7 @@ function renderRatesTrio() {
         <div style="font-weight:700; color:#f8fafc; margin-bottom:4px;">${escHtml(r.d)} (${escHtml(r.iso)})</div>
         <div class="rt-tip-row"><span style="color:#a5b4fc;">${escHtml(rt.sr3Label || "SOFR3M")}:</span><span><strong>${r.sofr3m.toFixed(4)}</strong> <span style="color:#94a3b8;">(${(100 - r.sofr3m).toFixed(2)}%)${dStr(dSofr)}</span></span></div>
         <div class="rt-tip-row"><span style="color:#4ade80;">US02Y&minus;DE02Y:</span><span><strong>${r.spread2y.toFixed(3)}%</strong> <span style="color:#94a3b8;">${dStr(dSp)}</span></span></div>
+        ${legsTip}
         <div class="rt-tip-row"><span style="color:#34d399;">${escHtml(rt.zqLabel || "ZQ")}:</span><span><strong>${r.zq.toFixed(4)}</strong> <span style="color:#94a3b8;">(${(100 - r.zq).toFixed(2)}%)${dStr(dZq)}</span></span></div>
         ${daySync}
       `;
