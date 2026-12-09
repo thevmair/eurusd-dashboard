@@ -320,6 +320,25 @@ def _norm_cal_key(title: str) -> str:
         ("ism manufacturing new orders", "ism manufacturing new orders"),
         ("ism services pmi", "ism services pmi"),
         ("ism manufacturing pmi", "ism manufacturing pmi"),
+        ("fed interest rate decision", "federal funds rate"),
+        ("fomc interest rate decision", "federal funds rate"),
+        ("federal funds target rate", "federal funds rate"),
+        ("federal funds rate", "federal funds rate"),
+        ("ecb interest rate decision", "main refinancing rate"),
+        ("ecb main refinancing operations rate", "main refinancing rate"),
+        ("main refinancing rate", "main refinancing rate"),
+        ("interest rate projections - 1st year", "fomc economic projections"),
+        ("interest rate projection - 1st yr", "fomc economic projections"),
+        ("interest rate projections 1st year", "fomc economic projections"),
+        ("interest rate projection 1st yr", "fomc economic projections"),
+        ("fomc economic projections", "fomc economic projections"),
+        ("existing home sales total saar", "existing home sales"),
+        ("existing home sales", "existing home sales"),
+        ("core durable goods orders", "core durable goods orders"),
+        ("durable goods orders", "durable goods orders"),
+        ("core pce price", "core pce price"),
+        ("pce price", "pce price"),
+        ("gdp growth rate", "gdp"),
         ("jolts job openings", "jolts job openings"),
         ("construction spending", "construction spending"),
         ("chicago pmi", "chicago pmi"),
@@ -620,6 +639,8 @@ def enrich_calendar_with_actuals(
                 item["actual"] = m_row["actual"]
                 if (item.get("forecast") or "—") == "—" and m_row["forecast"] != "—":
                     item["forecast"] = m_row["forecast"]
+                if (item.get("previous") or "—") == "—" and m_row["previous"] != "—":
+                    item["previous"] = m_row["previous"]
                 # Align previous unit if Actual is in K/M/B while FF previous was in % (e.g., Challenger Job Cuts)
                 if ("%" in str(item.get("previous") or "")) and ("%" not in str(m_row["actual"])) and m_row["previous"] != "—":
                     item["previous"] = m_row["previous"]
