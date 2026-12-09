@@ -4992,13 +4992,34 @@ def fetch_all_live() -> dict[str, Any]:
     # Merge Live Fed / ECB Rate Probabilities
     if "cbw_fed" in results:
         odds = results["cbw_fed"]
-        data["centralBanks"]["USD"]["probabilities"] = odds["probabilities"]
-        if odds.get("meeting"):
-            data["centralBanks"]["USD"]["nextMeeting"] = odds["meeting"]
-        if odds.get("schedule"):
-            data["centralBanks"]["USD"]["schedule"] = odds["schedule"]
-        p_hike = odds["probabilities"]["hike"]
-        p_cut = odds["probabilities"]["cut"]
+        probs_use = dict(odds["probabilities"])
+        meet_use = odds.get("meeting") or ""
+        sched_use = list(odds.get("schedule") or [])
+        # Once federalreserve.gov publishes today's FOMC statement, roll headline probabilities to the next future meeting
+        if isinstance(fed_off, dict) and fed_off.get("dateIso") and sched_use:
+            fed_iso = str(fed_off["dateIso"])
+            try:
+                m_dt = datetime.strptime(meet_use, "%B %d, %Y").strftime("%Y-%m-%d") if meet_use else ""
+            except Exception:
+                m_dt = ""
+            if m_dt and m_dt <= fed_iso:
+                nxt = next((s for s in sched_use if str(s.get("iso") or "") > fed_iso), None)
+                if nxt:
+                    meet_use = nxt.get("rawDate") or nxt.get("dateLabel") or meet_use
+                    sp = round(float(nxt.get("stepProb") or 0.0), 1)
+                    if nxt.get("direction") == "hike":
+                        probs_use = {"hike": sp, "hold": round(max(0.0, 100.0 - sp), 1), "cut": 0.0}
+                    elif nxt.get("direction") == "cut":
+                        probs_use = {"hike": 0.0, "hold": round(max(0.0, 100.0 - sp), 1), "cut": sp}
+                    else:
+                        probs_use = {"hike": 0.0, "hold": 100.0, "cut": 0.0}
+        data["centralBanks"]["USD"]["probabilities"] = probs_use
+        if meet_use:
+            data["centralBanks"]["USD"]["nextMeeting"] = meet_use
+        if sched_use:
+            data["centralBanks"]["USD"]["schedule"] = sched_use
+        p_hike = probs_use["hike"]
+        p_cut = probs_use["cut"]
         eff_prob = p_hike if p_hike >= p_cut else round(100.0 - p_cut, 1)
         _update_ind(data, "usd_hike_prob", round(eff_prob, 1))
 
