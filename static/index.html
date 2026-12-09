@@ -145,6 +145,19 @@
             <button type="button" class="btn btn-xs alert-qf-btn" data-qf="pdh">PDH</button>
             <button type="button" class="btn btn-xs alert-qf-btn" data-qf="pdl">PDL</button>
           </div>
+          <div class="alert-quick-row mono" id="alert-session-row">
+            <span style="color:var(--text-muted); font-size:10.5px;">Sessions (H/L):</span>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="asiaH" title="Asia Session Hoch (00–07 MEZ)">Asia H</button>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="asiaL" title="Asia Session Tief (00–07 MEZ)">Asia L</button>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="ldnH" title="London Session Hoch (08–13 MEZ)">London H</button>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="ldnL" title="London Session Tief (08–13 MEZ)">London L</button>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="nyH" title="NY Session Hoch (14–21 MEZ)">NY H</button>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="nyL" title="NY Session Tief (14–21 MEZ)">NY L</button>
+            <button type="button" class="btn btn-xs btn-active alert-sess-all-btn" data-sess="asia" title="Beide Asia H &amp; L Alarme sofort anlegen">+ Asia H/L</button>
+            <button type="button" class="btn btn-xs btn-active alert-sess-all-btn" data-sess="london" title="Beide London H &amp; L Alarme sofort anlegen">+ LDN H/L</button>
+            <button type="button" class="btn btn-xs btn-active alert-sess-all-btn" data-sess="ny" title="Beide NY H &amp; L Alarme sofort anlegen">+ NY H/L</button>
+            <button type="button" class="btn btn-xs alert-sess-all-btn" data-sess="all" title="Alle 6 Session Highs &amp; Lows (Asia, London, NY) sofort als Alarme anlegen">+ Alle 6</button>
+          </div>
           <div class="alert-toggles-row">
             <label class="alert-chk"><input type="checkbox" id="chk-alert-event15" checked /> <span>15 Min. vor High-Impact-Event warnen</span></label>
             <label class="alert-chk"><input type="checkbox" id="chk-alert-sound" checked /> <span>Signal-Ton aktiv</span></label>

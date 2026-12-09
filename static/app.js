@@ -8492,8 +8492,116 @@ async function pollLiveSpotForAlerts() {
   } catch (_) {}
 }
 
+function _getDeskSessionLevels() {
+  const tf = state?.candles?.timeframes || {};
+  const m15 = Array.isArray(tf["15M"]) ? tf["15M"] : [];
+  const h1 = Array.isArray(tf["1H"]) ? tf["1H"] : [];
+  const raw = h1.length >= 24 ? h1.slice(-120) : m15.slice(-200);
+  // Prefer 15M for most recent hours + 1H for fuller multi-session lookback
+  const merged = [];
+  const seen = new Set();
+  for (const c of [...raw, ...m15.slice(-140)]) {
+    if (!Array.isArray(c) || c.length < 5) continue;
+    const t = Number(c[0]);
+    if (!Number.isFinite(t) || seen.has(t)) continue;
+    seen.add(t);
+    merged.push(c);
+  }
+  merged.sort((a, b) => Number(a[0]) - Number(b[0]));
+
+  const out = { asiaH: null, asiaL: null, ldnH: null, ldnL: null, nyH: null, nyL: null };
+  // First seed Asia & London from already computed htfPools if available
+  const pools = window._eurusdMtfState?.htfPools || [];
+  const pMap = { "Asia H": "asiaH", "Asia L": "asiaL", "LDN H": "ldnH", "LDN L": "ldnL" };
+  pools.forEach(p => {
+    const k = pMap[p.id];
+    if (k && typeof p.price === "number") out[k] = Number(p.price);
+  });
+
+  if (!merged.length) return out;
+  const tagged = merged.map(c => ({ c, ..._cetDayAndHour(Number(c[0])) }));
+  const days = [...new Set(tagged.map(x => x.day))];
+  const latestDay = days[days.length - 1];
+  const prevDay = days.length >= 2 ? days[days.length - 2] : null;
+
+  const pickSession = (hStart, hEnd) => {
+    let bars = tagged.filter(x => x.day === latestDay && x.hour >= hStart && x.hour < hEnd);
+    if (bars.length < 1 && prevDay) {
+      bars = tagged.filter(x => x.day === prevDay && x.hour >= hStart && x.hour < hEnd);
+    }
+    if (!bars.length) return null;
+    return {
+      high: Math.max(...bars.map(x => Number(x.c[2]))),
+      low: Math.min(...bars.map(x => Number(x.c[3])))
+    };
+  };
+
+  const asia = pickSession(0, 7);
+  if (asia) {
+    if (out.asiaH === null) out.asiaH = asia.high;
+    if (out.asiaL === null) out.asiaL = asia.low;
+  }
+  const ldn = pickSession(8, 14);
+  if (ldn) {
+    if (out.ldnH === null) out.ldnH = ldn.high;
+    if (out.ldnL === null) out.ldnL = ldn.low;
+  }
+  const ny = pickSession(14, 22);
+  if (ny) {
+    out.nyH = ny.high;
+    out.nyL = ny.low;
+  }
+  return out;
+}
+
+function _syncSessionAlertLabels() {
+  const lvls = _getDeskSessionLevels();
+  const labels = {
+    asiaH: ["Asia H", "Asia Session Hoch (00–07 MEZ)"],
+    asiaL: ["Asia L", "Asia Session Tief (00–07 MEZ)"],
+    ldnH: ["London H", "London Session Hoch (08–13 MEZ)"],
+    ldnL: ["London L", "London Session Tief (08–13 MEZ)"],
+    nyH: ["NY H", "NY Session Hoch (14–21 MEZ)"],
+    nyL: ["NY L", "NY Session Tief (14–21 MEZ)"]
+  };
+  Object.entries(labels).forEach(([k, [shortLbl, fullLbl]]) => {
+    const btn = document.querySelector(`.alert-qf-btn[data-qf="${k}"]`);
+    if (!btn) return;
+    const v = lvls[k];
+    if (typeof v === "number" && Number.isFinite(v)) {
+      btn.textContent = `${shortLbl} ${v.toFixed(4)}`;
+      btn.title = `${fullLbl}: ${v.toFixed(4)}`;
+      btn.disabled = false;
+    } else {
+      btn.textContent = shortLbl;
+      btn.title = `${fullLbl}: keine Kerzen verfügbar`;
+      btn.disabled = true;
+    }
+  });
+}
+
+function _addDeskPriceAlert(price, dir, note) {
+  if (!Number.isFinite(price) || price < 0.5 || price > 2.0) return false;
+  const rounded = Number(price.toFixed(4));
+  const alerts = _loadDeskAlerts();
+  // Avoid exact duplicate active alert at same level & direction
+  const exists = alerts.some(a => a.active && a.dir === dir && Math.abs(Number(a.price) - rounded) < 0.00005);
+  if (exists) return false;
+  alerts.unshift({
+    id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    dir: dir === "below" ? "below" : "above",
+    price: rounded,
+    note: String(note || "").trim().slice(0, 32),
+    active: true,
+    firedAt: null
+  });
+  _saveDeskAlerts(alerts.slice(0, 25));
+  return true;
+}
+
 function initDeskAlerts() {
   if (window._deskAlertsInit) {
+    _syncSessionAlertLabels();
     renderDeskAlertList();
     checkDeskAlerts();
     return;
@@ -8537,10 +8645,13 @@ function initDeskAlerts() {
     if (!drawer) return;
     drawer.classList.toggle("hidden", !open);
     if (btnToggle) btnToggle.setAttribute("aria-expanded", String(open));
-    if (open && priceIn && !priceIn.value && state?.meta?.spotRate) {
-      priceIn.value = (Number(state.meta.spotRate) + 0.0025).toFixed(4);
+    if (open) {
+      _syncSessionAlertLabels();
+      if (priceIn && !priceIn.value && state?.meta?.spotRate) {
+        priceIn.value = (Number(state.meta.spotRate) + 0.0025).toFixed(4);
+      }
+      renderDeskAlertList();
     }
-    if (open) renderDeskAlertList();
   };
 
   if (btnToggle) btnToggle.addEventListener("click", () => toggleDrawer(drawer.classList.contains("hidden")));
@@ -8572,6 +8683,7 @@ function initDeskAlerts() {
       const qf = btn.dataset.qf;
       const dBars = state?.candles?.timeframes?.["1D"] || [];
       const prevBar = dBars.length >= 2 ? dBars[dBars.length - 2] : null;
+      const sess = _getDeskSessionLevels();
       let target = spot;
       let dir = "above";
       let note = "";
@@ -8581,25 +8693,53 @@ function initDeskAlerts() {
       else if (qf === "m50") { target = spot - 0.0050; dir = "below"; note = "−50p Ziel"; }
       else if (qf === "pdh" && prevBar) { target = Number(prevBar[2]); dir = target >= spot ? "above" : "below"; note = "PDH"; }
       else if (qf === "pdl" && prevBar) { target = Number(prevBar[3]); dir = target >= spot ? "above" : "below"; note = "PDL"; }
+      else if (qf === "asiaH" && sess.asiaH) { target = sess.asiaH; dir = target >= spot ? "above" : "below"; note = "Asia High"; }
+      else if (qf === "asiaL" && sess.asiaL) { target = sess.asiaL; dir = target >= spot ? "above" : "below"; note = "Asia Low"; }
+      else if (qf === "ldnH" && sess.ldnH) { target = sess.ldnH; dir = target >= spot ? "above" : "below"; note = "London High"; }
+      else if (qf === "ldnL" && sess.ldnL) { target = sess.ldnL; dir = target >= spot ? "above" : "below"; note = "London Low"; }
+      else if (qf === "nyH" && sess.nyH) { target = sess.nyH; dir = target >= spot ? "above" : "below"; note = "NY High"; }
+      else if (qf === "nyL" && sess.nyL) { target = sess.nyL; dir = target >= spot ? "above" : "below"; note = "NY Low"; }
       if (priceIn) priceIn.value = target.toFixed(4);
       if (dirIn) dirIn.value = dir;
       if (noteIn && note) noteIn.value = note;
     });
   });
 
+  // 1-Click Session High & Low Pair / All-6 Alarms
+  document.querySelectorAll(".alert-sess-all-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const spot = Number(state?.meta?.spotRate || 0);
+      const sess = _getDeskSessionLevels();
+      const mode = btn.dataset.sess;
+      const toAdd = [];
+      if (mode === "asia" || mode === "all") {
+        if (sess.asiaH) toAdd.push([sess.asiaH, "Asia High"]);
+        if (sess.asiaL) toAdd.push([sess.asiaL, "Asia Low"]);
+      }
+      if (mode === "london" || mode === "all") {
+        if (sess.ldnH) toAdd.push([sess.ldnH, "London High"]);
+        if (sess.ldnL) toAdd.push([sess.ldnL, "London Low"]);
+      }
+      if (mode === "ny" || mode === "all") {
+        if (sess.nyH) toAdd.push([sess.nyH, "NY High"]);
+        if (sess.nyL) toAdd.push([sess.nyL, "NY Low"]);
+      }
+      let added = 0;
+      toAdd.forEach(([lvl, lbl]) => {
+        const dir = (spot > 0 && lvl < spot) ? "below" : "above";
+        if (_addDeskPriceAlert(lvl, dir, lbl)) added++;
+      });
+      renderDeskAlertList();
+      if (added > 0) {
+        showDeskAlertToast("Session-Alarme gesetzt", `${added} neue Session-High/Low-Alarm${added > 1 ? "e" : ""} aktiviert.`);
+      }
+    });
+  });
+
   if (btnAdd) btnAdd.addEventListener("click", () => {
     const p = parseFloat(priceIn?.value || "");
     if (!Number.isFinite(p) || p < 0.5 || p > 2.0) return;
-    const alerts = _loadDeskAlerts();
-    alerts.unshift({
-      id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      dir: dirIn?.value === "below" ? "below" : "above",
-      price: Number(p.toFixed(4)),
-      note: String(noteIn?.value || "").trim().slice(0, 32),
-      active: true,
-      firedAt: null
-    });
-    _saveDeskAlerts(alerts.slice(0, 20));
+    _addDeskPriceAlert(p, dirIn?.value === "below" ? "below" : "above", noteIn?.value || "");
     if (noteIn) noteIn.value = "";
     renderDeskAlertList();
     checkDeskAlerts();
@@ -8611,6 +8751,7 @@ function initDeskAlerts() {
     renderDeskAlertList();
   });
 
+  _syncSessionAlertLabels();
   renderDeskAlertList();
   checkDeskAlerts();
   setInterval(() => checkDeskAlerts(), 15000);
