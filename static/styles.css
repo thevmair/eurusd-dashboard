@@ -4701,4 +4701,142 @@ html {
   text-overflow: ellipsis;
 }
 
+/* Full-Width Breaking News Release Tape Banner (Bloomberg / FinancialJuice Style + EUR/USD Impact) */
+.news-tape {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  width: 100%;
+  background: #e10000;
+  color: #ffffff;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+}
 
+.news-tape.news-tape-bear {
+  background: #e10000;
+}
+
+.news-tape.news-tape-bull {
+  background: #0d8a3c;
+}
+
+.news-tape.news-tape-neut {
+  background: #b45309;
+}
+
+.news-tape.news-tape-flash {
+  animation: newsTapeFlash 0.9s ease-out 2;
+}
+
+@keyframes newsTapeFlash {
+  0% { filter: brightness(1.45); }
+  100% { filter: brightness(1); }
+}
+
+.news-tape-inner {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 9px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+}
+
+.news-tape-text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.news-tape-sep {
+  opacity: 0.65;
+  margin: 0 2px;
+}
+
+.news-tape-actual {
+  background: rgba(0, 0, 0, 0.28);
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: #ffffff;
+}
+
+.news-tape-impact {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #111827;
+  font-weight: 800;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  margin-left: 4px;
+}
+
+.news-tape-bear .news-tape-impact {
+  color: #b91c1c;
+}
+
+.news-tape-bull .news-tape-impact {
+  color: #065f46;
+}
+
+.news-tape-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.news-tape-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  background: rgba(0, 0, 0, 0.22);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.news-tape-btn,
+.news-tape-close {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  line-height: 1;
+}
+
+.news-tape-close {
+  font-size: 16px;
+  padding: 2px 7px;
+}
+
+.news-tape-btn:hover,
+.news-tape-close:hover {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.news-tape-reopen-btn {
+  cursor: pointer;
+  border-color: rgba(239, 68, 68, 0.45);
+  color: var(--text);
+}
+
+.news-tape-reopen-btn:hover {
+  border-color: var(--weak);
+}

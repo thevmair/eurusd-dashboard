@@ -58,6 +58,21 @@
     </div>
   </div>
 
+  <!-- Full-Width Breaking News Release Tape Banner (Bloomberg/FinancialJuice Style + EUR/USD Impact) -->
+  <div id="news-release-tape" class="news-tape hidden" role="status" aria-live="assertive">
+    <div class="news-tape-inner mono">
+      <div id="news-tape-text" class="news-tape-text"></div>
+      <div class="news-tape-controls">
+        <div id="news-tape-pager" class="news-tape-pager hidden">
+          <button type="button" id="btn-news-tape-prev" class="news-tape-btn" title="Neuere Meldung">&#9664;</button>
+          <span id="news-tape-idx">1/1</span>
+          <button type="button" id="btn-news-tape-next" class="news-tape-btn" title="Ältere Meldung">&#9654;</button>
+        </div>
+        <button type="button" id="btn-news-tape-close" class="news-tape-close" aria-label="News-Banner schließen" title="Schließen">&#10005;</button>
+      </div>
+    </div>
+  </div>
+
   <main class="app-shell">
 
     <!-- Header -->
@@ -106,6 +121,7 @@
       <div class="desk-live-chips mono">
         <span id="desk-session-pill" class="desk-chip"><span class="status-dot"></span>Session…</span>
         <span id="desk-countdown-pill" class="desk-chip"><span class="status-dot"></span>Event-Scan…</span>
+        <button type="button" id="btn-news-tape-reopen" class="desk-chip news-tape-reopen-btn hidden" title="Letztes Breaking-News-Banner wieder einblenden">&#9889; News-Banner</button>
         <button type="button" id="btn-desk-alerts" class="desk-chip desk-alert-btn" aria-expanded="false" aria-controls="desk-alert-drawer" title="EUR/USD Preis- &amp; Event-Alarme verwalten">&#128276; Alarme <span id="desk-alert-count"></span></button>
       </div>
     </nav>
@@ -115,10 +131,10 @@
       <div class="alert-drawer-head">
         <div>
           <strong style="font-size:13px; color:var(--text);">&#128276; Windows Desktop-Popups &amp; Alarm-Center (Preis · NFP/News-Ergebnisse · Signale)</strong>
-          <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Poppt direkt als Windows-Infobox (auch bei minimiertem Browser) inkl. Alarmgrund &amp; EUR/USD-Auswirkung auf.</div>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Poppt direkt als Breaking-News-Banner &amp; Windows-Infobox inkl. PREVIOUS / CONSENSUS / ACTUAL &amp; EUR/USD-Einfluss auf.</div>
         </div>
         <div class="filter-group">
-          <button type="button" class="btn btn-xs" id="btn-alert-test-sound">Windows-Popup testen</button>
+          <button type="button" class="btn btn-xs" id="btn-alert-test-sound">News-Banner &amp; Popup testen</button>
           <button type="button" class="btn btn-xs" id="btn-alert-notif-perm">Browser-Alerts erlauben</button>
           <button type="button" class="btn btn-xs" id="btn-alert-close">Schließen &#10005;</button>
         </div>

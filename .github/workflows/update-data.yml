@@ -2,8 +2,12 @@ name: Update EUR/USD Macro Data
 
 on:
   schedule:
-    # Jeden Werktag (Mo-Fr) 5x täglich: 06:00, 10:00, 14:00, 18:00, 22:00 MEZ
+    # Reguläre Updates (Mo-Fr): 06:00, 10:00, 14:00, 18:00, 22:00 MEZ
     - cron: "0 5,9,13,17,21 * * 1-5"
+    # Schnelle Release-Checks direkt nach EU/US-Daten (10:00, 11:00, 14:30, 16:00, 20:00 MEZ)
+    - cron: "2 8,9,10,15,19 * * 1-5"
+    - cron: "32 12,13,14 * * 1-5"
+    - cron: "17 12,13 * * 1-5"
   workflow_dispatch:
 
 permissions:

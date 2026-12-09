@@ -8429,15 +8429,44 @@ function showDeskAlertToast(title, body) {
   window._deskToastTimer = setTimeout(() => el.classList.add("hidden"), 20000);
 }
 
-function fireDeskAlert(title, body, tag = "") {
+const _popupIconCache = {};
+function _makePopupIconDataUrl(dir) {
+  const key = dir === "bull" ? "bull" : dir === "bear" ? "bear" : "neut";
+  if (_popupIconCache[key]) return _popupIconCache[key];
+  try {
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext("2d");
+    if (!ctx) return undefined;
+    ctx.fillStyle = key === "bull" ? "#0d8a3c" : key === "bear" ? "#e10000" : "#b45309";
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(0, 0, 64, 64, 12) : ctx.fillRect(0, 0, 64, 64);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 36px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(key === "bull" ? "↑" : key === "bear" ? "↓" : "→", 32, 34);
+    const url = c.toDataURL("image/png");
+    _popupIconCache[key] = url;
+    return url;
+  } catch (_) {
+    return undefined;
+  }
+}
+
+function fireDeskAlert(title, body, tag = "", opts = {}) {
   const cfg = _loadDeskAlertCfg();
   if (cfg.sound) playAlertChime();
   showDeskAlertToast(title, body);
   if (typeof Notification !== "undefined" && Notification.permission === "granted") {
     try {
+      const iconUrl = opts && opts.dir ? _makePopupIconDataUrl(opts.dir) : undefined;
       const n = new Notification(title, {
         body,
         tag: tag || undefined,
+        icon: iconUrl,
         requireInteraction: !!cfg.sticky
       });
       n.onclick = () => {
@@ -8446,6 +8475,169 @@ function fireDeskAlert(title, body, tag = "") {
       };
     } catch (_) {}
   }
+}
+
+function _fmtNewsReleaseTime(ev) {
+  if (ev && ev.sortKey) {
+    const ms = Date.parse(ev.sortKey);
+    if (Number.isFinite(ms)) {
+      try {
+        const s = new Intl.DateTimeFormat("de-DE", {
+          timeZone: "Europe/Berlin",
+          hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+        }).format(new Date(ms));
+        return `${s} MEZ`;
+      } catch (_) {}
+    }
+  }
+  const t = String(ev?.time || "").trim();
+  if (/^\d{1,2}:\d{2}$/.test(t)) return `${t}:00 MEZ`;
+  return t ? `${t} MEZ` : new Date().toLocaleTimeString("de-DE") + " MEZ";
+}
+
+function _buildNewsReleasePayload(ev) {
+  const imp = typeof _evalCalendarEventImpact === "function"
+    ? _evalCalendarEventImpact(ev, true)
+    : { cls: "neut", tag: "Neutral →", note: "" };
+  const hasAct = ev.actual && !["", "Offen", "Vergangen", "—"].includes(String(ev.actual).trim());
+  const se = (!hasAct && ev.speechEval && typeof ev.speechEval === "object") ? ev.speechEval : null;
+
+  let dir = imp.cls === "bull" ? "bull" : imp.cls === "bear" ? "bear" : "neut";
+  if (se) dir = se.dir === "BULL" ? "bull" : se.dir === "BEAR" ? "bear" : "neut";
+
+  const ccy = String(ev.ccy || "").toUpperCase();
+  const titleClean = String(ev.title || "News").trim();
+  const titleUpper = (titleClean.toUpperCase().startsWith(ccy + " ") || !ccy ? titleClean : `${ccy} ${titleClean}`).toUpperCase();
+  const timeStr = _fmtNewsReleaseTime(ev);
+  const previous = (ev.previous && String(ev.previous).trim() !== "") ? String(ev.previous).trim() : "—";
+  const consensus = (ev.forecast && String(ev.forecast).trim() !== "") ? String(ev.forecast).trim() : "—";
+  const actual = hasAct ? String(ev.actual).trim() : (se ? (se.tone || "REDE") : "—");
+
+  const impactTag = dir === "bull"
+    ? "EUR/USD ↑ BULLISH"
+    : dir === "bear"
+      ? "EUR/USD ↓ BEARISH"
+      : "EUR/USD → NEUTRAL";
+
+  let impactWhy = "IM RAHMEN";
+  if (dir === "bull") impactWhy = ccy === "EUR" ? "EUR GESTÄRKT" : "USD GESCHWÄCHT";
+  else if (dir === "bear") impactWhy = ccy === "USD" ? "USD GESTÄRKT" : "EUR GESCHWÄCHT";
+  if (se && se.reactionText) impactWhy = `${impactWhy} · ${se.reactionText}`.toUpperCase();
+
+  const noteDetail = se
+    ? `${se.tone || ""}${se.reactionText ? " · " + se.reactionText : ""}${se.summary ? " — " + se.summary : ""}`
+    : (imp.note || `${impactTag} (${impactWhy})`);
+
+  const notifTitle = `${impactTag} | ${titleUpper}`;
+  const notifBody = hasAct
+    ? `${timeStr} | PREVIOUS: ${previous} | CONSENSUS: ${consensus} | ACTUAL: ${actual}\nEINFLUSS: ${impactTag} (${impactWhy}) — ${noteDetail}`
+    : `${timeStr} | ${noteDetail}\nEINFLUSS: ${impactTag}`;
+
+  return {
+    key: _calEvKey(ev) + ":" + actual,
+    timeStr,
+    titleUpper,
+    previous,
+    consensus,
+    actual,
+    isSpeech: !hasAct && !!se,
+    speechNote: se ? (se.tone || se.summary || "Ausgewertet") : "",
+    dir,
+    impactTag,
+    impactWhy,
+    notifTitle,
+    notifBody
+  };
+}
+
+window._newsTapeItems = window._newsTapeItems || [];
+window._newsTapeIdx = 0;
+
+function renderNewsReleaseTape(flash = false) {
+  const wrap = document.getElementById("news-release-tape");
+  const txtEl = document.getElementById("news-tape-text");
+  const pagerEl = document.getElementById("news-tape-pager");
+  const idxEl = document.getElementById("news-tape-idx");
+  const reopenBtn = document.getElementById("btn-news-tape-reopen");
+  const items = window._newsTapeItems || [];
+
+  if (reopenBtn) {
+    reopenBtn.classList.toggle("hidden", !items.length);
+  }
+  if (!wrap || !txtEl || !items.length) return;
+
+  if (window._newsTapeIdx < 0) window._newsTapeIdx = 0;
+  if (window._newsTapeIdx >= items.length) window._newsTapeIdx = items.length - 1;
+  const item = items[window._newsTapeIdx];
+
+  wrap.classList.remove("news-tape-bull", "news-tape-bear", "news-tape-neut", "news-tape-flash");
+  wrap.classList.add(item.dir === "bull" ? "news-tape-bull" : item.dir === "bear" ? "news-tape-bear" : "news-tape-neut");
+
+  const sep = `<span class="news-tape-sep">|</span>`;
+  if (item.isSpeech) {
+    txtEl.innerHTML = `
+      <span>${escHtml(item.timeStr)}</span>${sep}
+      <span>${escHtml(item.titleUpper)}</span>${sep}
+      <span class="news-tape-actual">${escHtml(item.speechNote)}</span>${sep}
+      <span class="news-tape-impact">${escHtml(item.impactTag)} · ${escHtml(item.impactWhy)}</span>
+    `;
+  } else {
+    txtEl.innerHTML = `
+      <span>${escHtml(item.timeStr)}</span>${sep}
+      <span>${escHtml(item.titleUpper)}</span>${sep}
+      <span>PREVIOUS: ${escHtml(item.previous)}</span>${sep}
+      <span>CONSENSUS: ${escHtml(item.consensus)}</span>${sep}
+      <span class="news-tape-actual">ACTUAL: ${escHtml(item.actual)}</span>${sep}
+      <span class="news-tape-impact">${escHtml(item.impactTag)} · ${escHtml(item.impactWhy)}</span>
+    `;
+  }
+
+  if (pagerEl && idxEl) {
+    pagerEl.classList.toggle("hidden", items.length <= 1);
+    idxEl.textContent = `${window._newsTapeIdx + 1}/${items.length}`;
+  }
+
+  if (flash) {
+    void wrap.offsetWidth;
+    wrap.classList.add("news-tape-flash");
+  }
+}
+
+function pushNewsReleaseTape(payload, autoOpen = true) {
+  if (!payload) return;
+  const items = window._newsTapeItems || [];
+  const existIdx = items.findIndex(x => x.key === payload.key);
+  if (existIdx >= 0) items.splice(existIdx, 1);
+  items.unshift(payload);
+  if (items.length > 15) items.length = 15;
+  window._newsTapeItems = items;
+  window._newsTapeIdx = 0;
+
+  const wrap = document.getElementById("news-release-tape");
+  if (wrap && autoOpen) wrap.classList.remove("hidden");
+  renderNewsReleaseTape(autoOpen);
+}
+
+function seedRecentNewsTape() {
+  if (!Array.isArray(state?.calendar)) return;
+  const nowMs = Date.now();
+  const recent = state.calendar
+    .filter(ev => {
+      if (!ev.sortKey || (ev.impact !== "High" && ev.impact !== "Medium")) return false;
+      const ms = Date.parse(ev.sortKey);
+      if (!Number.isFinite(ms)) return false;
+      const ageMin = (nowMs - ms) / 60000;
+      const hasAct = ev.actual && !["", "Offen", "Vergangen", "—"].includes(String(ev.actual).trim());
+      return ageMin >= -5 && ageMin <= 1440 && (hasAct || !!ev.speechEval);
+    })
+    .sort((a, b) => Date.parse(a.sortKey) - Date.parse(b.sortKey));
+
+  if (!recent.length) return;
+  recent.forEach(ev => {
+    const ms = Date.parse(ev.sortKey);
+    const isVeryFresh = ((nowMs - ms) / 60000) <= 45;
+    pushNewsReleaseTape(_buildNewsReleasePayload(ev), isVeryFresh);
+  });
 }
 
 function renderDeskEventSelector() {
@@ -8571,7 +8763,8 @@ function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
         fireDeskAlert(
           `EUR/USD Preis-Alarm (${Number(a.price).toFixed(4)})`,
           `Kurs ist ${dirWord} ${Number(a.price).toFixed(4)} (Aktuell: ${spot.toFixed(4)})${a.note ? " · " + a.note : ""}`,
-          `price_${a.id}`
+          `price_${a.id}`,
+          { dir: a.dir === "above" ? "bull" : "bear" }
         );
       }
     }
@@ -8585,7 +8778,7 @@ function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
   let cfgDirty = false;
   const nowMs = Date.now();
 
-  // 2. Selected Calendar Events: 15-Min Pre-Warning + Published Results (NFP, CPI, FOMC, Speeches -> EUR/USD Impact!)
+  // 2. Selected Calendar Events: 15-Min Pre-Warning + Published Results (PREVIOUS / CONSENSUS / ACTUAL + EUR/USD Impact!)
   if (Array.isArray(state?.calendar)) {
     for (const ev of state.calendar) {
       if (!ev.sortKey || (ev.impact !== "High" && ev.impact !== "Medium")) continue;
@@ -8599,15 +8792,17 @@ function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
       if (cfg.event15 && diffMin > 0 && diffMin <= 15 && !cfg.firedEvents[evKey]) {
         cfg.firedEvents[evKey] = nowMs;
         cfgDirty = true;
-        const fcTxt = ev.forecast && ev.forecast !== "—" ? ` · Prog. ${ev.forecast}` : "";
+        const fcTxt = ev.forecast && ev.forecast !== "—" ? ` | CONSENSUS: ${ev.forecast}` : "";
+        const prTxt = ev.previous && ev.previous !== "—" ? ` | PREVIOUS: ${ev.previous}` : "";
         fireDeskAlert(
-          `In ${Math.max(1, Math.round(diffMin))} Min.: ${ev.ccy} ${ev.title}`,
-          `${ev.impact}-Impact Termin um ${ev.time || ""} MEZ${fcTxt} — erhöhte EUR/USD-Volatilität erwartet.`,
-          `pre_${evKey}`
+          `IN ${Math.max(1, Math.round(diffMin))} MIN.: ${ev.ccy} ${ev.title}`,
+          `${_fmtNewsReleaseTime(ev)}${prTxt}${fcTxt} — erhöhte EUR/USD-Volatilität erwartet.`,
+          `pre_${evKey}`,
+          { dir: "neut" }
         );
       }
 
-      // 2b. Published News Result (Actual or Speech Evaluation) with EUR/USD Direction!
+      // 2b. Published News Result (Actual or Speech Evaluation) -> Breaking-News Tape + Windows Popup!
       if (cfg.results) {
         const hasAct = ev.actual && !["", "Offen", "Vergangen", "—"].includes(String(ev.actual).trim());
         const hasSe = Boolean(ev.speechEval && typeof ev.speechEval === "object");
@@ -8622,23 +8817,14 @@ function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
             } else if (ageMin >= -5 && ageMin <= 180) {
               cfg.firedResults[evKey] = resSig;
               cfgDirty = true;
-              const imp = typeof _evalCalendarEventImpact === "function" ? _evalCalendarEventImpact(ev, true) : { tag: "Veröffentlicht", note: "" };
-              if (hasAct) {
-                const fcS = ev.forecast && ev.forecast !== "—" ? ` vs. Prog. ${ev.forecast}` : "";
-                const prS = ev.previous && ev.previous !== "—" ? ` (Vorh. ${ev.previous})` : "";
-                fireDeskAlert(
-                  `${ev.ccy} ${ev.title} · ${imp.tag}`,
-                  `Ist ${ev.actual}${fcS}${prS} — ${imp.note}`,
-                  `res_${evKey}`
-                );
-              } else {
-                const se = ev.speechEval;
-                fireDeskAlert(
-                  `${ev.ccy} ${ev.title} · ${se.label || imp.tag}`,
-                  `${se.tone || ""}${se.reactionText ? " · " + se.reactionText : ""} — ${se.summary || ""}`,
-                  `res_${evKey}`
-                );
-              }
+              const payload = _buildNewsReleasePayload(ev);
+              pushNewsReleaseTape(payload, true);
+              fireDeskAlert(
+                payload.notifTitle,
+                payload.notifBody,
+                `res_${evKey}`,
+                { dir: payload.dir }
+              );
             }
           }
         }
@@ -8662,7 +8848,8 @@ function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
       fireDeskAlert(
         `EUR/USD ${latestSweep.tf || ""} ${sideLbl}`,
         `${latestSweep.poolName || latestSweep.poolId || "Liquidity-Pool"}${lvlTxt} sauber per Kerzenschluss gesweept — Reversal-Setup im Chart prüfen.`,
-        `sweep_${sweepSig}`
+        `sweep_${sweepSig}`,
+        { dir: latestSweep.dir === "BULL" ? "bull" : "bear" }
       );
     }
     ls.sweep = sweepSig;
@@ -8675,7 +8862,8 @@ function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
       fireDeskAlert(
         `EUR/USD Master-Bias gewechselt: ${curBias}`,
         `Vorher: ${ls.bias} → Neu: ${curBias} (6-Säulen-Synthese).`,
-        `bias_${curBias}`
+        `bias_${curBias}`,
+        { dir: /Long/i.test(curBias) ? "bull" : /Short/i.test(curBias) ? "bear" : "neut" }
       );
     }
     ls.bias = curBias;
@@ -8688,7 +8876,8 @@ function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
       fireDeskAlert(
         `Zins-Trio Divergenz erkannt`,
         `${state.ratesTrio.detail || rtHead}`,
-        `trio_${rtHead}`
+        `trio_${rtHead}`,
+        { dir: "neut" }
       );
     }
     ls.trio = rtHead;
@@ -8732,11 +8921,13 @@ async function pollPendingEventResults() {
     if (!Number.isFinite(ms)) return false;
     const ageMin = (nowMs - ms) / 60000;
     const hasAct = ev.actual && !["", "Offen", "Vergangen", "—"].includes(String(ev.actual).trim());
-    return ageMin >= 0 && ageMin <= 30 && !hasAct && !ev.speechEval;
+    return ageMin >= -1 && ageMin <= 35 && !hasAct && !ev.speechEval;
   });
   if (!hasDueWatched) return;
   try {
-    const r = await fetch("./data.json?t=" + Date.now(), { cache: "no-store" });
+    const isLocal = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname || "");
+    const url = isLocal ? `/api/data?refresh=1&t=${Date.now()}` : `./data.json?t=${Date.now()}`;
+    const r = await fetch(url, { cache: "no-store" });
     if (!r.ok) return;
     const fresh = await r.json();
     if (fresh && Array.isArray(fresh.calendar) && fresh.calendar.length) {
@@ -8929,16 +9120,58 @@ function initDeskAlerts() {
   if (btnToggle) btnToggle.addEventListener("click", () => toggleDrawer(drawer.classList.contains("hidden")));
   if (btnClose) btnClose.addEventListener("click", () => toggleDrawer(false));
 
+  const tapeWrap = document.getElementById("news-release-tape");
+  const tapeClose = document.getElementById("btn-news-tape-close");
+  const tapePrev = document.getElementById("btn-news-tape-prev");
+  const tapeNext = document.getElementById("btn-news-tape-next");
+  const tapeReopen = document.getElementById("btn-news-tape-reopen");
+
+  if (tapeClose && tapeWrap) tapeClose.addEventListener("click", () => tapeWrap.classList.add("hidden"));
+  if (tapePrev) tapePrev.addEventListener("click", () => {
+    window._newsTapeIdx = Math.max(0, (window._newsTapeIdx || 0) - 1);
+    renderNewsReleaseTape(false);
+  });
+  if (tapeNext) tapeNext.addEventListener("click", () => {
+    const maxI = Math.max(0, (window._newsTapeItems || []).length - 1);
+    window._newsTapeIdx = Math.min(maxI, (window._newsTapeIdx || 0) + 1);
+    renderNewsReleaseTape(false);
+  });
+  if (tapeReopen && tapeWrap) tapeReopen.addEventListener("click", () => {
+    tapeWrap.classList.remove("hidden");
+    renderNewsReleaseTape(true);
+  });
+
+  window._newsTestToggle = 0;
   if (btnTest) btnTest.addEventListener("click", async () => {
     if (typeof Notification !== "undefined" && Notification.permission === "default") {
       try { await Notification.requestPermission(); } catch (_) {}
       syncPermBtn();
     }
-    fireDeskAlert(
-      "EUR/USD Test · NFP Beispiel · EUR/USD ↓",
-      "Ist 245K vs. Prog. 180K (Vorh. 190K) → USD gestärkt (EUR/USD ↓). Klick auf das Windows-Popup holt das Dashboard nach vorn!",
-      "test_windows_popup"
-    );
+    const demoEvs = [
+      {
+        ccy: "USD",
+        title: "Existing Home Sales Total SAAR Nov",
+        time: "16:00",
+        previous: "3.8M",
+        forecast: "3.7M",
+        actual: "3.5M",
+        impact: "High"
+      },
+      {
+        ccy: "USD",
+        title: "Non-Farm Employment Change (NFP)",
+        time: "14:30",
+        previous: "190K",
+        forecast: "180K",
+        actual: "245K",
+        impact: "High"
+      }
+    ];
+    const sampleEv = demoEvs[window._newsTestToggle % demoEvs.length];
+    window._newsTestToggle++;
+    const payload = _buildNewsReleasePayload(sampleEv);
+    pushNewsReleaseTape(payload, true);
+    fireDeskAlert(payload.notifTitle, payload.notifBody, "test_windows_popup_" + window._newsTestToggle, { dir: payload.dir });
   });
 
   if (btnPerm) btnPerm.addEventListener("click", async () => {
@@ -9038,10 +9271,11 @@ function initDeskAlerts() {
   _syncSessionAlertLabels();
   renderDeskAlertList();
   renderDeskEventSelector();
+  seedRecentNewsTape();
   checkDeskAlerts(null, true);
   setInterval(() => checkDeskAlerts(null, false), 15000);
   setInterval(() => pollLiveSpotForAlerts(), 30000);
-  setInterval(() => pollPendingEventResults(), 60000);
+  setInterval(() => pollPendingEventResults(), 30000);
 }
 
 function renderAll() {
