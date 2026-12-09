@@ -399,13 +399,24 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             self._send_bytes(html_txt.encode("utf-8"), "text/html; charset=utf-8")
             return
 
+        _explicit_mime = {
+            ".js": "application/javascript; charset=utf-8",
+            ".mjs": "application/javascript; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
+            ".html": "text/html; charset=utf-8",
+            ".json": "application/json; charset=utf-8",
+            ".svg": "image/svg+xml",
+            ".png": "image/png",
+            ".ico": "image/x-icon",
+        }
+
         if path.startswith("/static/"):
             rel = path[len("/static/"):].lstrip("/")
             target = (STATIC_DIR / rel).resolve()
             if not str(target).startswith(str(STATIC_DIR.resolve())) or not target.is_file():
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
-            ctype, _ = mimetypes.guess_type(str(target))
+            ctype = _explicit_mime.get(target.suffix.lower()) or mimetypes.guess_type(str(target))[0]
             self._send_bytes(target.read_bytes(), ctype or "application/octet-stream")
             return
 
@@ -415,7 +426,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             if not str(target).startswith(str(ASSETS_DIR.resolve())) or not target.is_file():
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
-            ctype, _ = mimetypes.guess_type(str(target))
+            ctype = _explicit_mime.get(target.suffix.lower()) or mimetypes.guess_type(str(target))[0]
             self._send_bytes(target.read_bytes(), ctype or "application/octet-stream")
             return
 
