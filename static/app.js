@@ -7743,6 +7743,385 @@ function renderBestOfDeepDive(ctx) {
   `;
 }
 
+// ============================================================================
+// INSTITUTIONAL FX-DESK PANEL + STICKY SESSION / COUNTDOWN TOP-BAR
+// ============================================================================
+function renderFxDesk() {
+  const updEl = document.getElementById("fxd-updated-badge");
+  const cCross = document.getElementById("fxd-crosses");
+  const cEu = document.getElementById("fxd-eurisk");
+  const cReal = document.getElementById("fxd-realcurve");
+  const cSent = document.getElementById("fxd-sentvol");
+  if (!cCross || !cEu || !cReal || !cSent) return;
+
+  const fd = state && state.fxDesk;
+  if (!fd) {
+    const empty = `<div style="font-size:12px; color:var(--text-muted); padding:10px 0;">FX-Desk Live-Daten werden beim nächsten Abruf geladen…</div>`;
+    cCross.innerHTML = empty;
+    cEu.innerHTML = empty;
+    cReal.innerHTML = empty;
+    cSent.innerHTML = empty;
+    return;
+  }
+  if (updEl) updEl.textContent = `Stand: ${fd.updated || "Aktuell"}`;
+
+  const fmtPct = (v) => {
+    if (typeof v !== "number" || Number.isNaN(v)) return "—";
+    const col = v > 0.02 ? "var(--strong)" : v < -0.02 ? "var(--weak)" : "var(--text-secondary)";
+    return `<strong style="color:${col};">${v >= 0 ? "+" : ""}${v.toFixed(2)}%</strong>`;
+  };
+  const fmtBp = (v, invertColor = false) => {
+    if (typeof v !== "number" || Number.isNaN(v)) return "—";
+    const eff = invertColor ? -v : v;
+    const col = eff > 0.5 ? "var(--strong)" : eff < -0.5 ? "var(--weak)" : "var(--text-secondary)";
+    return `<strong style="color:${col};">${v >= 0 ? "+" : ""}${v.toFixed(1)} bp</strong>`;
+  };
+
+  // --- CARD 1: EUR-CROSSES & CROSS-ASSET MATRIX ---
+  const cr = fd.crosses || {};
+  const crItems = Array.isArray(cr.items) ? cr.items : [];
+  const sigChip = (sig) => {
+    if (sig === "BULL") return `<span class="status-pill strong" style="padding:1px 6px; font-size:9.5px;">EUR ↑</span>`;
+    if (sig === "BEAR") return `<span class="status-pill weak" style="padding:1px 6px; font-size:9.5px;">EUR ↓</span>`;
+    return `<span class="status-pill neutral" style="padding:1px 6px; font-size:9.5px;">→</span>`;
+  };
+  const relEq = typeof cr.sx5eVsSpx5d === "number"
+    ? `Euro Stoxx 50 vs. S&amp;P 500 (5T): <strong style="color:${cr.sx5eVsSpx5d >= 0 ? "var(--strong)" : "var(--weak)"};">${cr.sx5eVsSpx5d >= 0 ? "+" : ""}${cr.sx5eVsSpx5d.toFixed(2)}%</strong> (${cr.sx5eVsSpx5d >= 0 ? "EU-Outperformance → EUR-Stütze" : "US-Outperformance → USD-Sog"})`
+    : "";
+
+  cCross.innerHTML = `
+    <div class="fxd-card-head">
+      <div>
+        <div class="fxd-card-title">1. EUR-Cross-Check &amp; Cross-Asset Matrix</div>
+        <div class="fxd-card-sub">Prüft, ob eine Bewegung echte EUR-Stärke/-Schwäche oder reiner USD-Treiber (DXY) ist</div>
+      </div>
+      <span class="status-pill ${escHtml(cr.verdictCls || "neutral")}" style="padding:2px 8px; font-size:10.5px;"><span class="status-dot"></span>${escHtml(cr.verdictLabel || "—")}</span>
+    </div>
+    <div class="table-wrap">
+      <table class="fxd-mini-tbl mono">
+        <thead>
+          <tr><th>Instrument</th><th class="num">Kurs</th><th class="num">1T</th><th class="num">5T</th><th class="num">Signal</th></tr>
+        </thead>
+        <tbody>
+          ${crItems.map(it => {
+            const valFmt = `${it.unit || ""}${Number(it.last).toFixed(Number(it.decimals || 0))}`;
+            return `
+              <tr>
+                <td><strong style="color:var(--text);">${escHtml(it.label)}</strong> <span style="font-size:10px; color:var(--text-muted);">${escHtml(it.desc)}</span></td>
+                <td class="num"><strong style="color:var(--text);">${escHtml(valFmt)}</strong></td>
+                <td class="num">${fmtPct(it.d1Pct)}</td>
+                <td class="num">${fmtPct(it.d5Pct)}</td>
+                <td class="num">${sigChip(it.eurSig)}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+    <div class="fxd-note">${escHtml(cr.verdictDetail || "")}${relEq ? `<br/>${relEq}` : ""}</div>
+  `;
+
+  // --- CARD 2: EUROPA-RISIKO & ENERGIE / TERMS-OF-TRADE ---
+  const eu = fd.euRisk || {};
+  const btp = eu.btpBund;
+  const oat = eu.oatBund;
+  const ttf = eu.ttf;
+  const brent = eu.brent;
+  const spColor = (bps, warnAt) => bps >= warnAt ? "var(--weak)" : "var(--text)";
+
+  cEu.innerHTML = `
+    <div class="fxd-card-head">
+      <div>
+        <div class="fxd-card-title">2. Europa-Risiko &amp; Energie (Terms-of-Trade)</div>
+        <div class="fxd-card-sub">Peripherie-Spreads (BTP/OAT vs. Bund) + Erdgas TTF &amp; Brent als EUR-Belastungsfilter</div>
+      </div>
+      <span class="status-pill ${escHtml(eu.cls || "neutral")}" style="padding:2px 8px; font-size:10.5px;"><span class="status-dot"></span>${escHtml(eu.label || "—")}</span>
+    </div>
+    <div class="fxd-kv-grid mono">
+      <div class="fxd-kv">
+        <div class="fxd-kv-lbl"><span>BTP&minus;Bund 10Y (IT&minus;DE)</span><span>${btp && btp.bps >= 135 ? "⚠ Stress" : "OK"}</span></div>
+        <div class="fxd-kv-val" style="color:${btp ? spColor(btp.bps, 135) : "var(--text)"};">${btp ? `+${btp.bps.toFixed(0)} bps` : "—"}</div>
+        <div class="fxd-kv-meta">
+          <span>${btp ? `IT ${btp.legA.toFixed(2)}% / DE ${btp.legB.toFixed(2)}%` : "—"}</span>
+          <span>5T: ${btp ? fmtBp(btp.d5Bps, true) : "—"}</span>
+        </div>
+      </div>
+      <div class="fxd-kv">
+        <div class="fxd-kv-lbl"><span>OAT&minus;Bund 10Y (FR&minus;DE)</span><span>${oat && oat.bps >= 95 ? "⚠ Erhöht" : "OK"}</span></div>
+        <div class="fxd-kv-val" style="color:${oat ? spColor(oat.bps, 95) : "var(--text)"};">${oat ? `+${oat.bps.toFixed(0)} bps` : "—"}</div>
+        <div class="fxd-kv-meta">
+          <span>${oat ? `FR ${oat.legA.toFixed(2)}% / DE ${oat.legB.toFixed(2)}%` : "—"}</span>
+          <span>5T: ${oat ? fmtBp(oat.d5Bps, true) : "—"}</span>
+        </div>
+      </div>
+      <div class="fxd-kv">
+        <div class="fxd-kv-lbl"><span>TTF Erdgas (Europa)</span><span>€/MWh</span></div>
+        <div class="fxd-kv-val" style="color:${ttf && ttf.last >= 55 ? "var(--weak)" : "var(--text)"};">${ttf ? `€${Number(ttf.last).toFixed(2)}` : "—"}</div>
+        <div class="fxd-kv-meta">
+          <span>1T: ${ttf ? fmtPct(ttf.d1Pct) : "—"}</span>
+          <span>5T: ${ttf ? fmtPct(ttf.d5Pct) : "—"}</span>
+        </div>
+      </div>
+      <div class="fxd-kv">
+        <div class="fxd-kv-lbl"><span>Brent Rohöl</span><span>USD/bbl</span></div>
+        <div class="fxd-kv-val" style="color:${brent && brent.last >= 85 ? "var(--neutral)" : "var(--text)"};">${brent ? `$${Number(brent.last).toFixed(2)}` : "—"}</div>
+        <div class="fxd-kv-meta">
+          <span>1T: ${brent ? fmtPct(brent.d1Pct) : "—"}</span>
+          <span>5T: ${brent ? fmtPct(brent.d5Pct) : "—"}</span>
+        </div>
+      </div>
+    </div>
+    <div class="fxd-note">
+      ${Array.isArray(eu.flags) && eu.flags.length
+        ? `<strong>Aktive Belastungsfaktoren:</strong> ${eu.flags.map(escHtml).join(" · ")} — steigende EU-Energiepreise &amp; breite Peripherie-Spreads dämpfen EUR-Rallyes.`
+        : "Keine akuten Stress-Signale aus EU-Staatsanleihen oder Energiemärkten."}
+    </div>
+  `;
+
+  // --- CARD 3: REALZINSEN (US 10Y TIPS VS BREAKEVEN) & 2s10s KURVE ---
+  const rc = fd.realCurve || {};
+  const nom10 = rc.us10Nom;
+  const real10 = rc.us10Real;
+  const be10 = rc.us10Breakeven;
+  const realShare = (typeof nom10 === "number" && typeof real10 === "number" && nom10 > 0)
+    ? Math.max(10, Math.min(90, Math.round((real10 / nom10) * 100)))
+    : 55;
+  const u210 = rc.us2s10s;
+  const d210 = rc.de2s10s;
+
+  cReal.innerHTML = `
+    <div class="fxd-card-head">
+      <div>
+        <div class="fxd-card-title">3. Realzinsen (US TIPS) &amp; Zinskurven-Steilheit (2s10s)</div>
+        <div class="fxd-card-sub">Nominalzins-Zerlegung (Realzins vs. Breakeven-Inflation) + US/DE 2s10s Kurven-Regime</div>
+      </div>
+      <span class="status-pill ${escHtml(rc.verdictCls || "neutral")}" style="padding:2px 8px; font-size:10.5px;"><span class="status-dot"></span>${escHtml(rc.verdict || "—")}</span>
+    </div>
+    <div class="fxd-kv-grid mono">
+      <div class="fxd-kv">
+        <div class="fxd-kv-lbl"><span>US 10Y Realzins (TIPS)</span><span>${rc.asOf ? escHtml(rc.asOf) : "UST"}</span></div>
+        <div class="fxd-kv-val" style="color:#f59e0b;">${typeof real10 === "number" ? `${real10.toFixed(2)}%` : "—"}</div>
+        <div class="fxd-kv-meta">
+          <span>1T: ${fmtBp(rc.us10RealD1Bps, true)}</span>
+          <span>5T: ${fmtBp(rc.us10RealD5Bps, true)}</span>
+        </div>
+      </div>
+      <div class="fxd-kv">
+        <div class="fxd-kv-lbl"><span>US 10Y Breakeven (Infl.)</span><span>Nom ${typeof nom10 === "number" ? nom10.toFixed(2) + "%" : "—"}</span></div>
+        <div class="fxd-kv-val" style="color:#38bdf8;">${typeof be10 === "number" ? `${be10.toFixed(2)}%` : "—"}</div>
+        <div class="fxd-kv-meta">
+          <span>5T: ${fmtBp(rc.us10BreakevenD5Bps, false)}</span>
+          <span>TIPS 5Y ${typeof rc.us5Real === "number" ? rc.us5Real.toFixed(2) + "%" : "—"} · 30Y ${typeof rc.us30Real === "number" ? rc.us30Real.toFixed(2) + "%" : "—"}</span>
+        </div>
+      </div>
+      <div class="fxd-kv">
+        <div class="fxd-kv-lbl"><span>US 2s10s Kurve</span><span>${u210 ? escHtml(u210.regime || "") : "—"}</span></div>
+        <div class="fxd-kv-val">${u210 ? `${u210.bps >= 0 ? "+" : ""}${u210.bps.toFixed(1)} bp` : "—"}</div>
+        <div class="fxd-kv-meta">
+          <span>${u210 ? `10Y ${u210.legA.toFixed(2)}% − 2Y ${u210.legB.toFixed(2)}%` : "—"}</span>
+          <span>5T: ${u210 ? fmtBp(u210.d5Bps, false) : "—"}</span>
+        </div>
+      </div>
+      <div class="fxd-kv">
+        <div class="fxd-kv-lbl"><span>DE 2s10s Kurve</span><span>${d210 ? escHtml(d210.regime || "") : "—"}</span></div>
+        <div class="fxd-kv-val">${d210 ? `${d210.bps >= 0 ? "+" : ""}${d210.bps.toFixed(1)} bp` : "—"}</div>
+        <div class="fxd-kv-meta">
+          <span>${d210 ? `10Y ${d210.legA.toFixed(2)}% − 2Y ${d210.legB.toFixed(2)}%` : "—"}</span>
+          <span>5T: ${d210 ? fmtBp(d210.d5Bps, false) : "—"}</span>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:4px;">
+      <div class="mono" style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted);">
+        <span>Realzins-Anteil am US 10Y: <strong style="color:#f59e0b;">${realShare}%</strong></span>
+        <span>Breakeven-Inflation: <strong style="color:#38bdf8;">${100 - realShare}%</strong></span>
+      </div>
+      <div class="fxd-split-bar">
+        <div style="width:${realShare}%; background:#f59e0b;"></div>
+        <div style="width:${100 - realShare}%; background:#38bdf8;"></div>
+      </div>
+    </div>
+  `;
+
+  // --- CARD 4: RETAIL SENTIMENT (CONTRARIAN) & VOLATILITÄTS-REGIME / ERWARTETE RANGE ---
+  const ret = fd.retailSentiment;
+  const vol = fd.volatility;
+  const retBar = ret ? `
+    <div style="display:flex; flex-direction:column; gap:5px;">
+      <div class="mono" style="display:flex; justify-content:space-between; font-size:11px;">
+        <span style="color:var(--strong); font-weight:700;">Retail Long: ${ret.longPct.toFixed(1)}%</span>
+        <span style="color:var(--weak); font-weight:700;">Retail Short: ${ret.shortPct.toFixed(1)}%</span>
+      </div>
+      <div class="fxd-split-bar">
+        <div style="width:${ret.longPct}%; background:var(--strong);"></div>
+        <div style="width:${ret.shortPct}%; background:var(--weak);"></div>
+      </div>
+      <div class="fxd-broker-chips mono">
+        ${(ret.brokers || []).map(b => `<span class="fxd-broker-chip">${escHtml(b.name)}: <strong style="color:${b.longPct >= 65 ? "var(--weak)" : b.longPct <= 35 ? "var(--strong)" : "var(--text)"};">${b.longPct.toFixed(0)}% L</strong></span>`).join("")}
+      </div>
+    </div>
+  ` : `<div style="font-size:11.5px; color:var(--text-muted);">Retail-Sentiment wird geladen…</div>`;
+
+  const volBlock = vol ? `
+    <div class="fxd-kv-grid mono">
+      <div class="fxd-kv">
+        <div class="fxd-kv-lbl"><span>Erwartete Tages- / Wochen-Range</span><span>${vol.eventUpliftPct > 0 ? `+${vol.eventUpliftPct}% Event` : "1σ"}</span></div>
+        <div class="fxd-kv-val">&plusmn;${vol.dailyRangePips}p <span style="font-size:12px; font-weight:600; color:var(--text-muted);">/ Woche &plusmn;${vol.weeklyRangePips}p</span></div>
+        <div class="fxd-kv-meta"><span>Wochenband: <strong>${vol.weekLow.toFixed(4)} – ${vol.weekHigh.toFixed(4)}</strong></span></div>
+      </div>
+      <div class="fxd-kv">
+        <div class="fxd-kv-lbl"><span>Realisierte Vola (EUR/USD)</span><span class="status-pill ${escHtml(vol.cls)}" style="padding:1px 6px; font-size:9.5px;">${escHtml(vol.label)}</span></div>
+        <div class="fxd-kv-val">${vol.rv10Pct.toFixed(2)}% <span style="font-size:11px; font-weight:600; color:var(--text-muted);">(10T)</span></div>
+        <div class="fxd-kv-meta"><span>20T: <strong>${vol.rv20Pct.toFixed(2)}%</strong> · 60T: <strong>${vol.rv60Pct.toFixed(2)}%</strong></span></div>
+      </div>
+    </div>
+  ` : "";
+
+  cSent.innerHTML = `
+    <div class="fxd-card-head">
+      <div>
+        <div class="fxd-card-title">4. Retail-Sentiment (Contrarian) &amp; Vola-Range</div>
+        <div class="fxd-card-sub">Multi-Broker Retail Positioning (Kontraindikator) + realisierte Volatilität &amp; Wochen-Range</div>
+      </div>
+      ${ret ? `<span class="status-pill ${escHtml(ret.cls)}" style="padding:2px 8px; font-size:10.5px;"><span class="status-dot"></span>${escHtml(ret.label)}</span>` : ""}
+    </div>
+    ${retBar}
+    ${volBlock}
+    <div class="fxd-note">
+      ${ret ? escHtml(ret.note) : ""}${vol && vol.nextHighEvent ? ` <strong>Nächster Vola-Katalysator:</strong> ${escHtml(vol.nextHighEvent)} (${vol.highImpactCount} High-Impact-Event${vol.highImpactCount > 1 ? "s" : ""} in 5T).` : ""}
+    </div>
+  `;
+}
+
+function updateDeskStickyBar() {
+  const sessEl = document.getElementById("desk-session-pill");
+  const cdEl = document.getElementById("desk-countdown-pill");
+  if (!sessEl && !cdEl) return;
+
+  const now = new Date();
+  // Convert to Europe/Berlin local hour & weekday cleanly
+  let berlinHour = now.getUTCHours() + 1;
+  let berlinMin = now.getUTCMinutes();
+  let berlinDay = now.getUTCDay();
+  try {
+    const fmt = new Intl.DateTimeFormat("de-DE", {
+      timeZone: "Europe/Berlin",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    });
+    const parts = Object.fromEntries(fmt.formatToParts(now).map(p => [p.type, p.value]));
+    berlinHour = Number(parts.hour);
+    berlinMin = Number(parts.minute);
+    const wd = String(parts.weekday || "").toLowerCase();
+    if (wd.startsWith("sa")) berlinDay = 6;
+    else if (wd.startsWith("so")) berlinDay = 0;
+    else berlinDay = 1;
+  } catch (_) {}
+
+  if (sessEl) {
+    const mins = berlinHour * 60 + berlinMin;
+    const hm = `${String(berlinHour).padStart(2, "0")}:${String(berlinMin).padStart(2, "0")} MEZ`;
+    let sCls = "desk-chip";
+    let sTxt = `Off-Peak · ${hm}`;
+    if (berlinDay === 6 || (berlinDay === 0 && berlinHour < 23)) {
+      sTxt = `Wochenende · ${hm}`;
+    } else if (mins >= 16 * 60 + 45 && mins <= 17 * 60 + 15) {
+      sCls = "desk-chip live-amber";
+      sTxt = `London Fix (17:00) · ${hm}`;
+    } else if (mins >= 14 * 60 && mins < 17 * 60) {
+      sCls = "desk-chip live-green";
+      sTxt = `London–NY Overlap · ${hm}`;
+    } else if (mins >= 8 * 60 && mins < 14 * 60) {
+      sCls = "desk-chip live-green";
+      sTxt = `London Session · ${hm}`;
+    } else if (mins >= 17 * 60 && mins < 22 * 60) {
+      sCls = "desk-chip live-green";
+      sTxt = `NY Session · ${hm}`;
+    } else {
+      sTxt = `Asia Session · ${hm}`;
+    }
+    sessEl.className = sCls;
+    sessEl.innerHTML = `<span class="status-dot"></span>${escHtml(sTxt)}`;
+  }
+
+  if (cdEl) {
+    const nowMs = Date.now();
+    const cal = Array.isArray(state?.calendar) ? state.calendar : [];
+    const nextHi = cal
+      .map(ev => ({ ev, ms: ev.sortKey ? Date.parse(ev.sortKey) : NaN }))
+      .filter(x => x.ev.impact === "High" && Number.isFinite(x.ms) && x.ms > nowMs)
+      .sort((a, b) => a.ms - b.ms)[0];
+
+    if (!nextHi) {
+      cdEl.className = "desk-chip live-green";
+      cdEl.innerHTML = `<span class="status-dot"></span>Kein High-Impact-Event offen`;
+    } else {
+      const diffSec = Math.max(0, Math.floor((nextHi.ms - nowMs) / 1000));
+      const d = Math.floor(diffSec / 86400);
+      const h = Math.floor((diffSec % 86400) / 3600);
+      const m = Math.floor((diffSec % 3600) / 60);
+      const s = diffSec % 60;
+      const tStr = d > 0
+        ? `${d}T ${h}h ${String(m).padStart(2, "0")}m`
+        : h > 0
+          ? `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`
+          : `${m}m ${String(s).padStart(2, "0")}s`;
+      const shortT = String(nextHi.ev.title || "Event").slice(0, 26);
+      const cls = diffSec <= 1800
+        ? "desk-chip live-red"
+        : diffSec <= 7200
+          ? "desk-chip live-amber"
+          : "desk-chip";
+      const prefix = diffSec <= 1800 ? "⚠ SPERRE: " : "⏳ ";
+      cdEl.className = cls;
+      cdEl.title = `${nextHi.ev.ccy} · ${nextHi.ev.title} (${nextHi.ev.date} ${nextHi.ev.time} MEZ)`;
+      cdEl.innerHTML = `<span class="status-dot"></span>${prefix}${escHtml(shortT)} in ${tStr}`;
+    }
+  }
+}
+
+function initDeskStickyNav() {
+  if (window._deskStickyInit) return;
+  window._deskStickyInit = true;
+  updateDeskStickyBar();
+  setInterval(updateDeskStickyBar, 1000);
+
+  const pills = Array.from(document.querySelectorAll(".desk-nav-pill"));
+  const sections = pills
+    .map(p => ({ pill: p, el: document.getElementById(p.dataset.target || "") }))
+    .filter(x => x.el);
+
+  pills.forEach(p => {
+    p.addEventListener("click", (e) => {
+      const target = document.getElementById(p.dataset.target || "");
+      if (!target) return;
+      e.preventDefault();
+      const y = target.getBoundingClientRect().top + window.scrollY - 66;
+      window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+      pills.forEach(x => x.classList.toggle("active", x === p));
+    });
+  });
+
+  if (sections.length) {
+    let ticking = false;
+    window.addEventListener("scroll", () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY + 110;
+        let activeIdx = 0;
+        for (let i = 0; i < sections.length; i++) {
+          if (sections[i].el.offsetTop <= y) activeIdx = i;
+        }
+        pills.forEach((p, i) => p.classList.toggle("active", i === activeIdx));
+        ticking = false;
+      });
+    }, { passive: true });
+  }
+}
+
 function renderAll() {
   if (!state) return;
   document.getElementById("scenario-banner").classList.toggle("visible", scenarioMode);
@@ -7755,6 +8134,7 @@ function renderAll() {
   renderRatePath();
   renderRatesTrio();
   renderStfv();
+  renderFxDesk();
   renderMtfAnalysis();
   renderTradeCockpit();
   renderEntrySignals();
@@ -7770,6 +8150,8 @@ function renderAll() {
   renderCalendar();
   renderNews();
   renderWeightsAndSources();
+  initDeskStickyNav();
+  updateDeskStickyBar();
 }
 
 // ============================================================================

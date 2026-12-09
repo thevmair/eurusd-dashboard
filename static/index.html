@@ -92,6 +92,23 @@
       </div>
     </header>
 
+    <!-- Sticky FX-Desk Navigation, Live Session & High-Impact Event Countdown -->
+    <nav id="desk-sticky-bar" class="desk-sticky-bar" aria-label="Schnellnavigation, Session und Event-Countdown">
+      <div class="desk-nav-pills">
+        <a href="#hero-section" class="desk-nav-pill active" data-target="hero-section">Übersicht</a>
+        <a href="#rate-path-panel" class="desk-nav-pill" data-target="rate-path-panel">Zinsen &amp; Trio</a>
+        <a href="#fx-desk-panel" class="desk-nav-pill" data-target="fx-desk-panel">FX-Desk</a>
+        <a href="#mtf-section" class="desk-nav-pill" data-target="mtf-section">Chart &amp; Entry</a>
+        <a href="#yields-pro-chart-panel" class="desk-nav-pill" data-target="yields-pro-chart-panel">2Y Bonds</a>
+        <a href="#cot-legacy-section" class="desk-nav-pill" data-target="cot-legacy-section">COT</a>
+        <a href="#eurusd-news-tracker" class="desk-nav-pill" data-target="eurusd-news-tracker">News &amp; Kalender</a>
+      </div>
+      <div class="desk-live-chips mono">
+        <span id="desk-session-pill" class="desk-chip"><span class="status-dot"></span>Session…</span>
+        <span id="desk-countdown-pill" class="desk-chip"><span class="status-dot"></span>Event-Scan…</span>
+      </div>
+    </nav>
+
     <!-- Scenario Banner -->
     <div id="scenario-banner" class="scenario-bar">
       <div>
@@ -101,7 +118,7 @@
     </div>
 
     <!-- Top Row: EZB | EUR/USD Signal | Fed -->
-    <section class="hero-grid" aria-label="Zentralbanken und Gesamtsignal">
+    <section id="hero-section" class="hero-grid" aria-label="Zentralbanken und Gesamtsignal">
 
       <!-- EZB Card -->
       <article class="panel panel-pad">
@@ -453,6 +470,26 @@
       </div>
     </section>
 
+    <!-- Institutional FX-Desk: EUR-Crosses · Europa-Risiko & Energie · Realzinsen & 2s10s · Retail Sentiment & Vola -->
+    <section id="fx-desk-panel" class="panel rp-panel fxdesk-panel" aria-label="FX-Desk Cross-Assets, Europa-Risiko, Realzinsen, Retail Sentiment und Volatilität">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">FX-Desk &middot; EUR-Crosses &middot; Europa-Risiko &middot; Realzinsen &amp; 2s10s &middot; Retail Sentiment &amp; Vola</h2>
+          <p class="section-sub">Institutionelle Zusatz-Treiber: EUR-vs.-USD-Check, BTP/OAT&minus;Bund &amp; TTF-Erdgas, US 10Y TIPS Realzins vs. Breakeven, Contrarian-Retail-Sentiment (9 Broker) &amp; erwartete Wochen-Range</p>
+        </div>
+        <div class="filter-group">
+          <span id="fxd-updated-badge" class="stance-chip mono">Stand: —</span>
+        </div>
+      </div>
+
+      <div class="fxdesk-grid">
+        <div class="fxd-card" id="fxd-crosses"></div>
+        <div class="fxd-card" id="fxd-eurisk"></div>
+        <div class="fxd-card" id="fxd-realcurve"></div>
+        <div class="fxd-card" id="fxd-sentvol"></div>
+      </div>
+    </section>
+
     <!-- EUR/USD Trade-Cockpit: 7-Pillar Konfluenz-Ampel · Killzones · News-Schutzschild · DXY/GBP SMT-Divergenz -->
     <section id="trade-cockpit" class="panel cockpit-panel" aria-label="EUR/USD Trade-Cockpit und Konfluenz-Ampel">
       <div id="confluence-scorecard" class="scorecard-bar">
@@ -535,7 +572,7 @@
     </section>
 
     <!-- Live Multi-Timeframe Candlestick Analysis (Weekly · Daily · 4H · 1H · 15M) -->
-    <section class="section-bar" aria-label="Live Candlestick Multi-Timeframe Analyse">
+    <section id="mtf-section" class="section-bar" aria-label="Live Candlestick Multi-Timeframe Analyse">
       <div>
         <h2 class="section-heading">Live EUR/USD Candlestick-Analyse · Weekly · Daily · 4H · 1H · 15M · 5M</h2>
         <p class="section-sub">Automatische Trend-, Struktur- (HH/HL vs. LH/LL), EMA 20/50-, RSI-, Kerzenmuster-, Session-Liquidity (Asia/London) &amp; Turtle-Soup-Analyse.</p>

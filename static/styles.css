@@ -4115,3 +4115,278 @@ body:not(.pin-locked) .pin-overlay {
   background: rgba(22, 199, 132, 0.12);
 }
 
+/* ============================================================================
+   STICKY FX-DESK NAVIGATION, LIVE SESSION & EVENT COUNTDOWN BAR
+   ============================================================================ */
+html {
+  scroll-behavior: smooth;
+}
+
+.desk-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background: rgba(17, 23, 34, 0.90);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme="light"] .desk-sticky-bar {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.desk-nav-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.desk-nav-pill {
+  text-decoration: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+
+.desk-nav-pill:hover {
+  color: var(--text);
+  background: var(--bg-subtle);
+  border-color: var(--border-subtle);
+}
+
+.desk-nav-pill.active {
+  color: var(--text);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.desk-live-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.desk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.desk-chip .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.desk-chip.live-green {
+  color: var(--strong);
+  border-color: rgba(22, 199, 132, 0.35);
+  background: var(--strong-soft);
+}
+.desk-chip.live-green .status-dot { background: var(--strong); }
+
+.desk-chip.live-amber {
+  color: var(--neutral);
+  border-color: rgba(240, 180, 41, 0.4);
+  background: var(--neutral-soft);
+}
+.desk-chip.live-amber .status-dot { background: var(--neutral); }
+
+.desk-chip.live-red {
+  color: var(--weak);
+  border-color: rgba(234, 57, 67, 0.45);
+  background: var(--weak-soft);
+}
+.desk-chip.live-red .status-dot { background: var(--weak); }
+
+/* ============================================================================
+   INSTITUTIONAL FX-DESK PANEL (CROSSES · EU RISK · REAL YIELDS · SENTIMENT/VOLA)
+   ============================================================================ */
+.fxdesk-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fxdesk-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fxd-card {
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.fxd-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fxd-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.fxd-card-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.fxd-mini-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.fxd-mini-tbl th {
+  text-align: left;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.fxd-mini-tbl th.num,
+.fxd-mini-tbl td.num {
+  text-align: right;
+}
+
+.fxd-mini-tbl td {
+  padding: 5px 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  color: var(--text-secondary);
+}
+
+.fxd-mini-tbl tr:last-child td {
+  border-bottom: none;
+}
+
+.fxd-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fxd-kv {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fxd-kv-lbl {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.fxd-kv-val {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.15;
+}
+
+.fxd-kv-meta {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fxd-split-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.fxd-broker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 10.5px;
+}
+
+.fxd-broker-chip {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.fxd-note {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.42;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 980px) {
+  .fxdesk-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .fxd-kv-grid {
+    grid-template-columns: 1fr;
+  }
+}

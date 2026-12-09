@@ -3460,6 +3460,491 @@ def fetch_yields_2y_long_history(years: int = 5) -> dict[str, Any] | None:
     }
 
 
+def fetch_fx_desk_bundle() -> dict[str, Any]:
+    """Fetches live FX-Desk feeds in parallel: EUR crosses & commodities (Yahoo), EU sovereign spreads (CNBC), US TIPS real yields (US Treasury), and multi-broker retail sentiment (FXSSI)."""
+    now_utc = datetime.now(timezone.utc)
+    cur_yr = now_utc.year
+    end_s = (now_utc + timedelta(days=2)).strftime("%Y%m%d000000")
+    start_s = (now_utc - timedelta(days=45)).strftime("%Y%m%d000000")
+
+    def _fetch_yf_pair(sym: str) -> dict[str, Any] | None:
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym, safe='')}?range=1mo&interval=1d"
+        raw = json.loads(http_get_text(url, timeout=7))
+        res = (raw.get("chart") or {}).get("result") or []
+        if not res:
+            return None
+        cl = [float(c) for c in (((res[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or []) if c is not None]
+        if len(cl) < 2:
+            return None
+        last = cl[-1]
+        prev1 = cl[-2]
+        prev5 = cl[max(0, len(cl) - 6)]
+        d1_pct = round(((last - prev1) / prev1) * 100.0, 2) if prev1 else 0.0
+        d5_pct = round(((last - prev5) / prev5) * 100.0, 2) if prev5 else 0.0
+        return {"last": round(last, 4), "prev1": round(prev1, 4), "prev5": round(prev5, 4), "d1Pct": d1_pct, "d5Pct": d5_pct}
+
+    def _fetch_cnbc_quotes() -> dict[str, dict[str, float]]:
+        url = (
+            "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol"
+            "?symbols=US2Y|US10Y|DE2Y-DE|DE10Y-DE|IT10Y-IT|FR10Y-FR&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json"
+        )
+        raw = json.loads(http_get_text(url, timeout=8))
+        out: dict[str, dict[str, float]] = {}
+        for q in (raw.get("FormattedQuoteResult") or {}).get("FormattedQuote") or []:
+            sym = q.get("symbol") or ""
+            try:
+                last = float(str(q.get("last") or "").replace("%", "").replace("+", "").strip())
+            except ValueError:
+                continue
+            try:
+                prev = float(str(q.get("previous_day_closing") or "").replace("%", "").replace("+", "").strip())
+            except ValueError:
+                prev = last
+            out[sym] = {"last": round(last, 4), "prev": round(prev, 4), "d1Bps": round((last - prev) * 100.0, 1)}
+        return out
+
+    def _fetch_cnbc_1d_closes(sym: str) -> list[tuple[str, float]]:
+        url = f"https://ts-api.cnbc.com/harmony/app/bars/{urllib.parse.quote(sym, safe='')}/1D/{start_s}/{end_s}/adjusted/EST5EDT.json"
+        raw = json.loads(http_get_text(url, timeout=8))
+        bars = (raw.get("barData") or {}).get("priceBars") or []
+        by_d: dict[str, float] = {}
+        for b in bars:
+            tt = str(b.get("tradeTime") or "")
+            if len(tt) < 8:
+                continue
+            try:
+                by_d[f"{tt[0:4]}-{tt[4:6]}-{tt[6:8]}"] = round(float(b["close"]), 4)
+            except (KeyError, TypeError, ValueError):
+                continue
+        return sorted(by_d.items(), key=lambda x: x[0])
+
+    def _fetch_ust_real_yields() -> list[dict[str, Any]]:
+        url = (
+            f"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+            f"daily-treasury-rates.csv/{cur_yr}/all?type=daily_treasury_real_yield_curve&field_tdr_date_value={cur_yr}&page&_format=csv"
+        )
+        txt = http_get_text(url, timeout=9)
+        rows: list[dict[str, Any]] = []
+        for r in csv.DictReader(io.StringIO(txt)):
+            d = (r.get("Date") or "").strip()
+            v10 = (r.get("10 YR") or "").strip()
+            if "/" not in d or not v10:
+                continue
+            parts = d.split("/")
+            if len(parts) != 3:
+                continue
+            try:
+                iso = f"{parts[2]}-{parts[0].zfill(2)}-{parts[1].zfill(2)}"
+                row = {"iso": iso, "y10": round(float(v10), 2)}
+                for col, key in (("5 YR", "y5"), ("30 YR", "y30")):
+                    val_s = (r.get(col) or "").strip()
+                    if val_s:
+                        row[key] = round(float(val_s), 2)
+                rows.append(row)
+            except ValueError:
+                continue
+        rows.sort(key=lambda x: x["iso"])
+        return rows[-40:]
+
+    def _fetch_fxssi_retail() -> dict[str, Any] | None:
+        raw = json.loads(http_get_text("https://c.fxssi.com/api/current-ratios", timeout=7))
+        eur = (raw.get("pairs") or {}).get("EURUSD")
+        titles = raw.get("broker_titles") or {}
+        if not isinstance(eur, dict):
+            return None
+        brokers: list[dict[str, Any]] = []
+        for k, v in eur.items():
+            if k in ("average", "oip"):
+                continue
+            try:
+                pct = round(float(v), 1)
+            except (TypeError, ValueError):
+                continue
+            if 0.0 <= pct <= 100.0:
+                brokers.append({"id": k, "name": str(titles.get(k) or k), "longPct": pct})
+        brokers.sort(key=lambda x: x["longPct"], reverse=True)
+        try:
+            avg_long = round(float(eur.get("average")), 1)
+        except (TypeError, ValueError):
+            avg_long = round(sum(b["longPct"] for b in brokers) / max(1, len(brokers)), 1)
+        return {"longPct": avg_long, "shortPct": round(100.0 - avg_long, 1), "brokers": brokers}
+
+    yf_syms = {
+        "eurgbp": "EURGBP=X",
+        "eurjpy": "EURJPY=X",
+        "eurchf": "EURCHF=X",
+        "dxy": "DX-Y.NYB",
+        "sx5e": "^STOXX50E",
+        "spx": "^GSPC",
+        "brent": "BZ=F",
+        "ttf": "TTF=F",
+        "gold": "GC=F",
+    }
+    cnbc_hist_syms = ("US2Y", "US10Y", "DE2Y-DE", "DE10Y-DE", "IT10Y-IT", "FR10Y-FR")
+
+    out: dict[str, Any] = {"yf": {}, "cnbcQuotes": {}, "cnbcHist": {}, "ustReal": [], "retail": None}
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        f_yf = {k: pool.submit(_fetch_yf_pair, sym) for k, sym in yf_syms.items()}
+        f_cq = pool.submit(_fetch_cnbc_quotes)
+        f_ch = {sym: pool.submit(_fetch_cnbc_1d_closes, sym) for sym in cnbc_hist_syms}
+        f_real = pool.submit(_fetch_ust_real_yields)
+        f_ret = pool.submit(_fetch_fxssi_retail)
+
+        for k, fut in f_yf.items():
+            try:
+                val = fut.result()
+                if val:
+                    out["yf"][k] = val
+            except Exception:
+                pass
+        try:
+            out["cnbcQuotes"] = f_cq.result() or {}
+        except Exception:
+            pass
+        for sym, fut in f_ch.items():
+            try:
+                pts = fut.result() or []
+                if pts:
+                    out["cnbcHist"][sym] = pts
+            except Exception:
+                pass
+        try:
+            out["ustReal"] = f_real.result() or []
+        except Exception:
+            pass
+        try:
+            out["retail"] = f_ret.result()
+        except Exception:
+            pass
+
+    return out
+
+
+def build_fx_desk_payload(
+    raw: dict[str, Any] | None,
+    ohlc_1d: list[list[Any]] | None = None,
+    calendar_items: list[dict[str, Any]] | None = None,
+    spot_rate: float | None = None,
+) -> dict[str, Any] | None:
+    """Builds the unified institutional FX-Desk payload (Crosses, EU Risk & Energy, Real Yields & 2s10s, Retail Contrarian & Volatility Range)."""
+    if not raw:
+        return None
+    yf = raw.get("yf") or {}
+    cq = raw.get("cnbcQuotes") or {}
+    ch = raw.get("cnbcHist") or {}
+    ust_real = raw.get("ustReal") or []
+    retail_raw = raw.get("retail")
+
+    # 1. EUR-Cross & Cross-Asset Matrix
+    cross_items: list[dict[str, Any]] = []
+    cross_defs = [
+        ("eurgbp", "EUR/GBP", 4, "", "EUR vs. Pfund"),
+        ("eurjpy", "EUR/JPY", 2, "", "EUR vs. Yen (Risk)"),
+        ("eurchf", "EUR/CHF", 4, "", "EUR vs. Franken"),
+        ("dxy", "DXY (Dollar)", 2, "", "US-Dollar-Index"),
+        ("sx5e", "Euro Stoxx 50", 0, "", "EU-Aktien"),
+        ("spx", "S&P 500", 0, "", "US-Aktien"),
+        ("gold", "Gold (XAU)", 0, "$", "Safe-Haven / Realzins"),
+    ]
+    for k, label, dec, unit, desc in cross_defs:
+        q = yf.get(k)
+        if not q:
+            continue
+        d5 = float(q["d5Pct"])
+        if k == "dxy":
+            eur_sig = "BULL" if d5 <= -0.25 else ("BEAR" if d5 >= 0.25 else "NEUT")
+        elif k in ("eurgbp", "eurjpy", "eurchf"):
+            eur_sig = "BULL" if d5 >= 0.20 else ("BEAR" if d5 <= -0.20 else "NEUT")
+        elif k == "gold":
+            eur_sig = "BULL" if d5 >= 1.0 else ("BEAR" if d5 <= -1.0 else "NEUT")
+        else:
+            eur_sig = "NEUT"
+        cross_items.append({
+            "key": k,
+            "label": label,
+            "desc": desc,
+            "last": q["last"],
+            "decimals": dec,
+            "unit": unit,
+            "d1Pct": q["d1Pct"],
+            "d5Pct": d5,
+            "eurSig": eur_sig,
+        })
+
+    # Determine whether current 5T move is broad EUR strength/weakness or pure USD/DXY driven
+    eur_cross_5d = [yf[k]["d5Pct"] for k in ("eurgbp", "eurjpy", "eurchf") if k in yf]
+    up_cnt = sum(1 for v in eur_cross_5d if v >= 0.18)
+    dn_cnt = sum(1 for v in eur_cross_5d if v <= -0.18)
+    dxy_5d = float((yf.get("dxy") or {}).get("d5Pct") or 0.0)
+    if up_cnt >= 2 and dn_cnt == 0:
+        cross_verdict = "EUR_STRENGTH"
+        cross_verdict_cls = "strong"
+        cross_verdict_label = "Echte EUR-Stärke (breit über Crosses)"
+        cross_verdict_detail = f"{up_cnt}/3 EUR-Crosses steigen auf 5T-Sicht (DXY 5T: {dxy_5d:+.2f}%) → breit abgestützte Euro-Nachfrage."
+    elif dn_cnt >= 2 and up_cnt == 0:
+        cross_verdict = "EUR_WEAKNESS"
+        cross_verdict_cls = "weak"
+        cross_verdict_label = "Echte EUR-Schwäche (breit über Crosses)"
+        cross_verdict_detail = f"{dn_cnt}/3 EUR-Crosses fallen auf 5T-Sicht (DXY 5T: {dxy_5d:+.2f}%) → eigenständige Euro-Schwäche."
+    elif abs(dxy_5d) >= 0.35:
+        cross_verdict = "USD_DRIVEN"
+        cross_verdict_cls = "weak" if dxy_5d > 0 else "strong"
+        cross_verdict_label = f"Reiner USD-Treiber (DXY {dxy_5d:+.2f}%)"
+        cross_verdict_detail = "EUR-Crosses laufen uneinheitlich — EUR/USD wird aktuell primär über die US-Dollar-Seite (DXY) bewegt."
+    else:
+        cross_verdict = "MIXED"
+        cross_verdict_cls = "neutral"
+        cross_verdict_label = "Gemischt / Selektive Cross-Flows"
+        cross_verdict_detail = f"Weder einseitiger EUR- noch DXY-Impuls (DXY 5T: {dxy_5d:+.2f}%)."
+
+    sx5e_vs_spx_5d = None
+    if "sx5e" in yf and "spx" in yf:
+        sx5e_vs_spx_5d = round(float(yf["sx5e"]["d5Pct"]) - float(yf["spx"]["d5Pct"]), 2)
+
+    # 2. Europe Risk (BTP-Bund & OAT-Bund 10Y) & Energy (TTF Gas & Brent)
+    def _hist_delta_5d(sym: str, fallback_last: float | None = None) -> tuple[float | None, float | None]:
+        pts = ch.get(sym) or []
+        if len(pts) >= 6:
+            return pts[-1][1], round((pts[-1][1] - pts[-6][1]) * 100.0, 1)
+        if pts:
+            return pts[-1][1], round((pts[-1][1] - pts[0][1]) * 100.0, 1)
+        return fallback_last, None
+
+    def _pair_spread_bps(num_sym: str, den_sym: str) -> dict[str, Any] | None:
+        qn = cq.get(num_sym)
+        qd = cq.get(den_sym)
+        hn = ch.get(num_sym) or []
+        hd = ch.get(den_sym) or []
+        if not qn or not qd:
+            if not hn or not hd:
+                return None
+            n_now, d_now = hn[-1][1], hd[-1][1]
+            n_prev, d_prev = (hn[-2][1] if len(hn) >= 2 else n_now), (hd[-2][1] if len(hd) >= 2 else d_now)
+        else:
+            n_now, d_now = qn["last"], qd["last"]
+            n_prev, d_prev = qn["prev"], qd["prev"]
+        sp_now = round((n_now - d_now) * 100.0, 1)
+        sp_d1 = round(((n_now - d_now) - (n_prev - d_prev)) * 100.0, 1)
+        sp_d5 = None
+        if len(hn) >= 6 and len(hd) >= 6:
+            n_map = dict(hn)
+            d_map = dict(hd)
+            common = sorted(set(n_map.keys()) & set(d_map.keys()))
+            if len(common) >= 6:
+                sp_5ago = (n_map[common[-6]] - d_map[common[-6]]) * 100.0
+                sp_d5 = round(sp_now - sp_5ago, 1)
+        return {
+            "bps": sp_now,
+            "d1Bps": sp_d1,
+            "d5Bps": sp_d5,
+            "legA": round(n_now, 2),
+            "legB": round(d_now, 2),
+        }
+
+    btp_bund = _pair_spread_bps("IT10Y-IT", "DE10Y-DE")
+    oat_bund = _pair_spread_bps("FR10Y-FR", "DE10Y-DE")
+    ttf_q = yf.get("ttf")
+    brent_q = yf.get("brent")
+
+    eu_stress_flags: list[str] = []
+    if oat_bund and oat_bund["bps"] >= 95:
+        eu_stress_flags.append(f"OAT–Bund erhöht ({oat_bund['bps']:.0f} bp)")
+    if btp_bund and btp_bund["bps"] >= 135:
+        eu_stress_flags.append(f"BTP–Bund Stress ({btp_bund['bps']:.0f} bp)")
+    if ttf_q and ttf_q["last"] >= 55:
+        eu_stress_flags.append(f"TTF Gas hoch (€{ttf_q['last']:.1f})")
+    if brent_q and brent_q["last"] >= 85:
+        eu_stress_flags.append(f"Brent hoch (${brent_q['last']:.1f})")
+
+    if len(eu_stress_flags) >= 2:
+        eu_risk_cls = "weak"
+        eu_risk_label = "EUR-Belastung (Energie / Peripherie)"
+    elif len(eu_stress_flags) == 1:
+        eu_risk_cls = "neutral"
+        eu_risk_label = "Erhöhte Wachsamkeit"
+    else:
+        eu_risk_cls = "strong"
+        eu_risk_label = "Entspannt (kein EU-Stress)"
+
+    # 3. Real Yields (US 10Y TIPS vs Breakeven) & 2s10s Curve Steepness
+    us10_now = (cq.get("US10Y") or {}).get("last")
+    if us10_now is None and ch.get("US10Y"):
+        us10_now = ch["US10Y"][-1][1]
+    _, us10_d5 = _hist_delta_5d("US10Y", us10_now)
+    _, us2_d5 = _hist_delta_5d("US2Y")
+    _, de10_d5 = _hist_delta_5d("DE10Y-DE")
+    _, de2_d5 = _hist_delta_5d("DE2Y-DE")
+
+    real10_now = ust_real[-1]["y10"] if ust_real else None
+    real10_prev = ust_real[-2]["y10"] if len(ust_real) >= 2 else real10_now
+    real10_5ago = ust_real[max(0, len(ust_real) - 6)]["y10"] if ust_real else None
+    real10_d1 = round((real10_now - real10_prev) * 100.0, 1) if (real10_now is not None and real10_prev is not None) else None
+    real10_d5 = round((real10_now - real10_5ago) * 100.0, 1) if (real10_now is not None and real10_5ago is not None) else None
+    real5_now = ust_real[-1].get("y5") if ust_real else None
+    real30_now = ust_real[-1].get("y30") if ust_real else None
+
+    be10_now = round(us10_now - real10_now, 2) if (us10_now is not None and real10_now is not None) else None
+    be10_d5 = round(us10_d5 - real10_d5, 1) if (us10_d5 is not None and real10_d5 is not None) else None
+
+    if real10_d5 is not None and abs(real10_d5) >= 3.0:
+        if real10_d5 > 0:
+            real_verdict = "Realzins steigt → Stark USD (EUR/USD ↓)"
+            real_cls = "weak"
+        else:
+            real_verdict = "Realzins fällt → USD-Entlastung (EUR/USD ↑)"
+            real_cls = "strong"
+    elif be10_d5 is not None and abs(be10_d5) >= 4.0:
+        real_verdict = "Primär Inflationserwartung (Breakeven) → schwächerer USD-Effekt"
+        real_cls = "neutral"
+    else:
+        real_verdict = "US Realzins stabil (5T)"
+        real_cls = "neutral"
+
+    def _curve_regime(sp_d5: float | None, long_d5: float | None) -> str:
+        if sp_d5 is None or abs(sp_d5) < 2.0:
+            return "Kurve stabil"
+        if sp_d5 > 0:
+            return "Bear Steepener" if (long_d5 is not None and long_d5 > 0) else "Bull Steepener"
+        return "Bull Flattener" if (long_d5 is not None and long_d5 < 0) else "Bear Flattener"
+
+    us_2s10s = _pair_spread_bps("US10Y", "US2Y")
+    if us_2s10s:
+        us_2s10s["regime"] = _curve_regime(us_2s10s.get("d5Bps"), us10_d5)
+    de_2s10s = _pair_spread_bps("DE10Y-DE", "DE2Y-DE")
+    if de_2s10s:
+        de_2s10s["regime"] = _curve_regime(de_2s10s.get("d5Bps"), de10_d5)
+
+    # 4A. Retail Sentiment Contrarian (FXSSI Multi-Broker)
+    retail_out = None
+    if retail_raw:
+        lp = float(retail_raw["longPct"])
+        if lp >= 62.0:
+            r_sig = "CONTRARIAN_BEAR"
+            r_cls = "weak"
+            r_lbl = f"Contrarian Bearish ({lp:.1f}% Long)"
+            r_note = "Breite Retail-Mehrheit ist Long EUR/USD → historisch oft Gegenwind für Long-Breakouts."
+        elif lp <= 38.0:
+            r_sig = "CONTRARIAN_BULL"
+            r_cls = "strong"
+            r_lbl = f"Contrarian Bullish ({lp:.1f}% Long)"
+            r_note = "Breite Retail-Mehrheit ist Short EUR/USD → Short-Squeeze-Potenzial nach oben."
+        else:
+            r_sig = "NEUTRAL"
+            r_cls = "neutral"
+            r_lbl = f"Ausgeglichen ({lp:.1f}% Long)"
+            r_note = "Keine extreme Retail-Positionierung — aktuell kein starkes Kontrasignal."
+        retail_out = {
+            "longPct": lp,
+            "shortPct": retail_raw["shortPct"],
+            "signal": r_sig,
+            "cls": r_cls,
+            "label": r_lbl,
+            "note": r_note,
+            "brokers": retail_raw["brokers"][:6],
+        }
+
+    # 4B. Volatility Regime & Expected Daily/Weekly Range (from 1D EUR/USD candles + upcoming High-Impact calendar events)
+    vol_out = None
+    bars_1d = sorted((b for b in (ohlc_1d or []) if isinstance(b, (list, tuple)) and len(b) >= 5), key=lambda x: int(x[0]))
+    if len(bars_1d) >= 15:
+        closes = [float(b[4]) for b in bars_1d if float(b[4]) > 0]
+        rets = [math.log(closes[i] / closes[i - 1]) for i in range(1, len(closes))]
+
+        def _ann_vol(arr: list[float]) -> float:
+            if len(arr) < 3:
+                return 0.0
+            m = sum(arr) / len(arr)
+            var = sum((x - m) ** 2 for x in arr) / max(1, len(arr) - 1)
+            return round((var ** 0.5) * (252.0 ** 0.5) * 100.0, 2)
+
+        rv10 = _ann_vol(rets[-10:])
+        rv20 = _ann_vol(rets[-20:])
+        rv60 = _ann_vol(rets[-60:]) if len(rets) >= 30 else rv20
+        ratio = (rv10 / rv60) if rv60 > 0.1 else 1.0
+        if ratio >= 1.18:
+            v_reg, v_cls, v_lbl = "EXPANSION", "weak", "Vola-Expansion"
+        elif ratio <= 0.82:
+            v_reg, v_cls, v_lbl = "COMPRESSION", "strong", "Vola-Kompression (Breakout-Gefahr)"
+        else:
+            v_reg, v_cls, v_lbl = "NORMAL", "neutral", "Normales Vola-Regime"
+
+        # Count upcoming High-Impact events in the next 5 days for event volatility uplift
+        now_dt = datetime.now(timezone.utc)
+        hi_upcoming: list[str] = []
+        for ev in calendar_items or []:
+            if ev.get("impact") != "High":
+                continue
+            sk = ev.get("sortKey") or ""
+            try:
+                dt = datetime.fromisoformat(str(sk).replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                dh = (dt - now_dt).total_seconds() / 3600.0
+                if 0 <= dh <= 120:
+                    hi_upcoming.append(str(ev.get("title") or ""))
+            except Exception:
+                continue
+
+        ev_mult = 1.16 if len(hi_upcoming) >= 2 else (1.08 if len(hi_upcoming) == 1 else 1.0)
+        ref_spot = float(spot_rate or closes[-1])
+        base_vol = max(rv10, rv20) if v_reg == "EXPANSION" else (0.5 * rv10 + 0.5 * rv20)
+        day_pips = round(ref_spot * (base_vol / 100.0) / (252.0 ** 0.5) * 10000.0)
+        week_pips = round(day_pips * (5.0 ** 0.5) * ev_mult)
+        vol_out = {
+            "rv10Pct": rv10,
+            "rv20Pct": rv20,
+            "rv60Pct": rv60,
+            "regime": v_reg,
+            "cls": v_cls,
+            "label": v_lbl,
+            "dailyRangePips": day_pips,
+            "weeklyRangePips": week_pips,
+            "weekLow": round(ref_spot - week_pips / 10000.0, 4),
+            "weekHigh": round(ref_spot + week_pips / 10000.0, 4),
+            "highImpactCount": len(hi_upcoming),
+            "nextHighEvent": hi_upcoming[0] if hi_upcoming else None,
+            "eventUpliftPct": round((ev_mult - 1.0) * 100),
+        }
+
+    return {
+        "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
+        "crosses": {
+            "verdict": cross_verdict,
+            "verdictCls": cross_verdict_cls,
+            "verdictLabel": cross_verdict_label,
+            "verdictDetail": cross_verdict_detail,
+            "sx5eVsSpx5d": sx5e_vs_spx_5d,
+            "items": cross_items,
+        },
+        "euRisk": {
+            "cls": eu_risk_cls,
+            "label": eu_risk_label,
+            "flags": eu_stress_flags,
+            "btpBund": btp_bund,
+            "oatBund": oat_bund,
+            "ttf": ttf_q,
+            "brent": brent_q,
+        },
+        "realCurve": {
+            "asOf": ust_real[-1]["iso"] if ust_real else None,
+            "us10Nom": round(us10_now, 2) if us10_now is not None else None,
+            "us10Real": real10_now,
+            "us10RealD1Bps": real10_d1,
+            "us10RealD5Bps": real10_d5,
+            "us5Real": real5_now,
+            "us30Real": real30_now,
+            "us10Breakeven": be10_now,
+            "us10BreakevenD5Bps": be10_d5,
+            "verdict": real_verdict,
+            "verdictCls": real_cls,
+            "us2s10s": us_2s10s,
+            "de2s10s": de_2s10s,
+        },
+        "retailSentiment": retail_out,
+        "volatility": vol_out,
+    }
+
+
 def fetch_rate_path_live(ecb_rate: float = 2.50, fed_mid: float = 3.875) -> dict[str, Any] | None:
     """Fast standalone refresh for short-term interest rate expectations (Fed Futures, ECB Path, SOFR, 3M-2Y)."""
     tasks = {
@@ -3926,6 +4411,7 @@ def fetch_all_live() -> dict[str, Any]:
         "fed_futures": lambda: fetch_fed_futures_path(float(data["centralBanks"]["USD"]["midRate"])),
         "rates_trio_raw": lambda: fetch_rates_trio_futures(),
         "yields_2y_long": lambda: fetch_yields_2y_long_history(5),
+        "fx_desk_raw": lambda: fetch_fx_desk_bundle(),
         "nyfed_overnight": lambda: fetch_nyfed_overnight(),
         "yahoo_vix": lambda: fetch_yahoo_daily_close("^VIX", "6mo", 140),
         "stfv_inputs": lambda: fetch_stfv_inputs(),
@@ -4343,6 +4829,16 @@ def fetch_all_live() -> dict[str, Any]:
             ohlc_1h=ohlc_1h,
             preserved_evals=preserved_speech_evals,
         )
+
+    # Build Institutional FX-Desk Panel (EUR Crosses, BTP/OAT-Bund & Energy, US TIPS & 2s10s, Retail Sentiment & Vola)
+    fx_desk_payload = build_fx_desk_payload(
+        results.get("fx_desk_raw"),
+        ohlc_1d=((data.get("candles") or {}).get("timeframes") or {}).get("1D") or [],
+        calendar_items=data.get("calendar") or [],
+        spot_rate=data.get("meta", {}).get("spotRate"),
+    )
+    if fx_desk_payload:
+        data["fxDesk"] = fx_desk_payload
 
     # Friendly source summary badges
     def group_ok(*keys: str, has_cached: bool = False) -> str:
