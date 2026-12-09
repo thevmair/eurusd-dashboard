@@ -32,6 +32,7 @@ from typing import Any
 
 APP_NAME = "EUR/USD Pro Trading-Cockpit"
 APP_ID = "EURUSD.TradingCockpit.Desktop"
+APP_VERSION = "2026.12.09-r3"
 DEFAULT_PORT = 18765
 
 
@@ -345,7 +346,9 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
     def _send_bytes(self, raw: bytes, ctype: str, status: int = 200) -> None:
         self.send_response(status)
         self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("Expires", "0")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
@@ -364,12 +367,27 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         path = parsed.path
 
         if path == "/api/ping":
-            self._send_json({"ok": True, "app": APP_ID})
+            self._send_json({"ok": True, "app": APP_ID, "version": APP_VERSION})
             return
 
         if path == "/api/focus":
             threading.Thread(target=bring_window_to_front, daemon=True).start()
             self._send_json({"ok": True})
+            return
+
+        if path == "/api/shutdown":
+            self._send_json({"ok": True})
+            def _bye() -> None:
+                global _app_quitting
+                _app_quitting = True
+                time.sleep(0.15)
+                try:
+                    if _tray_icon is not None:
+                        _tray_icon.stop()
+                except Exception:
+                    pass
+                os._exit(0)
+            threading.Thread(target=_bye, daemon=True).start()
             return
 
         if path in ("/api/dashboard", "/data.json"):
@@ -394,7 +412,31 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
             html_txt = idx_path.read_text(encoding="utf-8")
-            inject = "<script>window.__EURUSD_DESKTOP_APP__ = true;</script></head>"
+            # Inline TradingView Lightweight Charts directly into HTML (zero 404/MIME/WebView2 cache risk!)
+            lwc_path = STATIC_DIR / "lightweight-charts.min.js"
+            if lwc_path.is_file():
+                lwc_js = lwc_path.read_text(encoding="utf-8")
+                html_txt = html_txt.replace(
+                    '<script src="/static/lightweight-charts.min.js"></script>',
+                    f"<script>\n{lwc_js}\n</script>",
+                    1,
+                )
+            else:
+                html_txt = html_txt.replace(
+                    '<script src="/static/lightweight-charts.min.js"></script>',
+                    '<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>',
+                    1,
+                )
+            # Cache-bust styles.css & app.js per build version so WebView2 never serves stale assets
+            html_txt = html_txt.replace(
+                'href="/static/styles.css"',
+                f'href="/static/styles.css?v={APP_VERSION}"',
+            )
+            html_txt = html_txt.replace(
+                'src="/static/app.js"',
+                f'src="/static/app.js?v={APP_VERSION}"',
+            )
+            inject = f"<script>window.__EURUSD_DESKTOP_APP__ = true; window.__EURUSD_APP_VERSION__ = {json.dumps(APP_VERSION)};</script></head>"
             html_txt = html_txt.replace("</head>", inject, 1)
             self._send_bytes(html_txt.encode("utf-8"), "text/html; charset=utf-8")
             return
@@ -478,16 +520,25 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
 
 
 def _check_existing_instance(port: int) -> bool:
-    """If another EURUSD-Dashboard instance is already running, focus it and return True."""
+    """If the SAME version of EURUSD-Dashboard is already running, focus it and return True.
+    If an OLDER build is still running in the tray, ask it to shut down and let this newer build launch!"""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/ping", timeout=0.6) as r:
             obj = json.loads(r.read().decode("utf-8", errors="ignore"))
             if obj.get("app") == APP_ID:
+                if obj.get("version") == APP_VERSION:
+                    try:
+                        urllib.request.urlopen(f"http://127.0.0.1:{port}/api/focus", timeout=0.6)
+                    except Exception:
+                        pass
+                    return True
+                # Older version detected on DEFAULT_PORT — request graceful shutdown
                 try:
-                    urllib.request.urlopen(f"http://127.0.0.1:{port}/api/focus", timeout=0.6)
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/api/shutdown", timeout=0.6)
+                    time.sleep(0.5)
                 except Exception:
                     pass
-                return True
+                return False
     except Exception:
         return False
     return False
@@ -604,13 +655,13 @@ def main() -> None:
     start_background_refresher()
     start_tray_icon(server)
 
-    url = f"http://127.0.0.1:{_active_port}/"
+    url = f"http://127.0.0.1:{_active_port}/?v={APP_VERSION}"
 
     try:
         import webview  # type: ignore
 
         win = webview.create_window(
-            APP_NAME,
+            f"{APP_NAME} (v{APP_VERSION})",
             url=url,
             width=1460,
             height=920,
