@@ -8122,6 +8122,501 @@ function initDeskStickyNav() {
   }
 }
 
+// ============================================================================
+// 1-BLICK-MASTER-SYNTHESE (6-SÄULEN-ENTSCHEIDUNGS-BOARD GANZ OBEN)
+// ============================================================================
+function renderMasterSynthesis() {
+  const el = document.getElementById("master-synth-bar");
+  if (!el || !state) return;
+
+  // Pillar 1: Zinsen & 5T-Repricing
+  const rp = state.ratePath || {};
+  const rt = state.ratesTrio || {};
+  const rep5 = typeof rp.netRepricing5dBps === "number" ? rp.netRepricing5dBps : null;
+  const sp5 = typeof rt.stats?.spread2y?.d5Bps === "number" ? rt.stats.spread2y.d5Bps : null;
+  let p1Dir = "neut", p1Txt = "Neutral", p1Sub = "Kein klarer 5T-Zinsimpuls";
+  const zScoreSum = (rep5 !== null ? (rep5 > 3 ? 1 : rep5 < -3 ? -1 : 0) : 0)
+    + (sp5 !== null ? (sp5 < -3 ? 1 : sp5 > 3 ? -1 : 0) : 0);
+  if (zScoreSum >= 1) {
+    p1Dir = "bull"; p1Txt = "Bullish ↑";
+  } else if (zScoreSum <= -1) {
+    p1Dir = "bear"; p1Txt = "Bearish ↓";
+  }
+  const drv = rt.spreadDecomp?.driverShort ? ` · ${rt.spreadDecomp.driverShort}` : "";
+  if (sp5 !== null) p1Sub = `Spread 5T ${sp5 >= 0 ? "+" : ""}${sp5.toFixed(1)}bp${drv}`;
+  else if (rep5 !== null) p1Sub = `5T-Repr. ${rep5 >= 0 ? "+" : ""}${rep5.toFixed(1)}bp`;
+
+  // Pillar 2: Short-Term Fair Value (STFV)
+  const fv = state.fairValue || {};
+  const zNow = typeof fv.zScore === "number" ? fv.zScore : null;
+  const misP = typeof fv.mispricingPips === "number" ? fv.mispricingPips : null;
+  let p2Dir = "neut", p2Txt = "Fair →", p2Sub = "Im Fair-Value-Band";
+  if (zNow !== null) {
+    if (zNow <= -0.75) { p2Dir = "bull"; p2Txt = "Unterbew. ↑"; }
+    else if (zNow >= 0.75) { p2Dir = "bear"; p2Txt = "Überbew. ↓"; }
+    p2Sub = `${zNow >= 0 ? "+" : ""}${zNow.toFixed(1)}σ${misP !== null ? ` (${misP >= 0 ? "+" : ""}${Math.round(misP)}p)` : ""}`;
+  }
+
+  // Pillar 3: FX-Desk (EUR-Crosses, Europa-Risiko & US-Realzins)
+  const fd = state.fxDesk || {};
+  let p3Score = 0;
+  if (fd.crosses?.verdict === "EUR_STRENGTH") p3Score += 1.2;
+  else if (fd.crosses?.verdict === "EUR_WEAKNESS") p3Score -= 1.2;
+  else if (fd.crosses?.verdict === "USD_DRIVEN") p3Score += (fd.crosses?.verdictCls === "strong" ? 1.0 : -1.0);
+  if (fd.euRisk?.cls === "weak") p3Score -= 0.7;
+  if (fd.realCurve?.verdictCls === "weak") p3Score -= 0.6;
+  else if (fd.realCurve?.verdictCls === "strong") p3Score += 0.6;
+  let p3Dir = "neut", p3Txt = "Gemischt →";
+  if (p3Score >= 0.7) { p3Dir = "bull"; p3Txt = "Bullish ↑"; }
+  else if (p3Score <= -0.7) { p3Dir = "bear"; p3Txt = "Bearish ↓"; }
+  const p3Sub = fd.crosses?.verdict === "EUR_STRENGTH"
+    ? `Crosses EUR ↑${fd.euRisk?.cls === "weak" ? " · EU-Stress" : ""}`
+    : fd.crosses?.verdict === "EUR_WEAKNESS"
+      ? "Breite EUR-Schwäche"
+      : (fd.euRisk?.label || "Crosses & Realzins");
+
+  // Pillar 4: Sentiment (Retail Contrarian + COT)
+  const ret = fd.retailSentiment;
+  const cot = state.marketContext?.cot || {};
+  let p4Score = 0;
+  if (ret?.signal === "CONTRARIAN_BEAR") p4Score -= 1.2;
+  else if (ret?.signal === "CONTRARIAN_BULL") p4Score += 1.2;
+  const levNet = (typeof cot.levLong === "number" && typeof cot.levShort === "number") ? (cot.levLong - cot.levShort) : 0;
+  if (levNet > 20000) p4Score += 0.6;
+  else if (levNet < -20000) p4Score -= 0.6;
+  let p4Dir = "neut", p4Txt = "Neutral →";
+  if (p4Score >= 0.7) { p4Dir = "bull"; p4Txt = "Bullish ↑"; }
+  else if (p4Score <= -0.7) { p4Dir = "bear"; p4Txt = "Bearish ↓"; }
+  const p4Sub = ret
+    ? `Retail ${ret.longPct.toFixed(0)}% L · COT ${(levNet / 1000).toFixed(0)}K`
+    : `COT Funds ${(levNet / 1000).toFixed(0)}K`;
+
+  // Pillar 5: MTF-Chart & Technik
+  const mtfSt = window._eurusdMtfState || {};
+  const sig = (typeof latestMasterSignal !== "undefined" && latestMasterSignal) ? latestMasterSignal : null;
+  let p5Dir = "neut", p5Txt = "Range →", p5Sub = "Kein klares Setup";
+  const tfs = mtfSt.analyses || {};
+  const techVotes = ["1D", "4H", "1H"].map(k => tfs[k]?.bias || tfs[k]?.trend || "").filter(Boolean);
+  const tBull = techVotes.filter(b => /bull|up|long/i.test(b)).length;
+  const tBear = techVotes.filter(b => /bear|down|short/i.test(b)).length;
+  if (sig && sig.dir === "LONG") { p5Dir = "bull"; p5Txt = `LONG (${sig.grade || "OK"})`; p5Sub = sig.headline || "Chart bullish ausgerichtet"; }
+  else if (sig && sig.dir === "SHORT") { p5Dir = "bear"; p5Txt = `SHORT (${sig.grade || "OK"})`; p5Sub = sig.headline || "Chart bearish ausgerichtet"; }
+  else if (tBull >= 2) { p5Dir = "bull"; p5Txt = "Bullish ↑"; p5Sub = `${tBull}/3 HTF (D/4H/1H) bullish`; }
+  else if (tBear >= 2) { p5Dir = "bear"; p5Txt = "Bearish ↓"; p5Sub = `${tBear}/3 HTF (D/4H/1H) bearish`; }
+
+  // Pillar 6: Event- & Vola-Risiko
+  const nowMs = Date.now();
+  const nextHi = (state.calendar || [])
+    .map(ev => ({ ev, ms: ev.sortKey ? Date.parse(ev.sortKey) : NaN }))
+    .filter(x => x.ev.impact === "High" && Number.isFinite(x.ms) && x.ms > nowMs)
+    .sort((a, b) => a.ms - b.ms)[0];
+  const hrsToHi = nextHi ? (nextHi.ms - nowMs) / 3600000 : 999;
+  const volPips = fd.volatility?.dailyRangePips;
+  let p6Dir = "bull", p6Txt = "Frei ✓", p6Sub = volPips ? `Erw. Tag ±${volPips}p` : "Kein High-Event <24h";
+  if (hrsToHi <= 2.0) {
+    p6Dir = "bear"; p6Txt = "⚠ Sperre";
+    p6Sub = `${String(nextHi.ev.title || "Event").slice(0, 18)} (<2h)`;
+  } else if (hrsToHi <= 24.0) {
+    p6Dir = "neut"; p6Txt = "Vorsicht";
+    p6Sub = `${String(nextHi.ev.title || "Event").slice(0, 18)} (${Math.round(hrsToHi)}h)`;
+  }
+
+  // Synthesize Master Bias & Conflict Warning across the 5 directional pillars
+  const dirPillars = [
+    { name: "Zinsen", dir: p1Dir },
+    { name: "STFV", dir: p2Dir },
+    { name: "FX-Desk", dir: p3Dir },
+    { name: "Sentiment", dir: p4Dir },
+    { name: "Chart", dir: p5Dir }
+  ];
+  const bulls = dirPillars.filter(p => p.dir === "bull");
+  const bears = dirPillars.filter(p => p.dir === "bear");
+
+  let panelCls = "is-neut", pillCls = "neutral", biasLbl = "NEUTRAL / ABWARTEN";
+  let sizingTxt = "Kein klares Übergewicht — nur auf A+ Liquiditäts-Sweeps warten oder Flat bleiben.";
+
+  if (bulls.length >= 3 && bears.length === 0) {
+    panelCls = "is-bull"; pillCls = "strong"; biasLbl = "STRONG LONG BIAS ↑";
+    sizingTxt = "Hohe Konfluenz auf der Long-Seite → <strong>volle Größe (1,0 % Risiko)</strong> auf Pullbacks in Discount/OB.";
+  } else if (bears.length >= 3 && bulls.length === 0) {
+    panelCls = "is-bear"; pillCls = "weak"; biasLbl = "STRONG SHORT BIAS ↓";
+    sizingTxt = "Hohe Konfluenz auf der Short-Seite → <strong>volle Größe (1,0 % Risiko)</strong> auf Pullbacks in Premium/OB.";
+  } else if (bulls.length > bears.length) {
+    panelCls = "is-bull"; pillCls = "strong"; biasLbl = "LONG-BEVORZUGUNG ↑";
+    const conflict = bears.length ? `<strong>Konflikt:</strong> ${bears.map(x => x.name).join(" & ")} dagegen → <strong>halbe Größe (0,5 % Risiko)</strong> &amp; Bestätigung abwarten.` : "Solides Long-Übergewicht → Pullback-Entries bevorzugen.";
+    sizingTxt = conflict;
+  } else if (bears.length > bulls.length) {
+    panelCls = "is-bear"; pillCls = "weak"; biasLbl = "SHORT-BEVORZUGUNG ↓";
+    const conflict = bulls.length ? `<strong>Konflikt:</strong> ${bulls.map(x => x.name).join(" & ")} dagegen → <strong>halbe Größe (0,5 % Risiko)</strong> &amp; Bestätigung abwarten.` : "Solides Short-Übergewicht → Pullback-Entries bevorzugen.";
+    sizingTxt = conflict;
+  } else if (bulls.length > 0 && bears.length > 0) {
+    panelCls = "is-neut"; pillCls = "neutral"; biasLbl = "KONFLIKT / GEMISCHT ↔";
+    sizingTxt = `<strong>Gegensignale:</strong> ${bulls.map(x => x.name).join(", ")} (↑) vs. ${bears.map(x => x.name).join(", ")} (↓) → <strong>reduzierte Größe / abwarten</strong> bis eine Seite bricht.`;
+  }
+
+  if (hrsToHi <= 2.0 && nextHi) {
+    sizingTxt = `<strong>⚠ Event-Sperre vor ${escHtml(nextHi.ev.title)} (&lt;2h):</strong> Keine neuen Positionen vor Release — erst Post-News-Reaktion handeln. (${sizingTxt})`;
+  } else if (hrsToHi <= 12.0 && nextHi) {
+    sizingTxt += ` · <strong>Event-Hinweis:</strong> ${escHtml(nextHi.ev.title)} in ca. ${Math.max(1, Math.round(hrsToHi))}h.`;
+  }
+
+  const cards = [
+    { lbl: "1. Zinsen", dir: p1Dir, txt: p1Txt, sub: p1Sub, href: "#rates-trio-panel" },
+    { lbl: "2. STFV", dir: p2Dir, txt: p2Txt, sub: p2Sub, href: "#stfv-panel" },
+    { lbl: "3. FX-Desk", dir: p3Dir, txt: p3Txt, sub: p3Sub, href: "#fx-desk-panel" },
+    { lbl: "4. Sent./COT", dir: p4Dir, txt: p4Txt, sub: p4Sub, href: "#cot-legacy-section" },
+    { lbl: "5. MTF-Chart", dir: p5Dir, txt: p5Txt, sub: p5Sub, href: "#mtf-section" },
+    { lbl: "6. Events/Vola", dir: p6Dir, txt: p6Txt, sub: p6Sub, href: "#cal-tbody" }
+  ];
+
+  el.className = `panel msynth-panel ${panelCls}`;
+  el.innerHTML = `
+    <div class="msynth-top">
+      <div class="msynth-verdict-row">
+        <span class="eyebrow" style="margin:0;">1-Blick-Master-Synthese</span>
+        <span class="status-pill ${pillCls}" style="font-size:11.5px; padding:3px 10px;"><span class="status-dot"></span>${escHtml(biasLbl)}</span>
+        <span class="mono" style="font-size:11px; color:var(--text-muted);">${bulls.length} Bullish · ${bears.length} Bearish · ${5 - bulls.length - bears.length} Neutral</span>
+      </div>
+      <div class="msynth-action">${sizingTxt}</div>
+    </div>
+    <div class="msynth-pillars">
+      ${cards.map(c => `
+        <a href="${c.href}" class="msynth-pillar ${c.dir}">
+          <div class="msynth-p-head">
+            <span>${escHtml(c.lbl)}</span>
+            <span class="msynth-p-dir ${c.dir} mono">${escHtml(c.txt)}</span>
+          </div>
+          <div class="msynth-p-sub mono" title="${escHtml(c.sub)}">${escHtml(c.sub)}</div>
+        </a>
+      `).join("")}
+    </div>
+  `;
+}
+
+// ============================================================================
+// PRICE & EVENT ALERT ENGINE (WEB AUDIO CHIME + BROWSER NOTIFICATIONS + 30S POLL)
+// ============================================================================
+const DESK_ALERTS_KEY = "eurusd_desk_alerts_v1";
+const DESK_ALERT_CFG_KEY = "eurusd_desk_alert_cfg_v1";
+
+function _loadDeskAlerts() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(DESK_ALERTS_KEY) || "[]");
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) { return []; }
+}
+
+function _saveDeskAlerts(arr) {
+  try { localStorage.setItem(DESK_ALERTS_KEY, JSON.stringify(arr)); } catch (_) {}
+}
+
+function _loadDeskAlertCfg() {
+  try {
+    const c = JSON.parse(localStorage.getItem(DESK_ALERT_CFG_KEY) || "{}");
+    return {
+      event15: c.event15 !== false,
+      sound: c.sound !== false,
+      firedEvents: (c.firedEvents && typeof c.firedEvents === "object") ? c.firedEvents : {}
+    };
+  } catch (_) {
+    return { event15: true, sound: true, firedEvents: {} };
+  }
+}
+
+function _saveDeskAlertCfg(cfg) {
+  try { localStorage.setItem(DESK_ALERT_CFG_KEY, JSON.stringify(cfg)); } catch (_) {}
+}
+
+function playAlertChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const notes = [880, 1174.66, 1318.5];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const t0 = ctx.currentTime + i * 0.13;
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.30);
+    });
+  } catch (_) {}
+}
+
+function showDeskAlertToast(title, body) {
+  const el = document.getElementById("desk-alert-toast");
+  if (!el) return;
+  el.innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+      <strong style="color:var(--neutral);">&#128276; ${escHtml(title)}</strong>
+      <button type="button" id="btn-toast-close" class="btn btn-xs">✕</button>
+    </div>
+    <div style="color:var(--text-secondary); line-height:1.4;">${escHtml(body)}</div>
+  `;
+  el.classList.remove("hidden");
+  const clsBtn = document.getElementById("btn-toast-close");
+  if (clsBtn) clsBtn.addEventListener("click", () => el.classList.add("hidden"));
+  if (window._deskToastTimer) clearTimeout(window._deskToastTimer);
+  window._deskToastTimer = setTimeout(() => el.classList.add("hidden"), 18000);
+}
+
+function fireDeskAlert(title, body) {
+  const cfg = _loadDeskAlertCfg();
+  if (cfg.sound) playAlertChime();
+  showDeskAlertToast(title, body);
+  if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+    try { new Notification(title, { body }); } catch (_) {}
+  }
+}
+
+function renderDeskAlertList() {
+  const listEl = document.getElementById("desk-alert-list");
+  const cntEl = document.getElementById("desk-alert-count");
+  const btnEl = document.getElementById("btn-desk-alerts");
+  const alerts = _loadDeskAlerts();
+  const activeCnt = alerts.filter(a => a.active).length;
+  const firedCnt = alerts.filter(a => !a.active && a.firedAt).length;
+
+  if (cntEl) cntEl.textContent = activeCnt > 0 ? `(${activeCnt})` : "";
+  if (btnEl) btnEl.classList.toggle("has-fired", firedCnt > 0);
+  if (!listEl) return;
+
+  const spot = Number(state?.meta?.spotRate || 0);
+  if (!alerts.length) {
+    listEl.innerHTML = `<div style="color:var(--text-muted); padding:6px 2px;">Noch keine Preis-Alarme gesetzt. Nutze die Schnellwahl (+25p / PDH / PDL) oder gib einen Kurs ein.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = alerts.map(a => {
+    const dirTxt = a.dir === "above" ? "≥" : "≤";
+    const diffPips = spot > 0 ? ((a.price - spot) * 10000) : null;
+    const distTxt = !a.active
+      ? `<span style="color:var(--neutral);">Ausgelöst ${escHtml(a.firedAt || "")}</span>`
+      : (diffPips !== null ? `<span style="color:var(--text-muted);">noch ${diffPips >= 0 ? "+" : ""}${diffPips.toFixed(0)}p</span>` : "");
+    return `
+      <div class="alert-row ${a.active ? "" : "fired"}">
+        <div>
+          <strong style="color:var(--text);">EUR/USD ${dirTxt} ${Number(a.price).toFixed(4)}</strong>
+          ${a.note ? `<span style="color:var(--accent); margin-left:4px;">· ${escHtml(a.note)}</span>` : ""}
+          <span style="margin-left:6px;">${distTxt}</span>
+        </div>
+        <button type="button" class="btn btn-xs alert-del-btn" data-aid="${escHtml(a.id)}" title="Alarm löschen">✕</button>
+      </div>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll(".alert-del-btn").forEach(b => {
+    b.addEventListener("click", () => {
+      const next = _loadDeskAlerts().filter(x => x.id !== b.dataset.aid);
+      _saveDeskAlerts(next);
+      renderDeskAlertList();
+    });
+  });
+}
+
+function checkDeskAlerts(liveSpotOverride) {
+  const spot = Number(liveSpotOverride || state?.meta?.spotRate || 0);
+  const alerts = _loadDeskAlerts();
+  let changed = false;
+
+  if (spot > 0 && alerts.length) {
+    for (const a of alerts) {
+      if (!a.active) continue;
+      const hit = (a.dir === "above" && spot >= a.price) || (a.dir === "below" && spot <= a.price);
+      if (hit) {
+        a.active = false;
+        a.firedAt = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+        changed = true;
+        const dirWord = a.dir === "above" ? "gestiegen über" : "gefallen unter";
+        fireDeskAlert(
+          `EUR/USD Preis-Alarm (${Number(a.price).toFixed(4)})`,
+          `Kurs ist ${dirWord} ${Number(a.price).toFixed(4)} (Aktuell: ${spot.toFixed(4)})${a.note ? " · " + a.note : ""}`
+        );
+      }
+    }
+    if (changed) {
+      _saveDeskAlerts(alerts);
+      renderDeskAlertList();
+    }
+  }
+
+  // Check 15-minute High-Impact Calendar Warning
+  const cfg = _loadDeskAlertCfg();
+  if (cfg.event15 && Array.isArray(state?.calendar)) {
+    const nowMs = Date.now();
+    let cfgDirty = false;
+    for (const ev of state.calendar) {
+      if (ev.impact !== "High" || !ev.sortKey) continue;
+      const ms = Date.parse(ev.sortKey);
+      if (!Number.isFinite(ms)) continue;
+      const diffMin = (ms - nowMs) / 60000;
+      const evKey = `${ev.sortKey}_${ev.title}`;
+      if (diffMin > 0 && diffMin <= 15 && !cfg.firedEvents[evKey]) {
+        cfg.firedEvents[evKey] = Date.now();
+        cfgDirty = true;
+        fireDeskAlert(
+          `High-Impact Event in ${Math.max(1, Math.round(diffMin))} Min.`,
+          `${ev.ccy} · ${ev.title} (${ev.time || ""} MEZ) — Vola-Risiko beachten!`
+        );
+      }
+    }
+    if (cfgDirty) _saveDeskAlertCfg(cfg);
+  }
+}
+
+async function pollLiveSpotForAlerts() {
+  const active = _loadDeskAlerts().filter(a => a.active);
+  if (!active.length) return;
+  try {
+    const r = await fetch("https://api.kraken.com/0/public/Ticker?pair=EURUSD");
+    if (!r.ok) return;
+    const j = await r.json();
+    const pairObj = j && j.result && (j.result.ZEURZUSD || j.result.EURUSD || Object.values(j.result)[0]);
+    const liveP = pairObj && pairObj.c ? parseFloat(pairObj.c[0]) : NaN;
+    if (Number.isFinite(liveP) && liveP > 0.5 && liveP < 2.0) {
+      if (state && state.meta) {
+        state.meta.spotRate = Number(liveP.toFixed(5));
+        const spEl = document.getElementById("spot-rate");
+        if (spEl) spEl.textContent = liveP.toFixed(4);
+      }
+      checkDeskAlerts(liveP);
+      renderDeskAlertList();
+    }
+  } catch (_) {}
+}
+
+function initDeskAlerts() {
+  if (window._deskAlertsInit) {
+    renderDeskAlertList();
+    checkDeskAlerts();
+    return;
+  }
+  window._deskAlertsInit = true;
+
+  const btnToggle = document.getElementById("btn-desk-alerts");
+  const drawer = document.getElementById("desk-alert-drawer");
+  const btnClose = document.getElementById("btn-alert-close");
+  const btnAdd = document.getElementById("btn-alert-add");
+  const btnClear = document.getElementById("btn-alert-clear-trig");
+  const btnTest = document.getElementById("btn-alert-test-sound");
+  const btnPerm = document.getElementById("btn-alert-notif-perm");
+  const dirIn = document.getElementById("alert-dir-input");
+  const priceIn = document.getElementById("alert-price-input");
+  const noteIn = document.getElementById("alert-note-input");
+  const chkEv15 = document.getElementById("chk-alert-event15");
+  const chkSound = document.getElementById("chk-alert-sound");
+
+  const cfg = _loadDeskAlertCfg();
+  if (chkEv15) chkEv15.checked = cfg.event15;
+  if (chkSound) chkSound.checked = cfg.sound;
+
+  const syncPermBtn = () => {
+    if (!btnPerm) return;
+    if (typeof Notification === "undefined") {
+      btnPerm.textContent = "Browser-Alerts n/v";
+      btnPerm.disabled = true;
+    } else if (Notification.permission === "granted") {
+      btnPerm.textContent = "✓ Browser-Alerts aktiv";
+      btnPerm.classList.add("btn-active");
+    } else if (Notification.permission === "denied") {
+      btnPerm.textContent = "Browser-Alerts blockiert";
+    } else {
+      btnPerm.textContent = "Browser-Alerts erlauben";
+    }
+  };
+  syncPermBtn();
+
+  const toggleDrawer = (open) => {
+    if (!drawer) return;
+    drawer.classList.toggle("hidden", !open);
+    if (btnToggle) btnToggle.setAttribute("aria-expanded", String(open));
+    if (open && priceIn && !priceIn.value && state?.meta?.spotRate) {
+      priceIn.value = (Number(state.meta.spotRate) + 0.0025).toFixed(4);
+    }
+    if (open) renderDeskAlertList();
+  };
+
+  if (btnToggle) btnToggle.addEventListener("click", () => toggleDrawer(drawer.classList.contains("hidden")));
+  if (btnClose) btnClose.addEventListener("click", () => toggleDrawer(false));
+  if (btnTest) btnTest.addEventListener("click", () => {
+    playAlertChime();
+    showDeskAlertToast("Test-Alarm", "Signal-Ton & In-Page-Benachrichtigung funktionieren einwandfrei.");
+  });
+  if (btnPerm) btnPerm.addEventListener("click", async () => {
+    if (typeof Notification === "undefined") return;
+    try { await Notification.requestPermission(); } catch (_) {}
+    syncPermBtn();
+  });
+
+  if (chkEv15) chkEv15.addEventListener("change", () => {
+    const c = _loadDeskAlertCfg();
+    c.event15 = chkEv15.checked;
+    _saveDeskAlertCfg(c);
+  });
+  if (chkSound) chkSound.addEventListener("change", () => {
+    const c = _loadDeskAlertCfg();
+    c.sound = chkSound.checked;
+    _saveDeskAlertCfg(c);
+  });
+
+  document.querySelectorAll(".alert-qf-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const spot = Number(state?.meta?.spotRate || 1.0870);
+      const qf = btn.dataset.qf;
+      const dBars = state?.candles?.timeframes?.["1D"] || [];
+      const prevBar = dBars.length >= 2 ? dBars[dBars.length - 2] : null;
+      let target = spot;
+      let dir = "above";
+      let note = "";
+      if (qf === "p25") { target = spot + 0.0025; dir = "above"; note = "+25p Ziel"; }
+      else if (qf === "m25") { target = spot - 0.0025; dir = "below"; note = "−25p Ziel"; }
+      else if (qf === "p50") { target = spot + 0.0050; dir = "above"; note = "+50p Ziel"; }
+      else if (qf === "m50") { target = spot - 0.0050; dir = "below"; note = "−50p Ziel"; }
+      else if (qf === "pdh" && prevBar) { target = Number(prevBar[2]); dir = target >= spot ? "above" : "below"; note = "PDH"; }
+      else if (qf === "pdl" && prevBar) { target = Number(prevBar[3]); dir = target >= spot ? "above" : "below"; note = "PDL"; }
+      if (priceIn) priceIn.value = target.toFixed(4);
+      if (dirIn) dirIn.value = dir;
+      if (noteIn && note) noteIn.value = note;
+    });
+  });
+
+  if (btnAdd) btnAdd.addEventListener("click", () => {
+    const p = parseFloat(priceIn?.value || "");
+    if (!Number.isFinite(p) || p < 0.5 || p > 2.0) return;
+    const alerts = _loadDeskAlerts();
+    alerts.unshift({
+      id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      dir: dirIn?.value === "below" ? "below" : "above",
+      price: Number(p.toFixed(4)),
+      note: String(noteIn?.value || "").trim().slice(0, 32),
+      active: true,
+      firedAt: null
+    });
+    _saveDeskAlerts(alerts.slice(0, 20));
+    if (noteIn) noteIn.value = "";
+    renderDeskAlertList();
+    checkDeskAlerts();
+  });
+
+  if (btnClear) btnClear.addEventListener("click", () => {
+    const kept = _loadDeskAlerts().filter(a => a.active);
+    _saveDeskAlerts(kept);
+    renderDeskAlertList();
+  });
+
+  renderDeskAlertList();
+  checkDeskAlerts();
+  setInterval(() => checkDeskAlerts(), 15000);
+  setInterval(() => pollLiveSpotForAlerts(), 30000);
+}
+
 function renderAll() {
   if (!state) return;
   document.getElementById("scenario-banner").classList.toggle("visible", scenarioMode);
@@ -8137,6 +8632,7 @@ function renderAll() {
   renderFxDesk();
   renderMtfAnalysis();
   renderTradeCockpit();
+  renderMasterSynthesis();
   renderEntrySignals();
   renderBestOfBriefing();
   initRiskCalcDefaults();
@@ -8152,6 +8648,7 @@ function renderAll() {
   renderWeightsAndSources();
   initDeskStickyNav();
   updateDeskStickyBar();
+  initDeskAlerts();
 }
 
 // ============================================================================

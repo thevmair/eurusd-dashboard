@@ -106,8 +106,63 @@
       <div class="desk-live-chips mono">
         <span id="desk-session-pill" class="desk-chip"><span class="status-dot"></span>Session…</span>
         <span id="desk-countdown-pill" class="desk-chip"><span class="status-dot"></span>Event-Scan…</span>
+        <button type="button" id="btn-desk-alerts" class="desk-chip desk-alert-btn" aria-expanded="false" aria-controls="desk-alert-drawer" title="EUR/USD Preis- &amp; Event-Alarme verwalten">&#128276; Alarme <span id="desk-alert-count"></span></button>
       </div>
     </nav>
+
+    <!-- Collapsible Price & Event Alert Center -->
+    <section id="desk-alert-drawer" class="panel alert-drawer hidden" aria-label="EUR/USD Preis- und Event-Alarme">
+      <div class="alert-drawer-head">
+        <div>
+          <strong style="font-size:13px; color:var(--text);">&#128276; EUR/USD Preis- &amp; Event-Alarme (Ton + Browser-Notification)</strong>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Prüft Live-Kurs alle 30 Sek. (sobald ein Preis-Alarm aktiv ist) &amp; warnt optional 15 Min. vor High-Impact-Events.</div>
+        </div>
+        <div class="filter-group">
+          <button type="button" class="btn btn-xs" id="btn-alert-test-sound">Test-Ton</button>
+          <button type="button" class="btn btn-xs" id="btn-alert-notif-perm">Browser-Alerts erlauben</button>
+          <button type="button" class="btn btn-xs" id="btn-alert-close">Schließen &#10005;</button>
+        </div>
+      </div>
+
+      <div class="alert-drawer-grid">
+        <div class="alert-form-box">
+          <div style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:6px;">Neuen Preis-Alarm setzen</div>
+          <div class="alert-form-row">
+            <select id="alert-dir-input" class="input-xs">
+              <option value="above">Kurs steigt über (&ge;)</option>
+              <option value="below">Kurs fällt unter (&le;)</option>
+            </select>
+            <input id="alert-price-input" type="number" step="0.0005" placeholder="1.0900" class="input-xs mono" />
+            <input id="alert-note-input" type="text" maxlength="32" placeholder="Notiz (z. B. PDH / 4H OB)" class="input-xs" />
+            <button type="button" id="btn-alert-add" class="btn btn-primary btn-xs">+ Alarm setzen</button>
+          </div>
+          <div class="alert-quick-row mono">
+            <span style="color:var(--text-muted); font-size:10.5px;">Schnellwahl:</span>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="p25">+25p</button>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="m25">&minus;25p</button>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="p50">+50p</button>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="m50">&minus;50p</button>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="pdh">PDH</button>
+            <button type="button" class="btn btn-xs alert-qf-btn" data-qf="pdl">PDL</button>
+          </div>
+          <div class="alert-toggles-row">
+            <label class="alert-chk"><input type="checkbox" id="chk-alert-event15" checked /> <span>15 Min. vor High-Impact-Event warnen</span></label>
+            <label class="alert-chk"><input type="checkbox" id="chk-alert-sound" checked /> <span>Signal-Ton aktiv</span></label>
+          </div>
+        </div>
+
+        <div class="alert-list-box">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+            <strong style="font-size:11.5px; color:var(--text);">Aktive &amp; ausgelöste Alarme</strong>
+            <button type="button" class="btn btn-xs" id="btn-alert-clear-trig">Ausgelöste leeren</button>
+          </div>
+          <div id="desk-alert-list" class="alert-list mono"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Floating In-Page Alert Toast -->
+    <div id="desk-alert-toast" class="desk-alert-toast hidden" role="alert" aria-live="assertive"></div>
 
     <!-- Scenario Banner -->
     <div id="scenario-banner" class="scenario-bar">
@@ -116,6 +171,9 @@
       </div>
       <button id="btn-reset-live" type="button" class="btn">Live-Werte wiederherstellen</button>
     </div>
+
+    <!-- 1-Blick-Master-Synthese (Alle 6 Säulen in einem Urteil) -->
+    <section id="master-synth-bar" class="panel msynth-panel" aria-label="1-Blick-Master-Synthese aller 6 Säulen"></section>
 
     <!-- Top Row: EZB | EUR/USD Signal | Fed -->
     <section id="hero-section" class="hero-grid" aria-label="Zentralbanken und Gesamtsignal">
