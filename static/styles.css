@@ -4892,3 +4892,85 @@ html {
   text-decoration: underline;
 }
 
+/* US High-Yield OAS Sparkline & Fed Policy-Error 3-Point Traffic Light */
+.hy-spark-wrap {
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  padding: 6px 8px 4px;
+}
+
+.pe-lights-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pe-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+}
+
+.pe-row.pe-hit {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.pe-row.pe-watch {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.pe-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pe-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  margin-top: 3px;
+  flex-shrink: 0;
+  background: var(--strong);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
+}
+
+.pe-dot.watch {
+  background: var(--neutral);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+}
+
+.pe-dot.hit {
+  background: var(--weak);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+}
+
+.pe-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pe-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.pe-right {
+  text-align: right;
+  white-space: nowrap;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+

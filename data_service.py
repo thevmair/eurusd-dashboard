@@ -3785,6 +3785,64 @@ def fetch_fx_desk_bundle() -> dict[str, Any]:
             avg_long = round(sum(b["longPct"] for b in brokers) / max(1, len(brokers)), 1)
         return {"longPct": avg_long, "shortPct": round(100.0 - avg_long, 1), "brokers": brokers}
 
+    def _fetch_fred_csv(series_id: str, tail_n: int) -> list[tuple[str, float]]:
+        url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
+        txt = http_get_text(url, timeout=9)
+        pts: list[tuple[str, float]] = []
+        for line in txt.splitlines()[1:]:
+            if "," not in line:
+                continue
+            d_s, v_s = line.split(",", 1)
+            v_s = v_s.strip()
+            if not v_s or v_s == ".":
+                continue
+            try:
+                pts.append((d_s.strip(), float(v_s)))
+            except ValueError:
+                continue
+        return pts[-tail_n:]
+
+    def _fetch_tv_ism_sub() -> dict[str, Any]:
+        t0 = (now_utc - timedelta(days=50)).strftime("%Y-%m-%dT00:00:00.000Z")
+        t1 = now_utc.strftime("%Y-%m-%dT23:59:59.000Z")
+        url = f"{TV_CAL_URL}?from={t0}&to={t1}&countries=US"
+        raw = json.loads(
+            http_get_text(
+                url,
+                timeout=9,
+                extra_headers={
+                    "Origin": "https://www.tradingview.com",
+                    "Referer": "https://www.tradingview.com/",
+                },
+            )
+        )
+        res_map: dict[str, dict[str, Any]] = {}
+        for ev in raw.get("result") or []:
+            act = ev.get("actual")
+            if act is None:
+                continue
+            t_low = (ev.get("title") or "").strip().lower()
+            dt_iso = str(ev.get("date") or "")[:10]
+            key = None
+            if "ism manufacturing new orders" in t_low:
+                key = "mfgOrders"
+            elif "ism manufacturing prices" in t_low:
+                key = "mfgPrices"
+            elif "ism services new orders" in t_low:
+                key = "srvOrders"
+            elif "ism services prices" in t_low:
+                key = "srvPrices"
+            if not key:
+                continue
+            try:
+                val = round(float(act), 1)
+                prev_v = round(float(ev["previous"]), 1) if ev.get("previous") is not None else None
+            except (TypeError, ValueError):
+                continue
+            if key not in res_map or dt_iso >= res_map[key]["date"]:
+                res_map[key] = {"val": val, "prev": prev_v, "date": dt_iso}
+        return res_map
+
     yf_syms = {
         "eurgbp": "EURGBP=X",
         "eurjpy": "EURJPY=X",
@@ -3798,13 +3856,19 @@ def fetch_fx_desk_bundle() -> dict[str, Any]:
     }
     cnbc_hist_syms = ("US2Y", "US10Y", "DE2Y-DE", "DE10Y-DE", "IT10Y-IT", "FR10Y-FR")
 
-    out: dict[str, Any] = {"yf": {}, "cnbcQuotes": {}, "cnbcHist": {}, "ustReal": [], "retail": None}
-    with ThreadPoolExecutor(max_workers=12) as pool:
+    out: dict[str, Any] = {
+        "yf": {}, "cnbcQuotes": {}, "cnbcHist": {}, "ustReal": [], "retail": None,
+        "hyOas": [], "ic4wsa": [], "ismSub": {},
+    }
+    with ThreadPoolExecutor(max_workers=14) as pool:
         f_yf = {k: pool.submit(_fetch_yf_pair, sym) for k, sym in yf_syms.items()}
         f_cq = pool.submit(_fetch_cnbc_quotes)
         f_ch = {sym: pool.submit(_fetch_cnbc_1d_closes, sym) for sym in cnbc_hist_syms}
         f_real = pool.submit(_fetch_ust_real_yields)
         f_ret = pool.submit(_fetch_fxssi_retail)
+        f_hy = pool.submit(_fetch_fred_csv, "BAMLH0A0HYM2", 65)
+        f_ic = pool.submit(_fetch_fred_csv, "IC4WSA", 12)
+        f_ism = pool.submit(_fetch_tv_ism_sub)
 
         for k, fut in f_yf.items():
             try:
@@ -3830,6 +3894,18 @@ def fetch_fx_desk_bundle() -> dict[str, Any]:
             pass
         try:
             out["retail"] = f_ret.result()
+        except Exception:
+            pass
+        try:
+            out["hyOas"] = f_hy.result() or []
+        except Exception:
+            pass
+        try:
+            out["ic4wsa"] = f_ic.result() or []
+        except Exception:
+            pass
+        try:
+            out["ismSub"] = f_ism.result() or {}
         except Exception:
             pass
 
@@ -4122,6 +4198,139 @@ def build_fx_desk_payload(
             "eventUpliftPct": round((ev_mult - 1.0) * 100),
         }
 
+    # 5. US High-Yield-Spread (ICE BofA HY OAS · FRED BAMLH0A0HYM2)
+    hy_pts = raw.get("hyOas") or []
+    hy_oas_out: dict[str, Any] | None = None
+    if hy_pts:
+        hy_last_iso, hy_last_pct = hy_pts[-1]
+        hy_bps = round(float(hy_last_pct) * 100.0, 1)
+        hy_prev1 = round(float(hy_pts[-2][1]) * 100.0, 1) if len(hy_pts) >= 2 else hy_bps
+        hy_prev5 = round(float(hy_pts[max(0, len(hy_pts) - 6)][1]) * 100.0, 1)
+        hy_prev20 = round(float(hy_pts[max(0, len(hy_pts) - 21)][1]) * 100.0, 1)
+        hy_d1 = round(hy_bps - hy_prev1, 1)
+        hy_d5 = round(hy_bps - hy_prev5, 1)
+        hy_d20 = round(hy_bps - hy_prev20, 1)
+        tail60 = hy_pts[-60:]
+        bps_vals = [round(float(v) * 100.0, 1) for _, v in tail60]
+        if hy_bps >= 450.0 or hy_d5 >= 40.0:
+            hy_reg, hy_cls, hy_lbl = "STRESS", "weak", "Kreditstress"
+            hy_note = f"HY OAS bei {hy_bps:.0f} bps (5T: {hy_d5:+.0f} bps) — spürbarer US-Kreditstress: Phase 1 USD-Flucht (EUR/USD ↓), bei anhaltendem Stress Zwang zu Fed-Cuts (EUR/USD ↑)."
+        elif hy_bps >= 380.0 or hy_d5 >= 20.0:
+            hy_reg, hy_cls, hy_lbl = "ELEVATED", "neutral", "Erhöhte Wachsamkeit"
+            hy_note = f"HY OAS bei {hy_bps:.0f} bps (5T: {hy_d5:+.0f} bps) — leichte Spread-Ausweitung beobachten, noch kein akuter Kredit-Kollaps."
+        else:
+            hy_reg, hy_cls, hy_lbl = "CALM", "strong", "Ruhig (Risk-On)"
+            hy_note = f"HY OAS bei {hy_bps:.0f} bps (5T: {hy_d5:+.0f} bps) — US-Kreditmärkte entspannt, Zinsdifferenz (US02Y−DE02Y) bleibt ungestörter Haupttreiber."
+        hy_oas_out = {
+            "bps": hy_bps,
+            "pct": round(float(hy_last_pct), 2),
+            "asOf": hy_last_iso,
+            "d1Bps": hy_d1,
+            "d5Bps": hy_d5,
+            "d20Bps": hy_d20,
+            "min60Bps": min(bps_vals) if bps_vals else hy_bps,
+            "max60Bps": max(bps_vals) if bps_vals else hy_bps,
+            "regime": hy_reg,
+            "cls": hy_cls,
+            "label": hy_lbl,
+            "note": hy_note,
+            "history": [{"d": f"{iso[8:10]}.{iso[5:7]}", "iso": iso, "bps": round(float(v) * 100.0, 1)} for iso, v in tail60],
+        }
+
+    # 6. Fed Policy-Error 3-Punkte-Ampel (ISM Stagflation · Initial Claims 4W > 240k · Bull Steepening)
+    ism_sub = raw.get("ismSub") or {}
+    mfg_ord = ism_sub.get("mfgOrders")
+    mfg_prc = ism_sub.get("mfgPrices")
+    srv_ord = ism_sub.get("srvOrders")
+    srv_prc = ism_sub.get("srvPrices")
+    ord_v = float(mfg_ord["val"]) if mfg_ord else None
+    prc_v = float(mfg_prc["val"]) if mfg_prc else None
+    ism_hit = bool(ord_v is not None and prc_v is not None and ord_v < 48.0 and prc_v > 60.0)
+    ism_watch = (not ism_hit) and bool((prc_v is not None and prc_v > 60.0) or (ord_v is not None and ord_v < 50.0))
+
+    ic_pts = raw.get("ic4wsa") or []
+    ic_val_k = round(float(ic_pts[-1][1]) / 1000.0, 1) if ic_pts else None
+    ic_prev4_k = round(float(ic_pts[max(0, len(ic_pts) - 5)][1]) / 1000.0, 1) if ic_pts else ic_val_k
+    ic_d4_k = round(ic_val_k - ic_prev4_k, 1) if (ic_val_k is not None and ic_prev4_k is not None) else None
+    ic_as_of = ic_pts[-1][0] if ic_pts else None
+    ic_hit = bool(ic_val_k is not None and ic_val_k > 240.0)
+    ic_watch = (not ic_hit) and bool(ic_val_k is not None and ic_val_k >= 225.0)
+
+    u2_hist = ch.get("US2Y") or []
+    u10_hist = ch.get("US10Y") or []
+    u2_now = float(cq["US2Y"]["last"]) if "US2Y" in cq else (float(u2_hist[-1][1]) if u2_hist else None)
+    u10_now = float(cq["US10Y"]["last"]) if "US10Y" in cq else (float(u10_hist[-1][1]) if u10_hist else None)
+    u2_10ago = float(u2_hist[max(0, len(u2_hist) - 11)][1]) if len(u2_hist) >= 2 else u2_now
+    u10_10ago = float(u10_hist[max(0, len(u10_hist) - 11)][1]) if len(u10_hist) >= 2 else u10_now
+    u2_d10 = round((u2_now - u2_10ago) * 100.0, 1) if (u2_now is not None and u2_10ago is not None) else None
+    u10_d10 = round((u10_now - u10_10ago) * 100.0, 1) if (u10_now is not None and u10_10ago is not None) else None
+    s210_now = round((u10_now - u2_now) * 100.0, 1) if (u10_now is not None and u2_now is not None) else None
+    s210_10ago = round((u10_10ago - u2_10ago) * 100.0, 1) if (u10_10ago is not None and u2_10ago is not None) else None
+    s210_d10 = round(s210_now - s210_10ago, 1) if (s210_now is not None and s210_10ago is not None) else None
+
+    steep_level_hit = bool(u2_now is not None and u10_now is not None and u2_now < 4.50 and u10_now > 4.80)
+    steep_dyn_hit = bool(u2_d10 is not None and s210_d10 is not None and u2_d10 <= -20.0 and s210_d10 >= 15.0)
+    steep_hit = steep_level_hit or steep_dyn_hit
+    steep_watch = (not steep_hit) and bool(
+        (u2_now is not None and u10_now is not None and u2_now < 4.65 and u10_now > 4.80)
+        or (u2_d10 is not None and s210_d10 is not None and u2_d10 <= -12.0 and s210_d10 >= 10.0)
+    )
+
+    pe_hits = int(ism_hit) + int(ic_hit) + int(steep_hit)
+    pe_watches = int(ism_watch) + int(ic_watch) + int(steep_watch)
+    if pe_hits >= 2:
+        pe_cls, pe_lbl = "weak", f"{pe_hits}/3 · Policy-Error-Alarm"
+        pe_verdict = "Mind. 2 von 3 Policy-Error-Signalen aktiv — erhöhte Gefahr eines abrupten Fed-Pivot-Repricings (USD-Regimewechsel prüfen!)."
+    elif pe_hits == 1:
+        pe_cls, pe_lbl = "neutral", "1/3 · Policy-Error Frühwarnung"
+        pe_verdict = "1 von 3 Kriterien ausgelöst — genau beobachten, ob Arbeitsmarkt (Claims) oder 2Y-Kurve nachziehen."
+    elif pe_watches >= 1:
+        pe_cls, pe_lbl = "strong", "0/3 · Kein Policy Error (Beobachten)"
+        pe_verdict = "Keines der 3 Policy-Error-Kriterien erfüllt — Teilsignal (z. B. hohe ISM Prices Paid) bestätigt vorerst hawkische Fed-Basis."
+    else:
+        pe_cls, pe_lbl = "strong", "0/3 · Kein Policy Error"
+        pe_verdict = "Alle 3 Kriterien im grünen Bereich — keine akute Stagflations- oder Policy-Error-Falle erkennbar."
+
+    policy_err_out = {
+        "hits": pe_hits,
+        "watches": pe_watches,
+        "cls": pe_cls,
+        "label": pe_lbl,
+        "verdict": pe_verdict,
+        "ism": {
+            "hit": ism_hit,
+            "watch": ism_watch,
+            "orders": ord_v,
+            "ordersPrev": mfg_ord.get("prev") if mfg_ord else None,
+            "prices": prc_v,
+            "pricesPrev": mfg_prc.get("prev") if mfg_prc else None,
+            "asOf": (mfg_ord or mfg_prc or {}).get("date"),
+            "srvOrders": srv_ord.get("val") if srv_ord else None,
+            "srvPrices": srv_prc.get("val") if srv_prc else None,
+            "srvAsOf": (srv_ord or srv_prc or {}).get("date"),
+        },
+        "claims": {
+            "hit": ic_hit,
+            "watch": ic_watch,
+            "valK": ic_val_k,
+            "d4wK": ic_d4_k,
+            "asOf": ic_as_of,
+            "thresholdK": 240.0,
+        },
+        "steep": {
+            "hit": steep_hit,
+            "watch": steep_watch,
+            "levelHit": steep_level_hit,
+            "dynHit": steep_dyn_hit,
+            "us2y": round(u2_now, 2) if u2_now is not None else None,
+            "us10y": round(u10_now, 2) if u10_now is not None else None,
+            "us2yD10Bps": u2_d10,
+            "us10yD10Bps": u10_d10,
+            "s2s10sBps": s210_now,
+            "s2s10sD10Bps": s210_d10,
+        },
+    }
+
     return {
         "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
         "crosses": {
@@ -4158,6 +4367,8 @@ def build_fx_desk_payload(
         },
         "retailSentiment": retail_out,
         "volatility": vol_out,
+        "hyOas": hy_oas_out,
+        "policyError": policy_err_out,
     }
 
 

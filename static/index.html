@@ -623,15 +623,44 @@
       </div>
     </section>
 
-    <!-- Institutional FX-Desk: EUR-Crosses · Europa-Risiko & Energie · Realzinsen & 2s10s · Retail Sentiment & Vola -->
-    <section id="fx-desk-panel" class="panel rp-panel fxdesk-panel" aria-label="FX-Desk Cross-Assets, Europa-Risiko, Realzinsen, Retail Sentiment und Volatilität">
+    <!-- Institutional FX-Desk: EUR-Crosses · Europa-Risiko & Energie · Realzinsen & 2s10s · Retail Sentiment & Vola · US HY OAS · Policy-Error-Ampel -->
+    <section id="fx-desk-panel" class="panel rp-panel fxdesk-panel" aria-label="FX-Desk Cross-Assets, Europa-Risiko, Realzinsen, Retail Sentiment, HY OAS und Policy-Error-Ampel">
       <div class="section-head">
         <div>
-          <h2 class="section-title">FX-Desk &middot; EUR-Crosses &middot; Europa-Risiko &middot; Realzinsen &amp; 2s10s &middot; Retail Sentiment &amp; Vola</h2>
-          <p class="section-sub">Institutionelle Zusatz-Treiber: EUR-vs.-USD-Check, BTP/OAT&minus;Bund &amp; TTF-Erdgas, US 10Y TIPS Realzins vs. Breakeven, Contrarian-Retail-Sentiment (9 Broker) &amp; erwartete Wochen-Range</p>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h2 class="section-title">FX-Desk &middot; Crosses &middot; EU-Risiko &middot; Realzinsen &middot; Sentiment &middot; US HY OAS &middot; Policy-Error-Ampel</h2>
+            <button type="button" id="btn-fxd-pe-info" class="info-icon-btn" aria-expanded="false" aria-controls="fxd-pe-info-box" title="Erklärung anzeigen: US High-Yield OAS & 3-Punkte Policy-Error-Ampel">i</button>
+          </div>
+          <p class="section-sub">Institutionelle Makro-Treiber: EUR-Cross-Check, BTP/OAT&minus;Bund &amp; TTF-Gas, US TIPS &amp; 2s10s, Retail Sentiment, ICE BofA US High-Yield OAS &amp; 3-Punkte Fed Policy-Error-Radar</p>
         </div>
         <div class="filter-group">
           <span id="fxd-updated-badge" class="stance-chip mono">Stand: —</span>
+        </div>
+      </div>
+
+      <!-- Aufklappbare Info-Box für US HY OAS & Fed Policy-Error-Ampel -->
+      <div id="fxd-pe-info-box" class="stfv-info-box hidden" role="region" aria-label="Erklärung zu US High-Yield OAS und Fed Policy-Error-Ampel">
+        <div class="stfv-info-head">
+          <strong>Wie nutzt du den US High-Yield-Spread (HY OAS) &amp; die 3-Punkte Policy-Error-Ampel?</strong>
+          <button type="button" id="btn-fxd-pe-info-close" class="btn btn-xs">Schließen ✕</button>
+        </div>
+        <div class="stfv-info-grid">
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">1. US High-Yield-Spread (ICE BofA HY OAS)</div>
+            <p>Misst den Risikoaufschlag riskanter US-Unternehmensanleihen gegenüber US-Staatsanleihen (Quelle: FRED <strong>BAMLH0A0HYM2</strong>). <strong>&lt; 380 bps</strong> = ruhiges Risk-On-Umfeld (Zinsdifferenz dominiert). <strong>&gt; 450 bps</strong> oder <strong>+40 bps in 5T</strong> = akuter US-Kreditstress (erst USD-Flucht ↓, danach Druck auf die Fed für Zinssenkungen ↑).</p>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">2. Policy-Error Kriterium 1: ISM Stagflation</div>
+            <p><strong>ISM Mfg New Orders &lt; 48</strong> bei gleichzeitig <strong>Prices Paid &gt; 60</strong> bedeutet schrumpfende Nachfrage bei hartnäckigem Preisdruck — die klassische <strong>Stagflations-Falle</strong>, in der die Fed nicht einfach senken kann.</p>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">3. Policy-Error Kriterium 2: Initial Claims 4W &gt; 240k</div>
+            <p>Der 4-Wochen-Schnitt der US-Erstanträge auf Arbeitslosenhilfe (FRED <strong>IC4WSA</strong>) glättet Wochen-Rauschen. Ein Anstieg über <strong>240k</strong> zeigt, dass der US-Arbeitsmarkt unter hohen Zinsen real zu brechen beginnt.</p>
+          </div>
+          <div class="stfv-info-card">
+            <div class="stfv-info-title">4. Policy-Error Kriterium 3: Bull Steepening</div>
+            <p>Fällt <strong>US02Y scharf unter 4,50 %</strong> (oder &le; &minus;20 bps in 10T), während <strong>US10Y über 4,80 % klebt</strong> (2s10s steilt auf), preist das kurze Ende panisch Not-Zinssenkungen ein, während Inflation/Defizit das lange Ende oben halten — klassisches Wendepunkt-Signal für den USD.</p>
+          </div>
         </div>
       </div>
 
@@ -640,6 +669,8 @@
         <div class="fxd-card" id="fxd-eurisk"></div>
         <div class="fxd-card" id="fxd-realcurve"></div>
         <div class="fxd-card" id="fxd-sentvol"></div>
+        <div class="fxd-card" id="fxd-hyoas"></div>
+        <div class="fxd-card" id="fxd-policyerror"></div>
       </div>
     </section>
 

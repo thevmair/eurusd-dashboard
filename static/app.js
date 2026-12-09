@@ -8059,6 +8059,161 @@ function renderFxDesk() {
       ${ret ? escHtml(ret.note) : ""}${vol && vol.nextHighEvent ? ` <strong>Nächster Vola-Katalysator:</strong> ${escHtml(vol.nextHighEvent)} (${vol.highImpactCount} High-Impact-Event${vol.highImpactCount > 1 ? "s" : ""} in 5T).` : ""}
     </div>
   `;
+
+  // --- CARD 5: US HIGH-YIELD-SPREAD (ICE BofA HY OAS · FRED BAMLH0A0HYM2) ---
+  const cHy = document.getElementById("fxd-hyoas");
+  if (cHy) {
+    const hy = fd.hyOas;
+    if (!hy) {
+      cHy.innerHTML = `<div class="fxd-card-head"><div><div class="fxd-card-title">5. US High-Yield-Spread (ICE BofA HY OAS)</div><div class="fxd-card-sub">FRED BAMLH0A0HYM2 wird geladen…</div></div></div>`;
+    } else {
+      const hist = Array.isArray(hy.history) ? hy.history : [];
+      let sparkSvg = "";
+      if (hist.length >= 4) {
+        const W = 380, H = 74, padX = 6, padY = 8;
+        const vals = hist.map(p => Number(p.bps));
+        const minV = Math.min(...vals, 300) - 10;
+        const maxV = Math.max(...vals, 460) + 10;
+        const span = Math.max(20, maxV - minV);
+        const xOf = (i) => padX + (i / (hist.length - 1)) * (W - padX * 2);
+        const yOf = (v) => H - padY - ((v - minV) / span) * (H - padY * 2);
+        const ptsStr = hist.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.bps).toFixed(1)}`).join(" ");
+        const areaStr = `${padX},${H - padY} ${ptsStr} ${(W - padX).toFixed(1)},${H - padY}`;
+        const yStress = yOf(450);
+        const lineCol = hy.cls === "weak" ? "#ef4444" : hy.cls === "neutral" ? "#f59e0b" : "#10b981";
+        sparkSvg = `
+          <div class="hy-spark-wrap">
+            <div class="mono" style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-muted); margin-bottom:2px;">
+              <span>60T-Verlauf (${escHtml(hist[0].d)} – ${escHtml(hist[hist.length - 1].d)})</span>
+              <span>Range: ${hy.min60Bps.toFixed(0)}–${hy.max60Bps.toFixed(0)} bps · Stress &ge; 450</span>
+            </div>
+            <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" style="display:block;">
+              <line x1="${padX}" y1="${yStress.toFixed(1)}" x2="${W - padX}" y2="${yStress.toFixed(1)}" stroke="rgba(239,68,68,0.45)" stroke-dasharray="4 3" stroke-width="1"/>
+              <text x="${W - padX - 2}" y="${Math.max(10, yStress - 3).toFixed(1)}" text-anchor="end" fill="rgba(239,68,68,0.75)" font-size="9" font-family="monospace">450 bp Stress</text>
+              <polygon points="${areaStr}" fill="${lineCol}" fill-opacity="0.14"/>
+              <polyline points="${ptsStr}" fill="none" stroke="${lineCol}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+              <circle cx="${xOf(hist.length - 1).toFixed(1)}" cy="${yOf(hy.bps).toFixed(1)}" r="3.2" fill="${lineCol}"/>
+            </svg>
+          </div>
+        `;
+      }
+      cHy.innerHTML = `
+        <div class="fxd-card-head">
+          <div>
+            <div class="fxd-card-title">5. US High-Yield-Spread (ICE BofA HY OAS)</div>
+            <div class="fxd-card-sub">US-Kreditstress-Seismograf (FRED BAMLH0A0HYM2) · Stand ${escHtml(hy.asOf || "—")}</div>
+          </div>
+          <span class="status-pill ${escHtml(hy.cls || "neutral")}" style="padding:2px 8px; font-size:10.5px;"><span class="status-dot"></span>${escHtml(hy.label || "—")}</span>
+        </div>
+        <div class="fxd-kv-grid mono">
+          <div class="fxd-kv">
+            <div class="fxd-kv-lbl"><span>Aktueller HY OAS</span><span>${hy.pct.toFixed(2)}%</span></div>
+            <div class="fxd-kv-val" style="color:${hy.cls === "weak" ? "var(--weak)" : hy.cls === "neutral" ? "var(--neutral)" : "var(--strong)"};">${hy.bps.toFixed(0)} bps</div>
+            <div class="fxd-kv-meta"><span>1T: ${fmtBp(hy.d1Bps, true)}</span><span>5T: ${fmtBp(hy.d5Bps, true)}</span></div>
+          </div>
+          <div class="fxd-kv">
+            <div class="fxd-kv-lbl"><span>Mittelfrist-Trend (20T)</span><span>Schwelle 450 bp</span></div>
+            <div class="fxd-kv-val">${hy.d20Bps >= 0 ? "+" : ""}${hy.d20Bps.toFixed(0)} bp</div>
+            <div class="fxd-kv-meta"><span>60T-Tief: <strong>${hy.min60Bps.toFixed(0)}</strong></span><span>60T-Hoch: <strong>${hy.max60Bps.toFixed(0)}</strong></span></div>
+          </div>
+        </div>
+        ${sparkSvg}
+        <div class="fxd-note">${escHtml(hy.note || "")}</div>
+      `;
+    }
+  }
+
+  // --- CARD 6: FED POLICY-ERROR 3-PUNKTE-AMPEL ---
+  const cPe = document.getElementById("fxd-policyerror");
+  if (cPe) {
+    const pe = fd.policyError;
+    if (!pe) {
+      cPe.innerHTML = `<div class="fxd-card-head"><div><div class="fxd-card-title">6. Fed Policy-Error-Radar (3-Punkte-Ampel)</div><div class="fxd-card-sub">Daten werden geladen…</div></div></div>`;
+    } else {
+      const ism = pe.ism || {};
+      const cl = pe.claims || {};
+      const st = pe.steep || {};
+      const rowCls = (obj) => obj.hit ? "pe-hit" : obj.watch ? "pe-watch" : "";
+      const dotCls = (obj) => obj.hit ? "hit" : obj.watch ? "watch" : "";
+      const stTag = (obj) => obj.hit
+        ? `<strong style="color:var(--weak);">ALARM</strong>`
+        : obj.watch
+          ? `<strong style="color:var(--neutral);">BEOBACHTEN</strong>`
+          : `<strong style="color:var(--strong);">OK</strong>`;
+
+      const ismValTxt = (typeof ism.orders === "number" && typeof ism.prices === "number")
+        ? `Orders <strong>${ism.orders.toFixed(1)}</strong> · Prices <strong>${ism.prices.toFixed(1)}</strong>`
+        : "—";
+      const ismSrvTxt = (typeof ism.srvOrders === "number" && typeof ism.srvPrices === "number")
+        ? ` · Services ${ism.srvOrders.toFixed(1)} / ${ism.srvPrices.toFixed(1)}`
+        : "";
+
+      const clValTxt = typeof cl.valK === "number"
+        ? `<strong>${cl.valK.toFixed(1)}k</strong> <span style="color:var(--text-muted);">(4W: ${cl.d4wK >= 0 ? "+" : ""}${Number(cl.d4wK || 0).toFixed(1)}k)</span>`
+        : "—";
+
+      const stValTxt = (typeof st.us2y === "number" && typeof st.us10y === "number")
+        ? `2Y <strong>${st.us2y.toFixed(2)}%</strong> · 10Y <strong>${st.us10y.toFixed(2)}%</strong>`
+        : "—";
+      const stDynTxt = (typeof st.us2yD10Bps === "number" && typeof st.s2s10sD10Bps === "number")
+        ? `10T: 2Y ${st.us2yD10Bps >= 0 ? "+" : ""}${st.us2yD10Bps.toFixed(0)}bp · 2s10s ${st.s2s10sD10Bps >= 0 ? "+" : ""}${st.s2s10sD10Bps.toFixed(0)}bp`
+        : "";
+
+      cPe.innerHTML = `
+        <div class="fxd-card-head">
+          <div>
+            <div class="fxd-card-title">6. Fed Policy-Error-Radar (3-Punkte-Ampel)</div>
+            <div class="fxd-card-sub">Frühwarnsystem für Stagflation, Arbeitsmarkt-Bruch &amp; Bull Steepening</div>
+          </div>
+          <span class="status-pill ${escHtml(pe.cls || "neutral")}" style="padding:2px 8px; font-size:10.5px;"><span class="status-dot"></span>${escHtml(pe.label || "—")}</span>
+        </div>
+        <div class="pe-lights-list">
+          <div class="pe-row ${rowCls(ism)}">
+            <div class="pe-left">
+              <span class="pe-dot ${dotCls(ism)}"></span>
+              <div>
+                <div class="pe-title">1. ISM Stagflation (New Orders &lt; 48 &amp; Prices &gt; 60)</div>
+                <div class="pe-sub mono">Mfg Stand ${escHtml(ism.asOf || "—")}${escHtml(ismSrvTxt)}</div>
+              </div>
+            </div>
+            <div class="pe-right mono">
+              <div>${ismValTxt}</div>
+              <div>${stTag(ism)}</div>
+            </div>
+          </div>
+
+          <div class="pe-row ${rowCls(cl)}">
+            <div class="pe-left">
+              <span class="pe-dot ${dotCls(cl)}"></span>
+              <div>
+                <div class="pe-title">2. Initial Claims 4W-Schnitt (&gt; 240k · FRED IC4WSA)</div>
+                <div class="pe-sub mono">Stand ${escHtml(cl.asOf || "—")} · Puffer bis 240k: ${typeof cl.valK === "number" ? `${(240 - cl.valK).toFixed(1)}k` : "—"}</div>
+              </div>
+            </div>
+            <div class="pe-right mono">
+              <div>${clValTxt}</div>
+              <div>${stTag(cl)}</div>
+            </div>
+          </div>
+
+          <div class="pe-row ${rowCls(st)}">
+            <div class="pe-left">
+              <span class="pe-dot ${dotCls(st)}"></span>
+              <div>
+                <div class="pe-title">3. Bull Steepening (US02Y &lt; 4,50% &amp; US10Y &gt; 4,80%)</div>
+                <div class="pe-sub mono">${escHtml(stDynTxt || "Prüft Level- & 10T-Steepening-Dynamik")}</div>
+              </div>
+            </div>
+            <div class="pe-right mono">
+              <div>${stValTxt}</div>
+              <div>${stTag(st)}</div>
+            </div>
+          </div>
+        </div>
+        <div class="fxd-note">${escHtml(pe.verdict || "")}</div>
+      `;
+    }
+  }
 }
 
 function updateDeskStickyBar() {
@@ -9792,6 +9947,23 @@ if (rtInfoBtn && rtInfoBox) {
   });
   if (rtInfoClose) {
     rtInfoClose.addEventListener("click", () => setRtInfoOpen(false));
+  }
+}
+
+// FX-Desk HY OAS & Policy-Error Info Box Toggle
+const fxdPeInfoBtn = document.getElementById("btn-fxd-pe-info");
+const fxdPeInfoBox = document.getElementById("fxd-pe-info-box");
+const fxdPeInfoClose = document.getElementById("btn-fxd-pe-info-close");
+if (fxdPeInfoBtn && fxdPeInfoBox) {
+  const setFxdPeInfoOpen = (open) => {
+    fxdPeInfoBox.classList.toggle("hidden", !open);
+    fxdPeInfoBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  fxdPeInfoBtn.addEventListener("click", () => {
+    setFxdPeInfoOpen(fxdPeInfoBox.classList.contains("hidden"));
+  });
+  if (fxdPeInfoClose) {
+    fxdPeInfoClose.addEventListener("click", () => setFxdPeInfoOpen(false));
   }
 }
 
