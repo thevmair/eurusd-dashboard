@@ -8269,6 +8269,7 @@ function renderMasterSynthesis() {
     { lbl: "6. Events/Vola", dir: p6Dir, txt: p6Txt, sub: p6Sub, href: "#cal-tbody" }
   ];
 
+  window._currentMasterBiasLabel = biasLbl;
   el.className = `panel msynth-panel ${panelCls}`;
   el.innerHTML = `
     <div class="msynth-top">
@@ -8315,16 +8316,40 @@ function _loadDeskAlertCfg() {
     const c = JSON.parse(localStorage.getItem(DESK_ALERT_CFG_KEY) || "{}");
     return {
       event15: c.event15 !== false,
+      results: c.results !== false,
+      sweep: !!c.sweep,
+      bias: !!c.bias,
+      trio: !!c.trio,
+      sticky: c.sticky !== false,
       sound: c.sound !== false,
-      firedEvents: (c.firedEvents && typeof c.firedEvents === "object") ? c.firedEvents : {}
+      selectedEvents: (c.selectedEvents && typeof c.selectedEvents === "object") ? c.selectedEvents : null,
+      firedEvents: (c.firedEvents && typeof c.firedEvents === "object") ? c.firedEvents : {},
+      firedResults: (c.firedResults && typeof c.firedResults === "object") ? c.firedResults : {},
+      lastSignals: (c.lastSignals && typeof c.lastSignals === "object") ? c.lastSignals : {}
     };
   } catch (_) {
-    return { event15: true, sound: true, firedEvents: {} };
+    return {
+      event15: true, results: true, sweep: false, bias: false, trio: false,
+      sticky: true, sound: true, selectedEvents: null, firedEvents: {}, firedResults: {}, lastSignals: {}
+    };
   }
 }
 
 function _saveDeskAlertCfg(cfg) {
   try { localStorage.setItem(DESK_ALERT_CFG_KEY, JSON.stringify(cfg)); } catch (_) {}
+}
+
+function _calEvKey(ev) {
+  return `${String(ev.sortKey || "").slice(0, 16)}_${String(ev.ccy || "").toUpperCase()}_${String(ev.title || "")}`;
+}
+
+function _isEventWatched(ev, cfg) {
+  const k = _calEvKey(ev);
+  if (cfg.selectedEvents && Object.prototype.hasOwnProperty.call(cfg.selectedEvents, k)) {
+    return !!cfg.selectedEvents[k];
+  }
+  // Default: all High-impact events watched automatically
+  return ev.impact === "High";
 }
 
 function playAlertChime() {
@@ -8364,16 +8389,86 @@ function showDeskAlertToast(title, body) {
   const clsBtn = document.getElementById("btn-toast-close");
   if (clsBtn) clsBtn.addEventListener("click", () => el.classList.add("hidden"));
   if (window._deskToastTimer) clearTimeout(window._deskToastTimer);
-  window._deskToastTimer = setTimeout(() => el.classList.add("hidden"), 18000);
+  window._deskToastTimer = setTimeout(() => el.classList.add("hidden"), 20000);
 }
 
-function fireDeskAlert(title, body) {
+function fireDeskAlert(title, body, tag = "") {
   const cfg = _loadDeskAlertCfg();
   if (cfg.sound) playAlertChime();
   showDeskAlertToast(title, body);
   if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-    try { new Notification(title, { body }); } catch (_) {}
+    try {
+      const n = new Notification(title, {
+        body,
+        tag: tag || undefined,
+        requireInteraction: !!cfg.sticky
+      });
+      n.onclick = () => {
+        try { window.focus(); } catch (_) {}
+        n.close();
+      };
+    } catch (_) {}
   }
+}
+
+function renderDeskEventSelector() {
+  const listEl = document.getElementById("desk-alert-events-list");
+  const cntEl = document.getElementById("alert-ev-sel-cnt");
+  if (!listEl) return;
+
+  const cfg = _loadDeskAlertCfg();
+  const cal = (state?.calendar || []).filter(ev => ev.impact === "High" || ev.impact === "Medium");
+  if (!cal.length) {
+    listEl.innerHTML = `<div style="color:var(--text-muted); padding:6px 2px;">Keine High/Medium Kalender-Events geladen.</div>`;
+    if (cntEl) cntEl.textContent = "";
+    return;
+  }
+
+  const nowMs = Date.now();
+  // Show upcoming events first, then recent past events (last 24h)
+  const relevant = cal
+    .map(ev => ({ ev, ms: ev.sortKey ? Date.parse(ev.sortKey) : NaN }))
+    .filter(x => !Number.isFinite(x.ms) || x.ms >= nowMs - 24 * 3600000)
+    .sort((a, b) => (a.ms || 0) - (b.ms || 0));
+
+  let selCnt = 0;
+  listEl.innerHTML = relevant.map(({ ev, ms }) => {
+    const k = _calEvKey(ev);
+    const checked = _isEventWatched(ev, cfg);
+    if (checked) selCnt++;
+    const isPast = Number.isFinite(ms) && ms < nowMs;
+    const impCls = ev.impact === "High" ? "high" : "medium";
+    const hasAct = ev.actual && !["Offen", "Vergangen", "—"].includes(String(ev.actual).trim());
+    const rightTxt = hasAct
+      ? `<span style="color:var(--accent); font-weight:700;">Ist ${escHtml(ev.actual)}</span>`
+      : (ev.speechEval ? `<span style="color:var(--accent);">${escHtml(ev.speechEval.dir === "BULL" ? "EUR ↑" : ev.speechEval.dir === "BEAR" ? "EUR ↓" : "Neut.")}</span>` : (isPast ? `<span style="color:var(--text-muted);">Verg.</span>` : `<span style="color:var(--text-muted);">${escHtml(ev.date)} ${escHtml(ev.time)}</span>`));
+    return `
+      <label class="alert-ev-row">
+        <span class="alert-ev-left">
+          <input type="checkbox" class="alert-ev-chk" data-evkey="${escHtml(k)}" ${checked ? "checked" : ""} />
+          <span class="impact-badge ${impCls}" style="padding:1px 4px; font-size:9px;">${ev.impact === "High" ? "H" : "M"}</span>
+          <strong style="color:var(--text-secondary);">${escHtml(ev.ccy)}</strong>
+          <span class="alert-ev-title" title="${escHtml(ev.title)}">${escHtml(ev.title)}</span>
+        </span>
+        <span style="white-space:nowrap; font-size:10px;">${rightTxt}</span>
+      </label>
+    `;
+  }).join("");
+
+  if (cntEl) cntEl.textContent = `(${selCnt}/${relevant.length} aktiv)`;
+
+  listEl.querySelectorAll(".alert-ev-chk").forEach(chk => {
+    chk.addEventListener("change", () => {
+      const c = _loadDeskAlertCfg();
+      if (!c.selectedEvents) {
+        c.selectedEvents = {};
+        relevant.forEach(({ ev }) => { c.selectedEvents[_calEvKey(ev)] = (ev.impact === "High"); });
+      }
+      c.selectedEvents[chk.dataset.evkey] = chk.checked;
+      _saveDeskAlertCfg(c);
+      renderDeskEventSelector();
+    });
+  });
 }
 
 function renderDeskAlertList() {
@@ -8390,7 +8485,7 @@ function renderDeskAlertList() {
 
   const spot = Number(state?.meta?.spotRate || 0);
   if (!alerts.length) {
-    listEl.innerHTML = `<div style="color:var(--text-muted); padding:6px 2px;">Noch keine Preis-Alarme gesetzt. Nutze die Schnellwahl (+25p / PDH / PDL) oder gib einen Kurs ein.</div>`;
+    listEl.innerHTML = `<div style="color:var(--text-muted); padding:6px 2px;">Noch keine Preis-Alarme gesetzt. Nutze die Schnellwahl (+25p / PDH / Sessions) oder gib einen Kurs ein.</div>`;
     return;
   }
 
@@ -8421,11 +8516,12 @@ function renderDeskAlertList() {
   });
 }
 
-function checkDeskAlerts(liveSpotOverride) {
+function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
   const spot = Number(liveSpotOverride || state?.meta?.spotRate || 0);
   const alerts = _loadDeskAlerts();
   let changed = false;
 
+  // 1. Price Alerts
   if (spot > 0 && alerts.length) {
     for (const a of alerts) {
       if (!a.active) continue;
@@ -8437,7 +8533,8 @@ function checkDeskAlerts(liveSpotOverride) {
         const dirWord = a.dir === "above" ? "gestiegen über" : "gefallen unter";
         fireDeskAlert(
           `EUR/USD Preis-Alarm (${Number(a.price).toFixed(4)})`,
-          `Kurs ist ${dirWord} ${Number(a.price).toFixed(4)} (Aktuell: ${spot.toFixed(4)})${a.note ? " · " + a.note : ""}`
+          `Kurs ist ${dirWord} ${Number(a.price).toFixed(4)} (Aktuell: ${spot.toFixed(4)})${a.note ? " · " + a.note : ""}`,
+          `price_${a.id}`
         );
       }
     }
@@ -8447,27 +8544,117 @@ function checkDeskAlerts(liveSpotOverride) {
     }
   }
 
-  // Check 15-minute High-Impact Calendar Warning
   const cfg = _loadDeskAlertCfg();
-  if (cfg.event15 && Array.isArray(state?.calendar)) {
-    const nowMs = Date.now();
-    let cfgDirty = false;
+  let cfgDirty = false;
+  const nowMs = Date.now();
+
+  // 2. Selected Calendar Events: 15-Min Pre-Warning + Published Results (NFP, CPI, FOMC, Speeches -> EUR/USD Impact!)
+  if (Array.isArray(state?.calendar)) {
     for (const ev of state.calendar) {
-      if (ev.impact !== "High" || !ev.sortKey) continue;
+      if (!ev.sortKey || (ev.impact !== "High" && ev.impact !== "Medium")) continue;
+      if (!_isEventWatched(ev, cfg)) continue;
       const ms = Date.parse(ev.sortKey);
       if (!Number.isFinite(ms)) continue;
+      const evKey = _calEvKey(ev);
       const diffMin = (ms - nowMs) / 60000;
-      const evKey = `${ev.sortKey}_${ev.title}`;
-      if (diffMin > 0 && diffMin <= 15 && !cfg.firedEvents[evKey]) {
-        cfg.firedEvents[evKey] = Date.now();
+
+      // 2a. 15-min Pre-Event Warning
+      if (cfg.event15 && diffMin > 0 && diffMin <= 15 && !cfg.firedEvents[evKey]) {
+        cfg.firedEvents[evKey] = nowMs;
         cfgDirty = true;
+        const fcTxt = ev.forecast && ev.forecast !== "—" ? ` · Prog. ${ev.forecast}` : "";
         fireDeskAlert(
-          `High-Impact Event in ${Math.max(1, Math.round(diffMin))} Min.`,
-          `${ev.ccy} · ${ev.title} (${ev.time || ""} MEZ) — Vola-Risiko beachten!`
+          `In ${Math.max(1, Math.round(diffMin))} Min.: ${ev.ccy} ${ev.title}`,
+          `${ev.impact}-Impact Termin um ${ev.time || ""} MEZ${fcTxt} — erhöhte EUR/USD-Volatilität erwartet.`,
+          `pre_${evKey}`
         );
       }
+
+      // 2b. Published News Result (Actual or Speech Evaluation) with EUR/USD Direction!
+      if (cfg.results) {
+        const hasAct = ev.actual && !["", "Offen", "Vergangen", "—"].includes(String(ev.actual).trim());
+        const hasSe = Boolean(ev.speechEval && typeof ev.speechEval === "object");
+        if (hasAct || hasSe) {
+          const resSig = hasAct ? `act:${ev.actual}` : `se:${ev.speechEval.dir}:${ev.speechEval.summary || ""}`;
+          if (cfg.firedResults[evKey] !== resSig) {
+            const ageMin = (nowMs - ms) / 60000;
+            // On initial page load, silently baseline old historical releases (>45 min old) so we never spam past days
+            if (isInitialBoot && ageMin > 45) {
+              cfg.firedResults[evKey] = resSig;
+              cfgDirty = true;
+            } else if (ageMin >= -5 && ageMin <= 180) {
+              cfg.firedResults[evKey] = resSig;
+              cfgDirty = true;
+              const imp = typeof _evalCalendarEventImpact === "function" ? _evalCalendarEventImpact(ev, true) : { tag: "Veröffentlicht", note: "" };
+              if (hasAct) {
+                const fcS = ev.forecast && ev.forecast !== "—" ? ` vs. Prog. ${ev.forecast}` : "";
+                const prS = ev.previous && ev.previous !== "—" ? ` (Vorh. ${ev.previous})` : "";
+                fireDeskAlert(
+                  `${ev.ccy} ${ev.title} · ${imp.tag}`,
+                  `Ist ${ev.actual}${fcS}${prS} — ${imp.note}`,
+                  `res_${evKey}`
+                );
+              } else {
+                const se = ev.speechEval;
+                fireDeskAlert(
+                  `${ev.ccy} ${ev.title} · ${se.label || imp.tag}`,
+                  `${se.tone || ""}${se.reactionText ? " · " + se.reactionText : ""} — ${se.summary || ""}`,
+                  `res_${evKey}`
+                );
+              }
+            }
+          }
+        }
+      }
     }
-    if (cfgDirty) _saveDeskAlertCfg(cfg);
+  }
+
+  // 3. Optional Dashboard Signal Change Alerts (Sweeps, Master Bias Flip, Rates Trio Divergence)
+  const ls = cfg.lastSignals || {};
+  const sweeps = window._eurusdMtfState?.allHtfSweeps || [];
+  const latestSweep = sweeps.length ? sweeps[sweeps.length - 1] : null;
+  const sweepSig = latestSweep ? `${latestSweep.poolId || latestSweep.label || ""}_${latestSweep.time || latestSweep.dir || ""}` : "";
+  if (sweepSig && ls.sweep !== sweepSig) {
+    if (!isInitialBoot && cfg.sweep && ls.sweep !== undefined) {
+      fireDeskAlert(
+        `EUR/USD Liquidity Sweep (${latestSweep.dir || "Sweep"})`,
+        `${latestSweep.poolId || latestSweep.label || "Liquidity-Pool"} wurde gesweept — mögliches Reversal-Setup im Chart prüfen.`,
+        `sweep_${sweepSig}`
+      );
+    }
+    ls.sweep = sweepSig;
+    cfgDirty = true;
+  }
+
+  const curBias = window._currentMasterBiasLabel || "";
+  if (curBias && ls.bias !== curBias) {
+    if (!isInitialBoot && cfg.bias && ls.bias) {
+      fireDeskAlert(
+        `EUR/USD Master-Bias gewechselt: ${curBias}`,
+        `Vorher: ${ls.bias} → Neu: ${curBias} (6-Säulen-Synthese).`,
+        `bias_${curBias}`
+      );
+    }
+    ls.bias = curBias;
+    cfgDirty = true;
+  }
+
+  const rtHead = state?.ratesTrio?.hasDifference ? (state.ratesTrio.headline || "Divergenz") : "SYNC";
+  if (ls.trio !== rtHead) {
+    if (!isInitialBoot && cfg.trio && ls.trio && rtHead !== "SYNC") {
+      fireDeskAlert(
+        `Zins-Trio Divergenz erkannt`,
+        `${state.ratesTrio.detail || rtHead}`,
+        `trio_${rtHead}`
+      );
+    }
+    ls.trio = rtHead;
+    cfgDirty = true;
+  }
+
+  if (cfgDirty) {
+    cfg.lastSignals = ls;
+    _saveDeskAlertCfg(cfg);
   }
 }
 
@@ -8486,8 +8673,35 @@ async function pollLiveSpotForAlerts() {
         const spEl = document.getElementById("spot-rate");
         if (spEl) spEl.textContent = liveP.toFixed(4);
       }
-      checkDeskAlerts(liveP);
+      checkDeskAlerts(liveP, false);
       renderDeskAlertList();
+    }
+  } catch (_) {}
+}
+
+async function pollPendingEventResults() {
+  const cfg = _loadDeskAlertCfg();
+  if (!cfg.results || !Array.isArray(state?.calendar)) return;
+  const nowMs = Date.now();
+  const hasDueWatched = state.calendar.some(ev => {
+    if (!ev.sortKey || !_isEventWatched(ev, cfg)) return false;
+    const ms = Date.parse(ev.sortKey);
+    if (!Number.isFinite(ms)) return false;
+    const ageMin = (nowMs - ms) / 60000;
+    const hasAct = ev.actual && !["", "Offen", "Vergangen", "—"].includes(String(ev.actual).trim());
+    return ageMin >= 0 && ageMin <= 30 && !hasAct && !ev.speechEval;
+  });
+  if (!hasDueWatched) return;
+  try {
+    const r = await fetch("./data.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const fresh = await r.json();
+    if (fresh && Array.isArray(fresh.calendar) && fresh.calendar.length) {
+      state.calendar = fresh.calendar;
+      renderCalendar();
+      renderBestOfBriefing();
+      renderDeskEventSelector();
+      checkDeskAlerts(null, false);
     }
   } catch (_) {}
 }
@@ -8497,7 +8711,6 @@ function _getDeskSessionLevels() {
   const m15 = Array.isArray(tf["15M"]) ? tf["15M"] : [];
   const h1 = Array.isArray(tf["1H"]) ? tf["1H"] : [];
   const raw = h1.length >= 24 ? h1.slice(-120) : m15.slice(-200);
-  // Prefer 15M for most recent hours + 1H for fuller multi-session lookback
   const merged = [];
   const seen = new Set();
   for (const c of [...raw, ...m15.slice(-140)]) {
@@ -8510,7 +8723,6 @@ function _getDeskSessionLevels() {
   merged.sort((a, b) => Number(a[0]) - Number(b[0]));
 
   const out = { asiaH: null, asiaL: null, ldnH: null, ldnL: null, nyH: null, nyL: null };
-  // First seed Asia & London from already computed htfPools if available
   const pools = window._eurusdMtfState?.htfPools || [];
   const pMap = { "Asia H": "asiaH", "Asia L": "asiaL", "LDN H": "ldnH", "LDN L": "ldnL" };
   pools.forEach(p => {
@@ -8584,7 +8796,6 @@ function _addDeskPriceAlert(price, dir, note) {
   if (!Number.isFinite(price) || price < 0.5 || price > 2.0) return false;
   const rounded = Number(price.toFixed(4));
   const alerts = _loadDeskAlerts();
-  // Avoid exact duplicate active alert at same level & direction
   const exists = alerts.some(a => a.active && a.dir === dir && Math.abs(Number(a.price) - rounded) < 0.00005);
   if (exists) return false;
   alerts.unshift({
@@ -8603,7 +8814,8 @@ function initDeskAlerts() {
   if (window._deskAlertsInit) {
     _syncSessionAlertLabels();
     renderDeskAlertList();
-    checkDeskAlerts();
+    renderDeskEventSelector();
+    checkDeskAlerts(null, false);
     return;
   }
   window._deskAlertsInit = true;
@@ -8618,23 +8830,39 @@ function initDeskAlerts() {
   const dirIn = document.getElementById("alert-dir-input");
   const priceIn = document.getElementById("alert-price-input");
   const noteIn = document.getElementById("alert-note-input");
-  const chkEv15 = document.getElementById("chk-alert-event15");
-  const chkSound = document.getElementById("chk-alert-sound");
+
+  const chkMap = [
+    ["chk-alert-results", "results"],
+    ["chk-alert-event15", "event15"],
+    ["chk-alert-sweep", "sweep"],
+    ["chk-alert-bias", "bias"],
+    ["chk-alert-trio", "trio"],
+    ["chk-alert-sticky", "sticky"],
+    ["chk-alert-sound", "sound"]
+  ];
 
   const cfg = _loadDeskAlertCfg();
-  if (chkEv15) chkEv15.checked = cfg.event15;
-  if (chkSound) chkSound.checked = cfg.sound;
+  chkMap.forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.checked = !!cfg[key];
+    el.addEventListener("change", () => {
+      const c = _loadDeskAlertCfg();
+      c[key] = el.checked;
+      _saveDeskAlertCfg(c);
+    });
+  });
 
   const syncPermBtn = () => {
     if (!btnPerm) return;
     if (typeof Notification === "undefined") {
-      btnPerm.textContent = "Browser-Alerts n/v";
+      btnPerm.textContent = "Windows-Alerts n/v";
       btnPerm.disabled = true;
     } else if (Notification.permission === "granted") {
-      btnPerm.textContent = "✓ Browser-Alerts aktiv";
+      btnPerm.textContent = "✓ Windows-Alerts aktiv";
       btnPerm.classList.add("btn-active");
     } else if (Notification.permission === "denied") {
-      btnPerm.textContent = "Browser-Alerts blockiert";
+      btnPerm.textContent = "Browser blockiert Popups";
     } else {
       btnPerm.textContent = "Browser-Alerts erlauben";
     }
@@ -8647,6 +8875,7 @@ function initDeskAlerts() {
     if (btnToggle) btnToggle.setAttribute("aria-expanded", String(open));
     if (open) {
       _syncSessionAlertLabels();
+      renderDeskEventSelector();
       if (priceIn && !priceIn.value && state?.meta?.spotRate) {
         priceIn.value = (Number(state.meta.spotRate) + 0.0025).toFixed(4);
       }
@@ -8656,25 +8885,38 @@ function initDeskAlerts() {
 
   if (btnToggle) btnToggle.addEventListener("click", () => toggleDrawer(drawer.classList.contains("hidden")));
   if (btnClose) btnClose.addEventListener("click", () => toggleDrawer(false));
-  if (btnTest) btnTest.addEventListener("click", () => {
-    playAlertChime();
-    showDeskAlertToast("Test-Alarm", "Signal-Ton & In-Page-Benachrichtigung funktionieren einwandfrei.");
+
+  if (btnTest) btnTest.addEventListener("click", async () => {
+    if (typeof Notification !== "undefined" && Notification.permission === "default") {
+      try { await Notification.requestPermission(); } catch (_) {}
+      syncPermBtn();
+    }
+    fireDeskAlert(
+      "EUR/USD Test · NFP Beispiel · EUR/USD ↓",
+      "Ist 245K vs. Prog. 180K (Vorh. 190K) → USD gestärkt (EUR/USD ↓). Klick auf das Windows-Popup holt das Dashboard nach vorn!",
+      "test_windows_popup"
+    );
   });
+
   if (btnPerm) btnPerm.addEventListener("click", async () => {
     if (typeof Notification === "undefined") return;
     try { await Notification.requestPermission(); } catch (_) {}
     syncPermBtn();
   });
 
-  if (chkEv15) chkEv15.addEventListener("change", () => {
-    const c = _loadDeskAlertCfg();
-    c.event15 = chkEv15.checked;
-    _saveDeskAlertCfg(c);
-  });
-  if (chkSound) chkSound.addEventListener("change", () => {
-    const c = _loadDeskAlertCfg();
-    c.sound = chkSound.checked;
-    _saveDeskAlertCfg(c);
+  document.querySelectorAll(".alert-ev-preset").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const preset = btn.dataset.preset;
+      const c = _loadDeskAlertCfg();
+      const map = {};
+      (state?.calendar || []).filter(ev => ev.impact === "High" || ev.impact === "Medium").forEach(ev => {
+        const k = _calEvKey(ev);
+        map[k] = preset === "all" ? true : preset === "high" ? (ev.impact === "High") : false;
+      });
+      c.selectedEvents = map;
+      _saveDeskAlertCfg(c);
+      renderDeskEventSelector();
+    });
   });
 
   document.querySelectorAll(".alert-qf-btn").forEach(btn => {
@@ -8705,7 +8947,6 @@ function initDeskAlerts() {
     });
   });
 
-  // 1-Click Session High & Low Pair / All-6 Alarms
   document.querySelectorAll(".alert-sess-all-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       const spot = Number(state?.meta?.spotRate || 0);
@@ -8742,7 +8983,7 @@ function initDeskAlerts() {
     _addDeskPriceAlert(p, dirIn?.value === "below" ? "below" : "above", noteIn?.value || "");
     if (noteIn) noteIn.value = "";
     renderDeskAlertList();
-    checkDeskAlerts();
+    checkDeskAlerts(null, false);
   });
 
   if (btnClear) btnClear.addEventListener("click", () => {
@@ -8753,9 +8994,11 @@ function initDeskAlerts() {
 
   _syncSessionAlertLabels();
   renderDeskAlertList();
-  checkDeskAlerts();
-  setInterval(() => checkDeskAlerts(), 15000);
+  renderDeskEventSelector();
+  checkDeskAlerts(null, true);
+  setInterval(() => checkDeskAlerts(null, false), 15000);
   setInterval(() => pollLiveSpotForAlerts(), 30000);
+  setInterval(() => pollPendingEventResults(), 60000);
 }
 
 function renderAll() {

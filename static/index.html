@@ -114,11 +114,11 @@
     <section id="desk-alert-drawer" class="panel alert-drawer hidden" aria-label="EUR/USD Preis- und Event-Alarme">
       <div class="alert-drawer-head">
         <div>
-          <strong style="font-size:13px; color:var(--text);">&#128276; EUR/USD Preis- &amp; Event-Alarme (Ton + Browser-Notification)</strong>
-          <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Prüft Live-Kurs alle 30 Sek. (sobald ein Preis-Alarm aktiv ist) &amp; warnt optional 15 Min. vor High-Impact-Events.</div>
+          <strong style="font-size:13px; color:var(--text);">&#128276; Windows Desktop-Popups &amp; Alarm-Center (Preis · NFP/News-Ergebnisse · Signale)</strong>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Poppt direkt als Windows-Infobox (auch bei minimiertem Browser) inkl. Alarmgrund &amp; EUR/USD-Auswirkung auf.</div>
         </div>
         <div class="filter-group">
-          <button type="button" class="btn btn-xs" id="btn-alert-test-sound">Test-Ton</button>
+          <button type="button" class="btn btn-xs" id="btn-alert-test-sound">Windows-Popup testen</button>
           <button type="button" class="btn btn-xs" id="btn-alert-notif-perm">Browser-Alerts erlauben</button>
           <button type="button" class="btn btn-xs" id="btn-alert-close">Schließen &#10005;</button>
         </div>
@@ -158,18 +158,42 @@
             <button type="button" class="btn btn-xs btn-active alert-sess-all-btn" data-sess="ny" title="Beide NY H &amp; L Alarme sofort anlegen">+ NY H/L</button>
             <button type="button" class="btn btn-xs alert-sess-all-btn" data-sess="all" title="Alle 6 Session Highs &amp; Lows (Asia, London, NY) sofort als Alarme anlegen">+ Alle 6</button>
           </div>
-          <div class="alert-toggles-row">
-            <label class="alert-chk"><input type="checkbox" id="chk-alert-event15" checked /> <span>15 Min. vor High-Impact-Event warnen</span></label>
-            <label class="alert-chk"><input type="checkbox" id="chk-alert-sound" checked /> <span>Signal-Ton aktiv</span></label>
-          </div>
         </div>
 
         <div class="alert-list-box">
           <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-            <strong style="font-size:11.5px; color:var(--text);">Aktive &amp; ausgelöste Alarme</strong>
+            <strong style="font-size:11.5px; color:var(--text);">Aktive &amp; ausgelöste Preis-Alarme</strong>
             <button type="button" class="btn btn-xs" id="btn-alert-clear-trig">Ausgelöste leeren</button>
           </div>
           <div id="desk-alert-list" class="alert-list mono"></div>
+        </div>
+      </div>
+
+      <!-- Row 2: Selectable Windows Popup Categories & Individual Calendar Event Picker -->
+      <div class="alert-drawer-grid">
+        <div class="alert-form-box">
+          <div style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:6px;">Wofür soll die Windows-Infobox aufpoppen?</div>
+          <div class="alert-rules-grid">
+            <label class="alert-chk"><input type="checkbox" id="chk-alert-results" checked /> <span><strong>News-Ergebnisse</strong> (NFP, CPI, FOMC &middot; Ist vs. Prog. + EUR/USD &uarr;/&darr;)</span></label>
+            <label class="alert-chk"><input type="checkbox" id="chk-alert-event15" checked /> <span><strong>15 Min. Vorwarnung</strong> vor ausgewählten Kalender-Events</span></label>
+            <label class="alert-chk"><input type="checkbox" id="chk-alert-sweep" /> <span><strong>Liquidity Sweep / Turtle Soup</strong> (Asia/London/PDH)</span></label>
+            <label class="alert-chk"><input type="checkbox" id="chk-alert-bias" /> <span><strong>Master-Bias kippt</strong> (z. B. Neutral &rarr; Short-Bias)</span></label>
+            <label class="alert-chk"><input type="checkbox" id="chk-alert-trio" /> <span><strong>Zins-Trio Divergenz</strong> (DE02Y-Treiber / SMT)</span></label>
+            <label class="alert-chk"><input type="checkbox" id="chk-alert-sticky" checked /> <span><strong>Popup bleibt stehen</strong> bis Klick (öffnet Dashboard)</span></label>
+            <label class="alert-chk"><input type="checkbox" id="chk-alert-sound" checked /> <span><strong>Signal-Ton</strong> aktiv</span></label>
+          </div>
+        </div>
+
+        <div class="alert-list-box">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+            <strong style="font-size:11.5px; color:var(--text);">Welche Kalender-Events überwachen? <span id="alert-ev-sel-cnt" class="mono" style="color:var(--text-muted); font-weight:500;"></span></strong>
+            <div class="filter-group">
+              <button type="button" class="btn btn-xs alert-ev-preset" data-preset="high">Nur High</button>
+              <button type="button" class="btn btn-xs alert-ev-preset" data-preset="all">Alle</button>
+              <button type="button" class="btn btn-xs alert-ev-preset" data-preset="none">Keine</button>
+            </div>
+          </div>
+          <div id="desk-alert-events-list" class="alert-list mono"></div>
         </div>
       </div>
     </section>
