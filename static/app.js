@@ -430,24 +430,46 @@ function renderCalendar() {
         ? `<span class="cal-next-badge">Nächstes</span>`
         : "";
     const hasActual = ev.actual && ev.actual !== "Offen" && ev.actual !== "—" && ev.actual !== "Vergangen";
+    const se = (ev._isPast && ev.speechEval && typeof ev.speechEval === "object") ? ev.speechEval : null;
     let actColor = "var(--text)";
     let actTitle = "";
     if (hasActual && typeof _evalCalendarEventImpact === "function") {
-      const imp = _evalCalendarEventImpact(ev, true);
-      if (imp.cls === "bull") actColor = "var(--strong)";
-      else if (imp.cls === "bear") actColor = "var(--weak)";
-      actTitle = imp.note || "";
+      const impEv = _evalCalendarEventImpact(ev, true);
+      if (impEv.cls === "bull") actColor = "var(--strong)";
+      else if (impEv.cls === "bear") actColor = "var(--weak)";
+      actTitle = impEv.note || "";
     }
-    const actualDisplay = hasActual
-      ? `<span title="${escHtml(actTitle)}" style="font-weight:700; color:${actColor};">${escHtml(ev.actual)}</span>`
-      : (ev._isPast ? `<span style="color:var(--text-muted); font-style:italic;">${ev.actual === "—" ? "—" : "Vergangen"}</span>` : `<span style="color:var(--text-muted);">Offen</span>`);
+    let actualDisplay;
+    if (hasActual) {
+      actualDisplay = `<span title="${escHtml(actTitle)}" style="font-weight:700; color:${actColor};">${escHtml(ev.actual)}</span>`;
+    } else if (se) {
+      const sePill = se.dir === "BULL" ? "strong" : se.dir === "BEAR" ? "weak" : "neutral";
+      const seShort = se.dir === "BULL" ? "EUR/USD ↑" : se.dir === "BEAR" ? "EUR/USD ↓" : "Neutral →";
+      const seTip = `${se.tone || ""}${se.reactionText ? " · " + se.reactionText : ""} — ${se.summary || ""}`;
+      actualDisplay = `<span class="status-pill ${sePill}" title="${escHtml(seTip)}" style="padding:1px 6px; font-size:10px; white-space:nowrap;"><span class="status-dot"></span>${escHtml(seShort)}</span>`;
+    } else {
+      actualDisplay = ev._isPast
+        ? `<span style="color:var(--text-muted); font-style:italic;">${ev.actual === "—" ? "—" : "Vergangen"}</span>`
+        : `<span style="color:var(--text-muted);">Offen</span>`;
+    }
+
+    let speechSubHtml = "";
+    if (se) {
+      const safeUrl = se.url && /^https?:\/\//i.test(se.url) ? se.url : "";
+      const sumTxt = se.summary ? escHtml(se.summary) : "";
+      const srcLink = safeUrl
+        ? `<a href="${escHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:none; white-space:nowrap;">${escHtml(se.source || "Quelle")} &#8599;</a>`
+        : `<span style="color:var(--text-muted);">${escHtml(se.source || "")}</span>`;
+      const reactHtml = se.reactionText ? ` <span class="mono" style="color:var(--text-secondary);">· ${escHtml(se.reactionText)}</span>` : "";
+      speechSubHtml = `<div style="font-size:10.5px; color:var(--text-secondary); margin-top:2px; line-height:1.35;"><strong>${escHtml(se.tone || "")}</strong>${reactHtml}${sumTxt ? ` — „${sumTxt}“` : ""} ${srcLink}</div>`;
+    }
 
     return `
       <tr class="${rowCls}">
         <td class="mono" style="white-space:nowrap; color:var(--text-secondary);">${escHtml(ev.date)} <strong style="color:var(--text);">${escHtml(ev.time)}</strong>${statusBadge}</td>
         <td><span class="ccy-tag mono">${escHtml(ev.ccy)}</span></td>
         <td><span class="impact-badge ${icls}">${ilbl}</span></td>
-        <td style="font-weight:${ev._isPast ? "400" : "500"};">${escHtml(ev.title)}</td>
+        <td style="font-weight:${ev._isPast ? "400" : "500"};">${escHtml(ev.title)}${speechSubHtml}</td>
         <td class="num mono">${actualDisplay}</td>
         <td class="num mono" style="color:var(--text-secondary);">${escHtml(ev.forecast)}</td>
         <td class="num mono" style="color:var(--text-muted);">${escHtml(ev.previous)}</td>
@@ -7034,6 +7056,23 @@ function _evalCalendarEventImpact(ev, isPast) {
   }
 
   if (isSpeech) {
+    const se = (isPast && ev.speechEval && typeof ev.speechEval === "object") ? ev.speechEval : null;
+    if (se) {
+      const cls = se.dir === "BULL" ? "bull" : se.dir === "BEAR" ? "bear" : "neut";
+      const pillCls = se.dir === "BULL" ? "strong" : se.dir === "BEAR" ? "weak" : "neutral";
+      const parts = [];
+      if (se.tone) parts.push(se.tone);
+      if (se.reactionText) parts.push(se.reactionText);
+      return {
+        cls,
+        pillCls,
+        tag: se.label || (se.dir === "BULL" ? "EUR/USD ↑" : se.dir === "BEAR" ? "EUR/USD ↓" : "Neutral"),
+        note: parts.join(" · ") || "Aussagen ausgewertet",
+        speechSummary: se.summary || "",
+        speechSource: se.source || "",
+        speechUrl: se.url || ""
+      };
+    }
     return {
       cls: "neut",
       pillCls: "neutral",
@@ -7162,6 +7201,14 @@ function renderBestOfBriefing() {
     const evImp = _evalCalendarEventImpact(ev, isPast);
     const impCls = ev.impact === "High" ? "high" : ev.impact === "Medium" ? "medium" : "low";
     const statusTxt = isPast ? "Vergangen" : `${ev.time || "Offen"} MEZ`;
+    let quoteHtml = "";
+    if (evImp.speechSummary) {
+      const safeUrl = evImp.speechUrl && /^https?:\/\//i.test(evImp.speechUrl) ? evImp.speechUrl : "";
+      const srcTag = safeUrl
+        ? `<a href="${escHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:none; white-space:nowrap; margin-left:4px;">${escHtml(evImp.speechSource || "Quelle")} &#8599;</a>`
+        : (evImp.speechSource ? ` <span style="color:var(--text-muted);">(${escHtml(evImp.speechSource)})</span>` : "");
+      quoteHtml = `<div style="font-size:10.5px; color:var(--text-muted); margin-top:2px; line-height:1.35;">„${escHtml(evImp.speechSummary)}“${srcTag}</div>`;
+    }
     return `
       <div class="bestof-item ${evImp.cls}">
         <div class="bestof-item-top">
@@ -7170,6 +7217,7 @@ function renderBestOfBriefing() {
         </div>
         <div style="font-weight:600; color:var(--text);">${escHtml(ev.title)}</div>
         <div style="font-size:11px; color:var(--text-secondary);">${escHtml(evImp.note)}</div>
+        ${quoteHtml}
       </div>
     `;
   };

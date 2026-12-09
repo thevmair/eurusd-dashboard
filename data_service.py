@@ -666,6 +666,342 @@ def enrich_calendar_with_actuals(
     return out
 
 
+_SPEECH_EVENT_RE = re.compile(
+    r"\b(speaks|speech|press conference|statement|testifies|minutes|symposium|hearing|remarks)\b",
+    re.I,
+)
+
+_SPEECH_FILLER_RE = re.compile(
+    r"\b(ecb|fomc|fed|federal reserve|member|president-designate|president|vice chair|chair|"
+    r"treasury|sec|secretary|german|buba|bundesbank|gov|governor|speaks|speech|press|conference|"
+    r"statement|testifies|minutes|symposium|hearing|remarks|economic|policy|monetary|eurogroup|"
+    r"finance|minister|ministers|meetings|meeting|council|board)\b",
+    re.I,
+)
+
+_TIER1_SPEECH_SOURCES = (
+    "reuters", "bloomberg", "wall street journal", "wsj", "financial times", "ft",
+    "cnbc", "fxstreet", "forexlive", "investing", "marketwatch", "barron",
+    "associated press", "ap news", "axios", "ecb", "federal reserve", "yahoo finance",
+)
+
+# Currency-positive / hawkish rhetoric terms (for USD -> EUR/USD down; for EUR -> EUR/USD up)
+_RHETORIC_HAWK_RE = re.compile(
+    r"\b(hawkish|rate hike|hikes?|higher for longer|no rush|hold rates?|keep rates?|"
+    r"sticky inflation|inflation risk|inflation remains|upside risk|vigilant|tighten|tightening|"
+    r"restrictive|resilient|solid growth|stronger economy|overheating|tariff|tariffs|"
+    r"strong dollar|supportive of dollar|upside pressure|not ready to cut|pause cuts?)\b",
+    re.I,
+)
+
+# Currency-negative / dovish rhetoric terms (for USD -> EUR/USD up; for EUR -> EUR/USD down)
+_RHETORIC_DOVE_RE = re.compile(
+    r"\b(dovish|rate cut|cut rates?|cuts?|easing|lower rates?|cooling inflation|disinflation|"
+    r"slowdown|recession|weakening|softening|downside risk|cooling labor|unemployment ris|"
+    r"weak dollar|weaker dollar|accommodative|stimulus|room to cut|support growth|sluggish|"
+    r"fragile|concerns over growth|below target)\b",
+    re.I,
+)
+
+# Geopolitical / energy-shock Risk-Off terms (always USD safe-haven supportive -> EUR/USD down)
+_RHETORIC_RISKOFF_RE = re.compile(
+    r"\b(sanctions?|oil transport|oil shock|energy shock|military|airstrike|escalat\w*|"
+    r"war\b|conflict|reckoning|crippled|retaliat\w*|geopolitical risk|safe haven)\b",
+    re.I,
+)
+
+
+def _extract_speech_target(title: str, ccy: str) -> tuple[str, str, list[str]]:
+    """Returns (speaker_label, google_news_query, required_match_tokens) for a speech/statement event."""
+    low = title.lower()
+    if "fomc" in low and ("statement" in low or "press conference" in low or "minutes" in low):
+        return (
+            "FOMC / Powell",
+            "(FOMC OR Powell) (Fed OR rates OR inflation OR dollar OR cut OR hold)",
+            ["fomc", "powell", "fed"],
+        )
+    if "ecb" in low and ("press conference" in low or "statement" in low or "minutes" in low):
+        return (
+            "ECB / Lagarde",
+            "(ECB OR Lagarde) (rates OR inflation OR euro OR cut OR hold)",
+            ["ecb", "lagarde"],
+        )
+
+    cleaned = _SPEECH_FILLER_RE.sub(" ", title)
+    cleaned = re.sub(r"[^A-Za-zÄÖÜäöüß\- ]+", " ", cleaned)
+    parts = [p.strip("-") for p in cleaned.split() if len(p.strip("-")) >= 3]
+    if parts:
+        speaker = " ".join(parts[-3:]) if len(parts) >= 2 and parts[-2].lower() in ("de", "van", "von", "di", "la") else parts[-1]
+        if len(parts) >= 2 and parts[-2].lower() in ("de", "van", "von", "di", "la") and len(parts) >= 3:
+            speaker = " ".join(parts[-3:])
+        q_sp = f'"{speaker}"' if " " in speaker else speaker
+        ctx = "(dollar OR Fed OR Treasury OR yields OR tariffs OR sanctions OR economy OR rates)" if ccy == "USD" else "(ECB OR euro OR inflation OR rates OR cuts OR economy OR Bundesbank)"
+        tokens = [p.lower() for p in speaker.split() if len(p) >= 3]
+        return (speaker, f"{q_sp} {ctx}", tokens or [speaker.lower()])
+
+    fallback_ctx = "Federal Reserve dollar rates" if ccy == "USD" else "ECB euro rates"
+    return (title[:28], f'"{title}" {fallback_ctx}', [ccy.lower()])
+
+
+def _measure_event_reaction_pips(dt_utc: datetime, ohlc_1h: list[list[Any]]) -> float | None:
+    """Measures actual EUR/USD pip move from event start to ~2 hours later using 1H candles."""
+    if not ohlc_1h:
+        return None
+    ev_ts = int(dt_utc.timestamp())
+    # Sort ascending by unix timestamp
+    bars = sorted((b for b in ohlc_1h if isinstance(b, (list, tuple)) and len(b) >= 5), key=lambda x: int(x[0]))
+    if not bars:
+        return None
+    if ev_ts < int(bars[0][0]) - 7200 or ev_ts > int(bars[-1][0]) + 3600:
+        return None
+
+    # Find candle containing or immediately preceding ev_ts
+    idx0 = None
+    for i, b in enumerate(bars):
+        t = int(b[0])
+        if t <= ev_ts < t + 3600:
+            idx0 = i
+            break
+        if t <= ev_ts:
+            idx0 = i
+    if idx0 is None or (ev_ts - int(bars[idx0][0])) > 7200:
+        return None
+
+    p0 = float(bars[idx0][1])  # Open of event hour
+    target_ts = ev_ts + 7200
+    idx1 = idx0
+    for j in range(idx0, len(bars)):
+        idx1 = j
+        if int(bars[j][0]) >= target_ts:
+            break
+    p1 = float(bars[idx1][4])  # Close ~2h after event
+    if p0 <= 0 or p1 <= 0:
+        return None
+    return round((p1 - p0) * 10000.0, 1)
+
+
+def enrich_past_speech_events(
+    calendar_items: list[dict[str, Any]],
+    existing_news: list[dict[str, Any]] | None = None,
+    ohlc_1h: list[list[Any]] | None = None,
+    preserved_evals: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Evaluates past speech/statement/press-conference events via live speaker headlines + real EUR/USD +2H reaction."""
+    if not calendar_items:
+        return calendar_items
+
+    now_utc = datetime.now(timezone.utc)
+    preserved_evals = preserved_evals or {}
+    existing_news = existing_news or []
+    ohlc_1h = ohlc_1h or []
+
+    targets: list[tuple[int, dict[str, Any], datetime, str, str, list[str]]] = []
+    for idx, ev in enumerate(calendar_items):
+        title = str(ev.get("title") or "")
+        ccy = str(ev.get("ccy") or "").upper()
+        if ccy not in ("EUR", "USD"):
+            continue
+        if not _SPEECH_EVENT_RE.search(title):
+            continue
+        act = str(ev.get("actual") or "").strip()
+        if act and act not in ("", "—", "Offen", "Vergangen"):
+            continue
+        sk = ev.get("sortKey") or ""
+        try:
+            dt_utc = datetime.fromisoformat(str(sk).replace("Z", "+00:00"))
+            if dt_utc.tzinfo is None:
+                dt_utc = dt_utc.replace(tzinfo=timezone.utc)
+        except Exception:
+            continue
+        age_sec = (now_utc - dt_utc).total_seconds()
+        if age_sec < 900 or age_sec > 10 * 86400:
+            continue
+
+        ev_key = f"{ccy}|{sk[:10]}|{title.lower()}"
+        # Reuse cached evaluation if event is >48h old and already evaluated
+        if age_sec > 48 * 3600 and ev_key in preserved_evals:
+            ev["speechEval"] = preserved_evals[ev_key]
+            continue
+
+        speaker, query, tokens = _extract_speech_target(title, ccy)
+        targets.append((idx, ev, dt_utc, speaker, query, tokens))
+
+    if not targets:
+        return calendar_items
+
+    def _eval_one(entry: tuple[int, dict[str, Any], datetime, str, str, list[str]]) -> tuple[int, dict[str, Any] | None]:
+        idx, ev, dt_utc, speaker, query, tokens = entry
+        ccy = str(ev.get("ccy") or "").upper()
+        title = str(ev.get("title") or "")
+        candidates: list[dict[str, Any]] = []
+
+        # 1. Check already-fetched live news items
+        for it in existing_news:
+            h_title = str(it.get("title") or "")
+            low_h = h_title.lower()
+            if not all(tok in low_h for tok in tokens):
+                continue
+            candidates.append({
+                "title": h_title,
+                "source": str(it.get("source") or "News"),
+                "url": str(it.get("url") or ""),
+                "tier1": any(s in str(it.get("source") or "").lower() for s in _TIER1_SPEECH_SOURCES),
+                "hoursDiff": 6.0,
+            })
+
+        # 2. Live Google News RSS targeted speaker lookup (±48h around event)
+        try:
+            q_enc = urllib.parse.quote(f"{query} when:5d")
+            url = f"https://news.google.com/rss/search?q={q_enc}&hl=en-US&gl=US&ceid=US:en"
+            xml_txt = http_get_text(url, timeout=7)
+            root = ET.fromstring(xml_txt)
+            for item in root.findall(".//item")[:14]:
+                raw_t = html.unescape(item.findtext("title") or "").strip()
+                pub_s = (item.findtext("pubDate") or "").strip()
+                link = (item.findtext("link") or "").strip()
+                if not raw_t:
+                    continue
+                # Split "Headline - Source"
+                src = "News"
+                clean_t = raw_t
+                if " - " in raw_t:
+                    parts = raw_t.rsplit(" - ", 1)
+                    if len(parts[1]) <= 40:
+                        clean_t, src = parts[0].strip(), parts[1].strip()
+                low_t = clean_t.lower()
+                if not any(tok in low_t for tok in tokens):
+                    continue
+                hours_diff = 12.0
+                if pub_s:
+                    try:
+                        pub_dt = parsedate_to_datetime(pub_s)
+                        if pub_dt.tzinfo is None:
+                            pub_dt = pub_dt.replace(tzinfo=timezone.utc)
+                        delta_h = (pub_dt - dt_utc).total_seconds() / 3600.0
+                        if delta_h < -16.0 or delta_h > 44.0:
+                            continue
+                        hours_diff = abs(delta_h)
+                    except Exception:
+                        pass
+                is_t1 = any(s in src.lower() for s in _TIER1_SPEECH_SOURCES)
+                candidates.append({
+                    "title": clean_t,
+                    "source": src,
+                    "url": link,
+                    "tier1": is_t1,
+                    "hoursDiff": hours_diff,
+                })
+        except Exception:
+            pass
+
+        # Deduplicate & rank candidates (Tier-1 + closest timestamp + macro keyword relevance)
+        seen_t: set[str] = set()
+        ranked: list[dict[str, Any]] = []
+        for c in candidates:
+            norm = re.sub(r"[^a-z0-9]+", "", c["title"].lower())[:48]
+            if not norm or norm in seen_t:
+                continue
+            seen_t.add(norm)
+            has_macro = bool(_RHETORIC_HAWK_RE.search(c["title"]) or _RHETORIC_DOVE_RE.search(c["title"]) or _RHETORIC_RISKOFF_RE.search(c["title"]))
+            rank_score = (3.0 if c["tier1"] else 0.0) + (2.5 if has_macro else 0.0) - (c["hoursDiff"] / 18.0)
+            ranked.append({**c, "_rank": rank_score})
+        ranked.sort(key=lambda x: x["_rank"], reverse=True)
+        top_hits = ranked[:6]
+
+        # Score rhetoric across top headlines
+        eurusd_score = 0.0
+        hawk_hits = 0
+        dove_hits = 0
+        riskoff_hits = 0
+        for i, h in enumerate(top_hits):
+            w = 1.4 if i == 0 else (1.1 if i == 1 else 0.8)
+            if h["tier1"]:
+                w *= 1.15
+            txt = h["title"]
+            n_hawk = len(_RHETORIC_HAWK_RE.findall(txt))
+            n_dove = len(_RHETORIC_DOVE_RE.findall(txt))
+            n_roff = len(_RHETORIC_RISKOFF_RE.findall(txt))
+            hawk_hits += n_hawk
+            dove_hits += n_dove
+            riskoff_hits += n_roff
+            if ccy == "USD":
+                eurusd_score += w * (n_dove - n_hawk - 0.85 * n_roff)
+            else:
+                eurusd_score += w * (n_hawk - n_dove - 0.7 * n_roff)
+
+        reaction_pips = _measure_event_reaction_pips(dt_utc, ohlc_1h)
+        reaction_txt = (
+            f"EUR/USD +2H: {reaction_pips:+.0f} Pips" if reaction_pips is not None else ""
+        )
+
+        # Synthesize clear EUR/USD verdict (Rhetoric primary, strong +2H market reaction secondary)
+        if eurusd_score >= 1.25:
+            ev_dir = "BULL"
+            label = "EUR/USD ↑ (Positiv)"
+            tone = "Dovish (USD ↓)" if ccy == "USD" else "Hawkish (EUR ↑)"
+        elif eurusd_score <= -1.25:
+            ev_dir = "BEAR"
+            label = "EUR/USD ↓ (Negativ)"
+            if riskoff_hits > 0 and hawk_hits == 0:
+                tone = "Risk-Off / Sanktionen (USD ↑)"
+            else:
+                tone = "Hawkish (USD ↑)" if ccy == "USD" else "Dovish (EUR ↓)"
+        elif reaction_pips is not None and abs(reaction_pips) >= 15.0:
+            ev_dir = "BULL" if reaction_pips > 0 else "BEAR"
+            label = "EUR/USD ↑ (Marktreaktion)" if reaction_pips > 0 else "EUR/USD ↓ (Marktreaktion)"
+            tone = "Rhetorik neutral · Kursimpuls klar"
+        else:
+            ev_dir = "NEUT"
+            label = "Neutral · Kein FX-Impuls"
+            tone = "Gemischt / Kein Zins-Signal"
+
+        best = top_hits[0] if top_hits else None
+        if not best and reaction_pips is None:
+            return (idx, None)
+
+        # Build concise German explanation line
+        confirm_note = ""
+        if reaction_pips is not None and ev_dir in ("BULL", "BEAR"):
+            aligned = (ev_dir == "BULL" and reaction_pips >= 4.0) or (ev_dir == "BEAR" and reaction_pips <= -4.0)
+            opposite = (ev_dir == "BULL" and reaction_pips <= -8.0) or (ev_dir == "BEAR" and reaction_pips >= 8.0)
+            if aligned:
+                confirm_note = " (bestätigt)"
+            elif opposite:
+                confirm_note = " (Markt gegenläufig)"
+
+        eval_obj = {
+            "dir": ev_dir,
+            "label": label,
+            "tone": tone,
+            "speaker": speaker,
+            "summary": best["title"] if best else f"Keine direkte FX-Headline zu {speaker} gefunden.",
+            "source": best["source"] if best else "1H-Marktreaktion",
+            "url": best["url"] if best else "",
+            "headlineCount": len(top_hits),
+            "rhetoricScore": round(eurusd_score, 2),
+            "reactionPips": reaction_pips,
+            "reactionText": f"{reaction_txt}{confirm_note}" if reaction_txt else "",
+        }
+        return (idx, eval_obj)
+
+    with ThreadPoolExecutor(max_workers=min(5, len(targets))) as pool:
+        futs = [pool.submit(_eval_one, t) for t in targets]
+        for fut in futs:
+            try:
+                idx, eval_obj = fut.result()
+                if eval_obj:
+                    calendar_items[idx]["speechEval"] = eval_obj
+                else:
+                    ev = calendar_items[idx]
+                    ev_key = f"{(ev.get('ccy') or '').upper()}|{(ev.get('sortKey') or '')[:10]}|{(ev.get('title') or '').lower()}"
+                    if ev_key in preserved_evals:
+                        ev["speechEval"] = preserved_evals[ev_key]
+            except Exception:
+                continue
+
+    return calendar_items
+
+
 def fetch_forexfactory_calendar() -> list[dict[str, str]]:
     raw = json.loads(http_get_text(FF_CALENDAR_URL))
     cet_tz = timezone(timedelta(hours=1))
@@ -3640,13 +3976,16 @@ def fetch_all_live() -> dict[str, Any]:
             except Exception:
                 source_status.append({"name": name, "status": "warn"})
 
-    # Preserve already-captured actuals from previous snapshot so past releases never revert to "Vergangen"
+    # Preserve already-captured actuals & speech evaluations from previous snapshot so past releases never revert
     preserved_actuals: dict[str, str] = {}
+    preserved_speech_evals: dict[str, dict[str, Any]] = {}
     for prev_ev in data.get("calendar") or []:
+        p_key = f"{(prev_ev.get('ccy') or '').upper()}|{(prev_ev.get('sortKey') or '')[:10]}|{(prev_ev.get('title') or '').lower()}"
         p_act = (prev_ev.get("actual") or "").strip()
         if p_act and p_act not in ("Offen", "Vergangen", "—"):
-            p_key = f"{(prev_ev.get('ccy') or '').upper()}|{(prev_ev.get('sortKey') or '')[:10]}|{(prev_ev.get('title') or '').lower()}"
             preserved_actuals[p_key] = p_act
+        if isinstance(prev_ev.get("speechEval"), dict):
+            preserved_speech_evals[p_key] = prev_ev["speechEval"]
 
     # Merge ForexFactory Calendar and enrich with live published Actuals from TradingView, FXStreet & Myfxbook
     if "forexfactory" in results:
@@ -3993,6 +4332,17 @@ def fetch_all_live() -> dict[str, Any]:
     # Merge DXY & GBP/USD Reference Candles for SMT Divergence
     if "smt_ohlc" in results:
         data["smt"] = results["smt_ohlc"]
+
+    # Post-event evaluation of past speeches, press conferences & statements (live headlines + real +2H EUR/USD reaction)
+    if data.get("calendar"):
+        all_news_pool = list((data.get("newsTracker") or {}).get("items") or []) + list(data.get("news") or [])
+        ohlc_1h = ((data.get("candles") or {}).get("timeframes") or {}).get("1H") or []
+        data["calendar"] = enrich_past_speech_events(
+            data["calendar"],
+            existing_news=all_news_pool,
+            ohlc_1h=ohlc_1h,
+            preserved_evals=preserved_speech_evals,
+        )
 
     # Friendly source summary badges
     def group_ok(*keys: str, has_cached: bool = False) -> str:
