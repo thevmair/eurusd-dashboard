@@ -2607,13 +2607,15 @@ def _fetch_fred_bundle() -> dict[str, list[tuple[str, float]]]:
     ]
     out: dict[str, list[tuple[str, float]]] = {}
 
+    cosd = (datetime.now(timezone.utc) - timedelta(days=760)).strftime("%Y-%m-%d")
+
     def _one(item: tuple[str, str, int]) -> tuple[str, list[tuple[str, float]]]:
         key, sid, n = item
         req = urllib.request.Request(
-            f"{FRED_CSV_BASE}{sid}",
+            f"{FRED_CSV_BASE}{sid}&cosd={cosd}",
             headers={"User-Agent": "EURUSD-Macro-Collector/1.0"},
         )
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        with urllib.request.urlopen(req, timeout=12) as resp:
             text = resp.read().decode("utf-8", errors="replace")
         rows: list[tuple[str, float]] = []
         reader = csv.reader(io.StringIO(text))
@@ -2626,7 +2628,7 @@ def _fetch_fred_bundle() -> dict[str, list[tuple[str, float]]]:
                     continue
         return key, rows[-n:]
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         for fut in as_completed([pool.submit(_one, s) for s in series_spec]):
             try:
                 k, pts = fut.result()
@@ -3787,27 +3789,6 @@ def fetch_fx_desk_bundle() -> dict[str, Any]:
             avg_long = round(sum(b["longPct"] for b in brokers) / max(1, len(brokers)), 1)
         return {"longPct": avg_long, "shortPct": round(100.0 - avg_long, 1), "brokers": brokers}
 
-    def _fetch_fred_csv(series_id: str, tail_n: int) -> list[tuple[str, float]]:
-        req = urllib.request.Request(
-            f"{FRED_CSV_BASE}{series_id}",
-            headers={"User-Agent": "EURUSD-Macro-Collector/1.0"},
-        )
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            txt = resp.read().decode("utf-8", errors="replace")
-        pts: list[tuple[str, float]] = []
-        for line in txt.splitlines()[1:]:
-            if "," not in line:
-                continue
-            d_s, v_s = line.split(",", 1)
-            v_s = v_s.strip()
-            if not v_s or v_s == ".":
-                continue
-            try:
-                pts.append((d_s.strip(), float(v_s)))
-            except ValueError:
-                continue
-        return pts[-tail_n:]
-
     def _fetch_tv_ism_sub() -> dict[str, Any]:
         t0 = (now_utc - timedelta(days=50)).strftime("%Y-%m-%dT00:00:00.000Z")
         t1 = now_utc.strftime("%Y-%m-%dT23:59:59.000Z")
@@ -3866,14 +3847,12 @@ def fetch_fx_desk_bundle() -> dict[str, Any]:
         "yf": {}, "cnbcQuotes": {}, "cnbcHist": {}, "ustReal": [], "retail": None,
         "hyOas": [], "ic4wsa": [], "ismSub": {},
     }
-    with ThreadPoolExecutor(max_workers=14) as pool:
+    with ThreadPoolExecutor(max_workers=12) as pool:
         f_yf = {k: pool.submit(_fetch_yf_pair, sym) for k, sym in yf_syms.items()}
         f_cq = pool.submit(_fetch_cnbc_quotes)
         f_ch = {sym: pool.submit(_fetch_cnbc_1d_closes, sym) for sym in cnbc_hist_syms}
         f_real = pool.submit(_fetch_ust_real_yields)
         f_ret = pool.submit(_fetch_fxssi_retail)
-        f_hy = pool.submit(_fetch_fred_csv, "BAMLH0A0HYM2", 65)
-        f_ic = pool.submit(_fetch_fred_csv, "IC4WSA", 12)
         f_ism = pool.submit(_fetch_tv_ism_sub)
 
         for k, fut in f_yf.items():
@@ -3900,14 +3879,6 @@ def fetch_fx_desk_bundle() -> dict[str, Any]:
             pass
         try:
             out["retail"] = f_ret.result()
-        except Exception:
-            pass
-        try:
-            out["hyOas"] = f_hy.result() or []
-        except Exception:
-            pass
-        try:
-            out["ic4wsa"] = f_ic.result() or []
         except Exception:
             pass
         try:
@@ -5352,6 +5323,7 @@ def fetch_all_live() -> dict[str, Any]:
         if not fx_raw.get("ic4wsa") and results.get("fred_ic4wsa"):
             fx_raw["ic4wsa"] = results["fred_ic4wsa"]
     prev_hy_oas = (data.get("fxDesk") or {}).get("hyOas")
+    prev_pe_claims = ((data.get("fxDesk") or {}).get("policyError") or {}).get("claims")
     fx_desk_payload = build_fx_desk_payload(
         fx_raw,
         ohlc_1d=((data.get("candles") or {}).get("timeframes") or {}).get("1D") or [],
@@ -5361,6 +5333,9 @@ def fetch_all_live() -> dict[str, Any]:
     if fx_desk_payload:
         if not fx_desk_payload.get("hyOas") and prev_hy_oas:
             fx_desk_payload["hyOas"] = prev_hy_oas
+        pe_cur = fx_desk_payload.get("policyError")
+        if isinstance(pe_cur, dict) and (pe_cur.get("claims") or {}).get("valK") is None and prev_pe_claims and prev_pe_claims.get("valK") is not None:
+            pe_cur["claims"] = prev_pe_claims
         data["fxDesk"] = fx_desk_payload
 
     # Friendly source summary badges
