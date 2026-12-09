@@ -2131,19 +2131,15 @@ function playTurtleSoupChime(direction) {
 }
 
 function fireTurtleSoupAlarm(sweep, assetLabel = "EUR/USD", precision = 5) {
-  if (!tsAlarmEnabled) return;
-  if (triggeredSweepIds.has(sweep.id)) return;
+  if (!tsAlarmEnabled || !sweep || sweep.isLive) return;
+  const dedupeKey = `${assetLabel}_${sweep.poolId}_${sweep.dir}_${Math.floor((sweep.ts || 0) / 3600)}`;
+  if (triggeredSweepIds.has(sweep.id) || triggeredSweepIds.has(dedupeKey)) return;
   triggeredSweepIds.add(sweep.id);
+  triggeredSweepIds.add(dedupeKey);
   playTurtleSoupChime(sweep.dir);
-
-  try {
-    if ("Notification" in window && Notification.permission === "granted") {
-      new Notification(`${assetLabel} Turtle Soup (${sweep.tf})`, {
-        body: `${sweep.dir === "BULL" ? "BULLISH SSL Sweep" : "BEARISH BSL Sweep"} an ${sweep.poolName} (${sweep.level.toFixed(precision)})`,
-        silent: false
-      });
-    }
-  } catch (_) {}
+  // Desktop Windows popup for Liquidity Sweeps is controlled exclusively by the
+  // Alarm-Center checkbox ("Liquidity Sweep / Turtle Soup") via checkDeskAlerts(),
+  // preventing unsolicited or duplicate Windows notifications across 5M/15M.
 }
 
 function _cetDayAndHour(tsSec) {
@@ -2169,22 +2165,26 @@ function computeHtfLiquidityPools(cleanMap, includeSessions = true) {
   const w = cleanMap["1W"];
   if (w && w.length >= 2) {
     const prevW = w[w.length - 2];
-    pools.push({ id: "PWH", name: "PWH (Vorwoche Hoch)", side: "BSL", price: prevW[2], color: "#ea3943", rank: 3 });
-    pools.push({ id: "PWL", name: "PWL (Vorwoche Tief)", side: "SSL", price: prevW[3], color: "#16c784", rank: 3 });
+    const wAfter = w[w.length - 1][0];
+    pools.push({ id: "PWH", name: "PWH (Vorwoche Hoch)", side: "BSL", price: prevW[2], color: "#ea3943", rank: 3, afterTs: wAfter });
+    pools.push({ id: "PWL", name: "PWL (Vorwoche Tief)", side: "SSL", price: prevW[3], color: "#16c784", rank: 3, afterTs: wAfter });
   }
   const d = cleanMap["1D"];
   if (d && d.length >= 2) {
     const prevD = d[d.length - 2];
-    pools.push({ id: "PDH", name: "PDH (Vortag Hoch)", side: "BSL", price: prevD[2], color: "#f97316", rank: 2 });
-    pools.push({ id: "PDL", name: "PDL (Vortag Tief)", side: "SSL", price: prevD[3], color: "#22c55e", rank: 2 });
+    const dAfter = d[d.length - 1][0];
+    pools.push({ id: "PDH", name: "PDH (Vortag Hoch)", side: "BSL", price: prevD[2], color: "#f97316", rank: 2, afterTs: dAfter });
+    pools.push({ id: "PDL", name: "PDL (Vortag Tief)", side: "SSL", price: prevD[3], color: "#22c55e", rank: 2, afterTs: dAfter });
   }
   const h4 = cleanMap["4H"];
   if (h4 && h4.length >= 12) {
     const win = h4.slice(-25, -1);
     const bsl4 = Math.max(...win.map(c => c[2]));
     const ssl4 = Math.min(...win.map(c => c[3]));
-    pools.push({ id: "4H BSL", name: "4H Swing-Hoch (BSL)", side: "BSL", price: bsl4, color: "#ef4444", rank: 1 });
-    pools.push({ id: "4H SSL", name: "4H Swing-Tief (SSL)", side: "SSL", price: ssl4, color: "#10b981", rank: 1 });
+    const bsl4Bar = win.reduce((best, c) => (c[2] >= best[2] ? c : best), win[0]);
+    const ssl4Bar = win.reduce((best, c) => (c[3] <= best[3] ? c : best), win[0]);
+    pools.push({ id: "4H BSL", name: "4H Swing-Hoch (BSL)", side: "BSL", price: bsl4, color: "#ef4444", rank: 1, afterTs: bsl4Bar[0] });
+    pools.push({ id: "4H SSL", name: "4H Swing-Tief (SSL)", side: "SSL", price: ssl4, color: "#10b981", rank: 1, afterTs: ssl4Bar[0] });
   }
 
   // Intraday Session Liquidity: Asia High/Low (00:00–07:00 MEZ) & London High/Low (08:00–13:00 MEZ)
@@ -2202,8 +2202,9 @@ function computeHtfLiquidityPools(cleanMap, includeSessions = true) {
       if (asiaBars.length >= 2) {
         const asiaH = Math.max(...asiaBars.map(x => x.c[2]));
         const asiaL = Math.min(...asiaBars.map(x => x.c[3]));
-        pools.push({ id: "Asia H", name: "Asia Session Hoch (BSL)", side: "BSL", price: asiaH, color: "#f59e0b", rank: 1, session: "asia" });
-        pools.push({ id: "Asia L", name: "Asia Session Tief (SSL)", side: "SSL", price: asiaL, color: "#06b6d4", rank: 1, session: "asia" });
+        const asiaEndTs = asiaBars[asiaBars.length - 1].c[0];
+        pools.push({ id: "Asia H", name: "Asia Session Hoch (BSL)", side: "BSL", price: asiaH, color: "#f59e0b", rank: 1, session: "asia", afterTs: asiaEndTs });
+        pools.push({ id: "Asia L", name: "Asia Session Tief (SSL)", side: "SSL", price: asiaL, color: "#06b6d4", rank: 1, session: "asia", afterTs: asiaEndTs });
       }
       let ldnBars = tagged.filter(x => x.day === latestDay && x.hour >= 8 && x.hour < 13);
       if (ldnBars.length < 3) {
@@ -2214,8 +2215,9 @@ function computeHtfLiquidityPools(cleanMap, includeSessions = true) {
       if (ldnBars.length >= 2) {
         const ldnH = Math.max(...ldnBars.map(x => x.c[2]));
         const ldnL = Math.min(...ldnBars.map(x => x.c[3]));
-        pools.push({ id: "LDN H", name: "London Session Hoch (BSL)", side: "BSL", price: ldnH, color: "#fb7185", rank: 1, session: "london" });
-        pools.push({ id: "LDN L", name: "London Session Tief (SSL)", side: "SSL", price: ldnL, color: "#34d399", rank: 1, session: "london" });
+        const ldnEndTs = ldnBars[ldnBars.length - 1].c[0];
+        pools.push({ id: "LDN H", name: "London Session Hoch (BSL)", side: "BSL", price: ldnH, color: "#fb7185", rank: 1, session: "london", afterTs: ldnEndTs });
+        pools.push({ id: "LDN L", name: "London Session Tief (SSL)", side: "SSL", price: ldnL, color: "#34d399", rank: 1, session: "london", afterTs: ldnEndTs });
       }
     }
   }
@@ -2230,30 +2232,65 @@ function detectTurtleSoups(tfKey, candles, htfPools, idPrefix = "") {
 
   const startIdx = Math.max(20, candles.length - 100);
   const pfx = idPrefix ? `${idPrefix}_` : "";
+  // Track pools that have already been cleanly broken/mitigated by a prior closed candle
+  const mitigatedPools = new Set();
+
   for (let i = startIdx; i < candles.length; i++) {
     const [ts, o, h, l, c] = candles[i];
+    const prevClose = candles[i - 1][4];
     const barsAgo = (candles.length - 1) - i;
     const isLive = barsAgo === 0;
     let matchedHtf = null;
 
-    // 1. Check HTF Liquidity Pools (highest priority, percentage-scaled tolerance)
+    // 1. Check HTF Liquidity Pools (only after pool formed, while unmitigated, approached from proper side)
     for (const pool of htfPools) {
-      const tol = Math.max(1e-6, pool.price * 0.0005);
-      if (pool.side === "BSL" && h > pool.price && c < pool.price && o <= pool.price + tol) {
-        if (!matchedHtf || pool.rank > matchedHtf.rank) {
-          matchedHtf = {
-            id: `${pfx}${tfKey}_${ts}_${pool.id}_BEAR`,
-            tf: tfKey, ts, dir: "BEAR", poolId: pool.id, poolName: pool.name,
-            level: pool.price, sweepExtreme: h, close: c, isLive, barsAgo, isHtf: true, rank: pool.rank
-          };
+      if (pool.afterTs && ts <= pool.afterTs) continue;
+      if (mitigatedPools.has(pool.id)) continue;
+
+      const tightTol = Math.max(1e-6, pool.price * 0.00003); // ~0.3 pips max tolerance (never 5+ pips!)
+      const breakBuf = Math.max(1e-6, pool.price * 0.00015); // ~1.5 pips clean close = pool mitigated
+
+      if (pool.side === "BSL") {
+        // True BSL sweep: approaches from BELOW, wicks ABOVE pool.price, closes BACK BELOW
+        if (
+          prevClose <= pool.price + tightTol &&
+          o <= pool.price + tightTol &&
+          h > pool.price &&
+          h > Math.max(o, c) &&
+          c < pool.price
+        ) {
+          if (!matchedHtf || pool.rank > matchedHtf.rank) {
+            matchedHtf = {
+              id: `${pfx}${tfKey}_${ts}_${pool.id}_BEAR`,
+              tf: tfKey, ts, dir: "BEAR", poolId: pool.id, poolName: pool.name,
+              level: pool.price, sweepExtreme: h, close: c, isLive, barsAgo, isHtf: true, rank: pool.rank
+            };
+          }
         }
-      } else if (pool.side === "SSL" && l < pool.price && c > pool.price && o >= pool.price - tol) {
-        if (!matchedHtf || pool.rank > matchedHtf.rank) {
-          matchedHtf = {
-            id: `${pfx}${tfKey}_${ts}_${pool.id}_BULL`,
-            tf: tfKey, ts, dir: "BULL", poolId: pool.id, poolName: pool.name,
-            level: pool.price, sweepExtreme: l, close: c, isLive, barsAgo, isHtf: true, rank: pool.rank
-          };
+        // Once a closed candle breaks cleanly above BSL, liquidity is taken/mitigated
+        if (!isLive && c > pool.price + breakBuf) {
+          mitigatedPools.add(pool.id);
+        }
+      } else if (pool.side === "SSL") {
+        // True SSL sweep: approaches from ABOVE, wicks BELOW pool.price, closes BACK ABOVE
+        if (
+          prevClose >= pool.price - tightTol &&
+          o >= pool.price - tightTol &&
+          l < pool.price &&
+          l < Math.min(o, c) &&
+          c > pool.price
+        ) {
+          if (!matchedHtf || pool.rank > matchedHtf.rank) {
+            matchedHtf = {
+              id: `${pfx}${tfKey}_${ts}_${pool.id}_BULL`,
+              tf: tfKey, ts, dir: "BULL", poolId: pool.id, poolName: pool.name,
+              level: pool.price, sweepExtreme: l, close: c, isLive, barsAgo, isHtf: true, rank: pool.rank
+            };
+          }
+        }
+        // Once a closed candle breaks cleanly below SSL, liquidity is taken/mitigated
+        if (!isLive && c < pool.price - breakBuf) {
+          mitigatedPools.add(pool.id);
         }
       }
     }
@@ -2604,10 +2641,9 @@ function renderMtfAnalysis() {
       const res = detectTurtleSoups(tfKey, cleanMap[tfKey], htfPools);
       tsByTf[tfKey] = res;
       if (tfKey !== "1W") {
-        const lastIdxTs = cleanMap[tfKey][cleanMap[tfKey].length - 1][0];
         const prevIdxTs = cleanMap[tfKey][cleanMap[tfKey].length - 2][0];
         res.htfSweeps.forEach(sw => {
-          sw.isFreshForAlarm = (sw.ts === lastIdxTs || sw.ts === prevIdxTs);
+          sw.isFreshForAlarm = (sw.ts === prevIdxTs);
           allHtfSweeps.push(sw);
         });
       }
@@ -2748,6 +2784,7 @@ async function refreshLiveCandlesDirect() {
       renderStfv();
       renderBestOfBriefing();
       recalcRiskCalculator();
+      if (typeof checkDeskAlerts === "function") checkDeskAlerts(spot, false);
     }
   } catch (_) {
     // Keep clean backend interbank candles if offline
@@ -8612,13 +8649,19 @@ function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
   // 3. Optional Dashboard Signal Change Alerts (Sweeps, Master Bias Flip, Rates Trio Divergence)
   const ls = cfg.lastSignals || {};
   const sweeps = window._eurusdMtfState?.allHtfSweeps || [];
-  const latestSweep = sweeps.length ? sweeps[sweeps.length - 1] : null;
-  const sweepSig = latestSweep ? `${latestSweep.poolId || latestSweep.label || ""}_${latestSweep.time || latestSweep.dir || ""}` : "";
+  // allHtfSweeps is sorted newest-first; only consider confirmed (closed) fresh sweeps (< 2h old)
+  const nowSec = Math.floor(nowMs / 1000);
+  const latestSweep = sweeps.find(s => !s.isLive && s.ts && (nowSec - s.ts) <= 7200) || null;
+  const sweepSig = latestSweep
+    ? `${latestSweep.poolId || ""}_${latestSweep.dir || ""}_${Math.floor((latestSweep.ts || 0) / 3600)}`
+    : "";
   if (sweepSig && ls.sweep !== sweepSig) {
     if (!isInitialBoot && cfg.sweep && ls.sweep !== undefined) {
+      const sideLbl = latestSweep.dir === "BULL" ? "SSL Sweep (Long-Reversal)" : "BSL Sweep (Short-Reversal)";
+      const lvlTxt = Number.isFinite(latestSweep.level) ? ` (${latestSweep.level.toFixed(5)})` : "";
       fireDeskAlert(
-        `EUR/USD Liquidity Sweep (${latestSweep.dir || "Sweep"})`,
-        `${latestSweep.poolId || latestSweep.label || "Liquidity-Pool"} wurde gesweept — mögliches Reversal-Setup im Chart prüfen.`,
+        `EUR/USD ${latestSweep.tf || ""} ${sideLbl}`,
+        `${latestSweep.poolName || latestSweep.poolId || "Liquidity-Pool"}${lvlTxt} sauber per Kerzenschluss gesweept — Reversal-Setup im Chart prüfen.`,
         `sweep_${sweepSig}`
       );
     }
