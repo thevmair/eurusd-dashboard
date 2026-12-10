@@ -8946,15 +8946,18 @@ function renderDeskAlertList() {
 }
 
 function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
-  const spot = Number(liveSpotOverride || state?.meta?.spotRate || 0);
+  // CRITICAL: Price Alerts must ONLY ever evaluate against a verified real-time live tick
+  // (never against stale cached data.json / yesterday's ECB Frankfurter rate!).
+  const liveSpot = Number(liveSpotOverride);
+  const hasVerifiedLiveSpot = Number.isFinite(liveSpot) && liveSpot > 0.5 && liveSpot < 2.0;
   const alerts = _loadDeskAlerts();
   let changed = false;
 
-  // 1. Price Alerts
-  if (spot > 0 && alerts.length) {
+  // 1. Price Alerts (strictly live-spot-only)
+  if (hasVerifiedLiveSpot && alerts.length) {
     for (const a of alerts) {
       if (!a.active) continue;
-      const hit = (a.dir === "above" && spot >= a.price) || (a.dir === "below" && spot <= a.price);
+      const hit = (a.dir === "above" && liveSpot >= a.price) || (a.dir === "below" && liveSpot <= a.price);
       if (hit) {
         a.active = false;
         a.firedAt = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -8962,7 +8965,7 @@ function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
         const dirWord = a.dir === "above" ? "gestiegen über" : "gefallen unter";
         fireDeskAlert(
           `EUR/USD Preis-Alarm (${Number(a.price).toFixed(4)})`,
-          `Kurs ist ${dirWord} ${Number(a.price).toFixed(4)} (Aktuell: ${spot.toFixed(4)})${a.note ? " · " + a.note : ""}`,
+          `Live-Kurs ist ${dirWord} ${Number(a.price).toFixed(4)} (Aktuell: ${liveSpot.toFixed(4)})${a.note ? " · " + a.note : ""}`,
           `price_${a.id}`,
           { dir: a.dir === "above" ? "bull" : "bear" }
         );
@@ -9090,25 +9093,32 @@ function checkDeskAlerts(liveSpotOverride, isInitialBoot = false) {
   }
 }
 
-async function pollLiveSpotForAlerts() {
+let _liveSpotPollInFlight = false;
+async function pollLiveSpotForAlerts(forceFetch = false) {
+  if (_liveSpotPollInFlight) return;
   const active = _loadDeskAlerts().filter(a => a.active);
-  if (!active.length) return;
+  if (!forceFetch && !active.length) return;
+  _liveSpotPollInFlight = true;
   try {
-    const r = await fetch("https://api.kraken.com/0/public/Ticker?pair=EURUSD");
+    const r = await fetch("https://api.kraken.com/0/public/Ticker?pair=EURUSD&t=" + Date.now(), { cache: "no-store" });
     if (!r.ok) return;
     const j = await r.json();
     const pairObj = j && j.result && (j.result.ZEURZUSD || j.result.EURUSD || Object.values(j.result)[0]);
     const liveP = pairObj && pairObj.c ? parseFloat(pairObj.c[0]) : NaN;
     if (Number.isFinite(liveP) && liveP > 0.5 && liveP < 2.0) {
+      window._liveSpotPrice = Number(liveP.toFixed(5));
+      window._liveSpotAt = Date.now();
       if (state && state.meta) {
-        state.meta.spotRate = Number(liveP.toFixed(5));
+        state.meta.spotRate = window._liveSpotPrice;
         const spEl = document.getElementById("spot-rate");
         if (spEl) spEl.textContent = liveP.toFixed(4);
       }
       checkDeskAlerts(liveP, false);
       renderDeskAlertList();
     }
-  } catch (_) {}
+  } catch (_) {} finally {
+    _liveSpotPollInFlight = false;
+  }
 }
 
 async function pollPendingEventResults() {
@@ -9470,7 +9480,7 @@ function initDeskAlerts() {
     _addDeskPriceAlert(p, dirIn?.value === "below" ? "below" : "above", noteIn?.value || "");
     if (noteIn) noteIn.value = "";
     renderDeskAlertList();
-    checkDeskAlerts(null, false);
+    pollLiveSpotForAlerts(true);
   });
 
   if (btnClear) btnClear.addEventListener("click", () => {
@@ -9484,9 +9494,42 @@ function initDeskAlerts() {
   renderDeskEventSelector();
   seedRecentNewsTape();
   checkDeskAlerts(null, true);
-  setInterval(() => checkDeskAlerts(null, false), 15000);
-  setInterval(() => pollLiveSpotForAlerts(), 30000);
-  setInterval(() => pollPendingEventResults(), window.__EURUSD_DESKTOP_APP__ ? 10000 : 30000);
+  // Immediately fetch real-time Kraken live spot on boot so spot-rate & distance pips are live
+  pollLiveSpotForAlerts(true);
+
+  // Unthrottled Web Worker background ticker (keeps firing every 15s even when user is in TradingView tab!)
+  let _tickCount = 0;
+  const runAlertTick = () => {
+    _tickCount++;
+    pollLiveSpotForAlerts(false);
+    checkDeskAlerts(null, false);
+    if (window.__EURUSD_DESKTOP_APP__ || (_tickCount % 2 === 0)) {
+      pollPendingEventResults();
+    }
+  };
+
+  let workerStarted = false;
+  try {
+    if (typeof Worker !== "undefined" && typeof Blob !== "undefined") {
+      const intervalMs = window.__EURUSD_DESKTOP_APP__ ? 10000 : 15000;
+      const wBlob = new Blob([`setInterval(() => postMessage("tick"), ${intervalMs});`], { type: "application/javascript" });
+      const wUrl = URL.createObjectURL(wBlob);
+      const w = new Worker(wUrl);
+      w.onmessage = () => runAlertTick();
+      window._deskAlertWorker = w;
+      workerStarted = true;
+    }
+  } catch (_) {}
+
+  if (!workerStarted) {
+    setInterval(() => runAlertTick(), window.__EURUSD_DESKTOP_APP__ ? 10000 : 15000);
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      pollLiveSpotForAlerts(true);
+    }
+  });
 }
 
 function renderAll() {
@@ -9559,6 +9602,9 @@ async function loadDashboard(forceRefresh = false) {
     liveSnapshot = JSON.parse(JSON.stringify(data));
     if (!scenarioMode) {
       state = JSON.parse(JSON.stringify(data));
+      if (window._liveSpotPrice && window._liveSpotAt && (Date.now() - window._liveSpotAt) < 120000 && state.meta) {
+        state.meta.spotRate = window._liveSpotPrice;
+      }
       renderAll();
     }
 

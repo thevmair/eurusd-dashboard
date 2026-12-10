@@ -71,14 +71,29 @@ async function fetchDirectCorsUpdates(baseData) {
     }
   } catch (_) {}
 
-  // 2. Direct live EUR/USD FX rate (CORS-enabled)
+  // 2. Direct live EUR/USD spot rate from Kraken (NEVER overwrite live spot with yesterday's ECB Frankfurter fix!)
+  try {
+    const r = await fetch("https://api.kraken.com/0/public/Ticker?pair=EURUSD");
+    if (r.ok) {
+      const j = await r.json();
+      const pairObj = j && j.result && (j.result.ZEURZUSD || j.result.EURUSD || Object.values(j.result)[0]);
+      const liveP = pairObj && pairObj.c ? parseFloat(pairObj.c[0]) : NaN;
+      if (Number.isFinite(liveP) && liveP > 0.5 && liveP < 2.0) {
+        data.meta.spotRate = Number(liveP.toFixed(5));
+        window._liveSpotPrice = data.meta.spotRate;
+        window._liveSpotAt = Date.now();
+        okSources.add("fx");
+      }
+    }
+  } catch (_) {}
+
+  // 2b. Official ECB Reference Rate (Frankfurter) — stored strictly as ecbRefRate, never overwrites live spot
   try {
     const r = await fetch("https://api.frankfurter.app/latest?from=EUR&to=USD");
     if (r.ok) {
       const j = await r.json();
       if (j && j.rates && j.rates.USD) {
-        data.meta.spotRate = Number(j.rates.USD);
-        okSources.add("fx");
+        data.meta.ecbRefRate = Number(j.rates.USD);
       }
     }
   } catch (_) {}
