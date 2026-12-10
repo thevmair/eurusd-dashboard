@@ -5995,5 +5995,32 @@ html {
   color: var(--text-muted);
 }
 
+.rt-chip-warn {
+  border-color: rgba(245, 158, 11, 0.5) !important;
+  background: rgba(245, 158, 11, 0.14) !important;
+  color: #fde68a !important;
+}
+
+.rt-chip-ok {
+  border-color: rgba(34, 197, 94, 0.45) !important;
+  background: rgba(34, 197, 94, 0.13) !important;
+  color: #86efac !important;
+}
+
+.rt-horizon-note {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.2);
+  font-size: 10.8px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.rt-horizon-note.is-conflict {
+  color: #fde68a;
+  font-weight: 600;
+}
+
+
 
 

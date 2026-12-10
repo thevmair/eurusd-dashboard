@@ -6006,6 +6006,33 @@ html {
   color: var(--text-muted);
 }
 
+.rt-chip-warn {
+  border-color: rgba(245, 158, 11, 0.5) !important;
+  background: rgba(245, 158, 11, 0.14) !important;
+  color: #fde68a !important;
+}
+
+.rt-chip-ok {
+  border-color: rgba(34, 197, 94, 0.45) !important;
+  background: rgba(34, 197, 94, 0.13) !important;
+  color: #86efac !important;
+}
+
+.rt-horizon-note {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.2);
+  font-size: 10.8px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.rt-horizon-note.is-conflict {
+  color: #fde68a;
+  font-weight: 600;
+}
+
+
 
 
 
@@ -13556,18 +13583,55 @@ function renderRatesTrio() {
   const stZq = rt.stats?.zq || {};
   const decomp = rt.spreadDecomp || null;
 
-  // 1. Header Status Pill
+  let r20 = rt.regime20d || null;
+  if (!r20 && stSofr && stSp && stZq && typeof stSp.d20Bps === "number") {
+    const r20B = (stSp.d20Bps >= 5 ? 1 : 0) + (stSp.pos20Pct >= 68 ? 1 : 0) + ((stSofr.d20Bps <= -2.5 || stSofr.pos20Pct <= 32) ? 1 : 0) + (stZq.d20Bps <= -2.5 ? 1 : 0);
+    const r20U = (stSp.d20Bps <= -5 ? 1 : 0) + (stSp.pos20Pct <= 32 ? 1 : 0) + ((stSofr.d20Bps >= 2.5 || stSofr.pos20Pct >= 68) ? 1 : 0) + (stZq.d20Bps >= 2.5 ? 1 : 0);
+    const dir = (r20B >= 2 && r20B > r20U) ? "BEAR" : ((r20U >= 2 && r20U > r20B) ? "BULL" : "NEUT");
+    const sigs = [stSofr.eurUsdSig5d, stSp.eurUsdSig5d, stZq.eurUsdSig5d];
+    const bCnt = sigs.filter(x => x === "BULL").length;
+    const rCnt = sigs.filter(x => x === "BEAR").length;
+    const sw = bCnt >= 2 ? "BULL" : (rCnt >= 2 ? "BEAR" : "NEUT");
+    r20 = {
+      dir,
+      label: dir === "BEAR"
+        ? `20T-Regime: USD-Vorteil (Spread ${stSp.d20Bps >= 0 ? "+" : ""}${stSp.d20Bps.toFixed(1)} bp · ${stSp.pos20Pct}% Range)`
+        : dir === "BULL"
+          ? `20T-Regime: EUR-Vorteil (Spread ${stSp.d20Bps >= 0 ? "+" : ""}${stSp.d20Bps.toFixed(1)} bp · ${stSp.pos20Pct}% Range)`
+          : `20T-Regime: Range / Neutral (Spread ${stSp.d20Bps >= 0 ? "+" : ""}${stSp.d20Bps.toFixed(1)} bp · ${stSp.pos20Pct}% Range)`,
+      isCounterTrend: (sw === "BULL" && dir === "BEAR") || (sw === "BEAR" && dir === "BULL"),
+      isTrendConfluence: (bCnt === 3 && dir === "BULL") || (rCnt === 3 && dir === "BEAR"),
+      bullVotes5d: bCnt,
+      bearVotes5d: rCnt,
+    };
+  }
+  const hMeta = rt.horizonMeta || {
+    swingLabel: "Swing-Bias (5T/20T · 2027-Futures)",
+    intradayConflict: false,
+    timingNote: `Horizont-Trennung: ${rt.sr3Label || "SOFR3M"} & ${rt.zqLabel || "ZQ"} (2027) liefern den Swing-Bias (3–15T) · für Intraday-Timing an CPI-/NFP-Tagen die Live-5M-US02Y-Range nutzen.`,
+  };
+
+  // 1. Header Status Pill (strict 3/3 vs 2/3 Partial vs 5D Pullback vs Divergenz)
   if (pillEl) {
     const pillCls = rt.hasDifference ? "neutral" : (rt.statusCls || "neutral");
-    const pillTxt = rt.hasDifference
-      ? "Divergenz erkannt"
-      : (rt.status === "SYNC_BULL" ? "Synchron · EUR ↑" : rt.status === "SYNC_BEAR" ? "Synchron · EUR ↓" : "Synchron · Seitwärts");
+    const statusMap = {
+      SYNC_BULL: "Swing 3/3 · EUR ↑",
+      SYNC_BEAR: "Swing 3/3 · EUR ↓",
+      PULLBACK_BULL: "5T-Pullback ↑ (vs. 20T)",
+      PULLBACK_BEAR: "5T-Pullback ↓ (vs. 20T)",
+      PARTIAL_BULL: "Teil-Signal 2/3 ↑",
+      PARTIAL_BEAR: "Teil-Signal 2/3 ↓",
+      SYNC_FLAT: "Swing · Neutral",
+      DIVERGENZ: "Divergenz erkannt",
+    };
+    const pillTxt = rt.hasDifference ? "Divergenz erkannt" : (statusMap[rt.status] || "Swing · Neutral");
     pillEl.className = `status-pill ${pillCls}`;
     pillEl.innerHTML = `<span class="status-dot"></span>${escHtml(pillTxt)}`;
   }
 
-  // 2. Divergence / Sync Verdict Banner
-  const vCls = rt.hasDifference
+  // 2. Divergence / Sync / Partial / Pullback Verdict Banner
+  const isWarnBanner = rt.hasDifference || (r20 && r20.isCounterTrend) || rt.status === "PARTIAL_BULL" || rt.status === "PARTIAL_BEAR" || rt.status === "PULLBACK_BULL" || rt.status === "PULLBACK_BEAR";
+  const vCls = isWarnBanner
     ? "is-div"
     : (rt.status === "SYNC_BULL" ? "is-bull" : rt.status === "SYNC_BEAR" ? "is-bear" : "");
   verdictEl.className = `rt-verdict-box ${vCls}`;
@@ -13585,20 +13649,30 @@ function renderRatesTrio() {
     ? `<span class="rt-corr-chip" title="5T-Zerlegung des US02Y−DE02Y Spreads nach US- und DE-Bein">5T-Treiber: <span class="rt-driver-pill ${driverCls}">${escHtml(decomp.driverLabel || decomp.driverShort || "—")}</span> (US <strong style="color:#fbbf24;">${decomp.us2yD5Bps >= 0 ? "+" : ""}${Number(decomp.us2yD5Bps).toFixed(1)}</strong> · DE <strong style="color:#60a5fa;">${decomp.de2yD5Bps >= 0 ? "+" : ""}${Number(decomp.de2yD5Bps).toFixed(1)}</strong> bp)</span>`
     : "";
 
+  const r20ChipHtml = r20
+    ? `<span class="rt-corr-chip ${r20.isCounterTrend ? "rt-chip-warn" : (r20.isTrendConfluence ? "rt-chip-ok" : "")}" title="Vergleich 5T-Signal gegen das übergeordnete 20T-Zinsregime">${r20.isCounterTrend ? "⚠ " : (r20.isTrendConfluence ? "✓ " : "")}${escHtml(r20.label || "")}</span>`
+    : "";
+
+  const horizonNoteHtml = hMeta && hMeta.timingNote
+    ? `<div class="rt-horizon-note ${hMeta.intradayConflict ? "is-conflict" : ""}">${escHtml(hMeta.timingNote)}</div>`
+    : "";
+
   const divList = Array.isArray(rt.divergences) && rt.divergences.length
     ? `<ul class="rt-div-list">${rt.divergences.map(d => `<li>${escHtml(d)}</li>`).join("")}</ul>`
     : `<div class="rt-verdict-detail">${escHtml(rt.detail || "")}</div>`;
 
   verdictEl.innerHTML = `
     <div class="rt-verdict-top">
-      <div class="rt-verdict-head">${rt.hasDifference ? "⚠ " : "✓ "}${escHtml(rt.headline || "")}</div>
+      <div class="rt-verdict-head">${isWarnBanner ? "⚠ " : "✓ "}${escHtml(rt.headline || "")}</div>
       <div class="rt-corr-chips mono">
+        ${r20ChipHtml}
         ${driverChipHtml}
         <span class="rt-corr-chip" title="20-Tage-Korrelation zwischen 3M SOFR Futures & ZQ Fed Funds Futures (Normal: stark positiv)">20T-Korr. SOFR/ZQ: <strong>${corrSZ}</strong></span>
         <span class="rt-corr-chip" title="20-Tage-Korrelation zwischen ZQ-Preis und US02Y−DE02Y Spread (Normal: stark negativ, da ZQ = 100 − Zins)">20T-Korr. ZQ/Spread: <strong>${corrZS}</strong>${corrZSNote ? ` (${corrZSNote})` : ""}</span>
       </div>
     </div>
     ${divList}
+    ${horizonNoteHtml}
   `;
 
   // 3. Movement KPI Cards
@@ -14130,14 +14204,16 @@ async function refreshLiveIntradayYields(isManual = false) {
           u2Iv.fromLowBps = Number(((u2Iv.last - u2Iv.low) * 100).toFixed(1));
           u2Iv.posPct = (u2Iv.high - u2Iv.low) > 1e-6 ? Math.round(((u2Iv.last - u2Iv.low) / (u2Iv.high - u2Iv.low)) * 100) : 50;
         }
-        let revTag = "Intraday Stabil", revCls = "neutral", revTxt = "";
+        let revTag = "Intraday Stabil", revCls = "neutral", revTxt = "", ivDirEur = "NEUT";
         if (u2Iv.rangeBps >= 5.0 && u2Iv.fromHighBps <= -4.0 && u2Iv.posPct <= 38) {
           revTag = "Intraday-Umschwung · Dovish (EUR ↑)";
           revCls = "strong";
+          ivDirEur = "BULL";
           revTxt = `US02Y lief nach Spike auf ${u2Iv.high.toFixed(3)}% um ${u2Iv.fromHighBps.toFixed(1)} bp zurück auf ${u2Iv.last.toFixed(3)}% (Range ${u2Iv.rangeBps.toFixed(1)} bp) → dovisheres Intraday-Momentum (EUR/USD ↑).`;
         } else if (u2Iv.rangeBps >= 5.0 && u2Iv.fromLowBps >= 4.0 && u2Iv.posPct >= 62) {
           revTag = "Intraday-Umschwung · Hawkish (EUR ↓)";
           revCls = "weak";
+          ivDirEur = "BEAR";
           revTxt = `US02Y zog vom Tagestief ${u2Iv.low.toFixed(3)}% um +${u2Iv.fromLowBps.toFixed(1)} bp hoch auf ${u2Iv.last.toFixed(3)}% (Range ${u2Iv.rangeBps.toFixed(1)} bp) → hawkisheres Intraday-Momentum (EUR/USD ↓).`;
         } else {
           revTxt = `US02Y Intraday-Spanne ${u2Iv.low.toFixed(3)}%–${u2Iv.high.toFixed(3)}% (${u2Iv.rangeBps.toFixed(1)} bp Swing · ${u2Iv.posPct}% der Range).`;
@@ -14148,10 +14224,65 @@ async function refreshLiveIntradayYields(isManual = false) {
           us2y: u2Iv,
           de2y: d2Iv,
           us10y: u10Iv,
+          dirEur: ivDirEur,
           reversalTag: revTag,
           reversalCls: revCls,
           reversalText: revTxt,
         };
+
+        // Sync 3/3 deadband gate, 20D regime, and Swing vs Intraday conflict live
+        if (rt.stats?.sofr3m && rt.stats?.spread2y && rt.stats?.zq) {
+          const sSofr = rt.stats.sofr3m, sSp = rt.stats.spread2y, sZq = rt.stats.zq;
+          const r20Bear = (sSp.d20Bps >= 5 ? 1 : 0) + (sSp.pos20Pct >= 68 ? 1 : 0) + ((sSofr.d20Bps <= -2.5 || sSofr.pos20Pct <= 32) ? 1 : 0) + (sZq.d20Bps <= -2.5 ? 1 : 0);
+          const r20Bull = (sSp.d20Bps <= -5 ? 1 : 0) + (sSp.pos20Pct <= 32 ? 1 : 0) + ((sSofr.d20Bps >= 2.5 || sSofr.pos20Pct >= 68) ? 1 : 0) + (sZq.d20Bps >= 2.5 ? 1 : 0);
+          const r20Dir = (r20Bear >= 2 && r20Bear > r20Bull) ? "BEAR" : ((r20Bull >= 2 && r20Bull > r20Bear) ? "BULL" : "NEUT");
+          const r20Lbl = r20Dir === "BEAR"
+            ? `20T-Regime: USD-Vorteil (Spread ${sSp.d20Bps >= 0 ? "+" : ""}${sSp.d20Bps.toFixed(1)} bp · ${sSp.pos20Pct}% Range)`
+            : r20Dir === "BULL"
+              ? `20T-Regime: EUR-Vorteil (Spread ${sSp.d20Bps >= 0 ? "+" : ""}${sSp.d20Bps.toFixed(1)} bp · ${sSp.pos20Pct}% Range)`
+              : `20T-Regime: Range / Neutral (Spread ${sSp.d20Bps >= 0 ? "+" : ""}${sSp.d20Bps.toFixed(1)} bp · ${sSp.pos20Pct}% Range)`;
+
+          const sigs = [sSofr.eurUsdSig5d, sSp.eurUsdSig5d, sZq.eurUsdSig5d];
+          const bCnt = sigs.filter(x => x === "BULL").length;
+          const rCnt = sigs.filter(x => x === "BEAR").length;
+          const swingDir = bCnt >= 2 ? "BULL" : (rCnt >= 2 ? "BEAR" : "NEUT");
+          const isCT = (swingDir === "BULL" && r20Dir === "BEAR") || (swingDir === "BEAR" && r20Dir === "BULL");
+          const isConf = (bCnt === 3 && r20Dir === "BULL") || (rCnt === 3 && r20Dir === "BEAR");
+          rt.regime20d = { dir: r20Dir, label: r20Lbl, isCounterTrend: isCT, isTrendConfluence: isConf, bullVotes5d: bCnt, bearVotes5d: rCnt };
+
+          if (!rt.hasDifference) {
+            if (bCnt === 3) {
+              rt.status = isCT ? "PULLBACK_BULL" : "SYNC_BULL";
+              rt.statusCls = isCT ? "neutral" : "strong";
+              rt.headline = isCT ? `5T-Pullback (3/3 ↑) gegen 20T-USD-Regime` : `Swing-Bias · Synchron (3/3) · Alle 3 stützen EUR/USD ↑${isConf ? " · 5T+20T Trend-Konfluenz" : ""}`;
+            } else if (rCnt === 3) {
+              rt.status = isCT ? "PULLBACK_BEAR" : "SYNC_BEAR";
+              rt.statusCls = isCT ? "neutral" : "weak";
+              rt.headline = isCT ? `5T-Pullback (3/3 ↓) gegen 20T-EUR-Regime` : `Swing-Bias · Synchron (3/3) · Alle 3 drücken EUR/USD ↓${isConf ? " · 5T+20T Trend-Konfluenz" : ""}`;
+            } else if (bCnt === 2) {
+              rt.status = "PARTIAL_BULL";
+              rt.statusCls = "neutral";
+              rt.headline = `Teil-Signal (2/3 · Swing ↑) · 1 Bein neutral (Deadband)${isCT ? " · gegen 20T-USD-Regime!" : ""}`;
+            } else if (rCnt === 2) {
+              rt.status = "PARTIAL_BEAR";
+              rt.statusCls = "neutral";
+              rt.headline = `Teil-Signal (2/3 · Swing ↓) · 1 Bein neutral (Deadband)${isCT ? " · gegen 20T-EUR-Regime!" : ""}`;
+            } else {
+              rt.status = "SYNC_FLAT";
+              rt.statusCls = "neutral";
+              rt.headline = "Swing-Bias · Neutral / Seitwärts (Deadband)";
+            }
+          }
+
+          const ivConf = (swingDir === "BULL" && ivDirEur === "BEAR") || (swingDir === "BEAR" && ivDirEur === "BULL");
+          rt.horizonMeta = {
+            swingLabel: "Swing-Bias (5T/20T · 2027-Futures)",
+            intradayConflict: ivConf,
+            timingNote: ivConf
+              ? "⚠ Intraday-vs.-Swing-Konflikt: Akute 5M-US02Y-Bewegung läuft gegen den 5T-Swing-Bias der 2027-Futures — an News-Tagen nicht blind gegen das kurze Ende handeln!"
+              : `Horizont-Trennung: ${rt.sr3Label || "SOFR3M"} & ${rt.zqLabel || "ZQ"} (2027) liefern den Swing-Bias (3–15T) · für Intraday-Timing an CPI-/NFP-Tagen die Live-5M-US02Y-Range nutzen.`,
+          };
+        }
       }
       renderRatesTrio();
     }

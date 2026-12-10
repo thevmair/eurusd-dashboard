@@ -3491,45 +3491,12 @@ def build_rates_trio_payload(
             f"Struktur-Unterschied (20T-Range): {trio_raw['zqLabel']} steht bei {st_zq['pos20Pct']}% seiner 20T-Spanne, während US02Y−DE02Y (invers) bei {inv_sp_pos}% steht (Abstand {smt_struct_gap} Pkt. → potenzielle Zins-SMT-Divergenz)."
         )
 
-    decomp_note = f"Zerlegung 5T: US02Y {d5_us:+.1f} bp · DE02Y {d5_de:+.1f} bp → {sp_driver_label}."
-    if divergences:
-        has_diff = True
-        status = "DIVERGENZ"
-        status_cls = "neutral"
-        headline = f"Unterschied in der Bewegung erkannt ({len(divergences)} Signal{'e' if len(divergences) > 1 else ''})"
-        detail = divergences[0]
-    else:
-        has_diff = False
-        sigs = [st_sofr["eurUsdSig5d"], st_sp["eurUsdSig5d"], st_zq["eurUsdSig5d"]]
-        bulls = sigs.count("BULL")
-        bears = sigs.count("BEAR")
-        if bears >= 2:
-            status = "SYNC_BEAR"
-            status_cls = "weak"
-            headline = f"Synchron (Kein Unterschied) · Alle 3 drücken EUR/USD ↓ · {sp_driver_short}"
-            detail = (
-                f"Sauberer Gleichlauf: {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bp) & {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp) fallen (Fed hawkisher), "
-                f"US02Y−DE02Y steigt ({d5_sp:+.1f} bp). {decomp_note}"
-            )
-        elif bulls >= 2:
-            status = "SYNC_BULL"
-            status_cls = "strong"
-            headline = f"Synchron (Kein Unterschied) · Alle 3 stützen EUR/USD ↑ · {sp_driver_short}"
-            detail = (
-                f"Sauberer Gleichlauf: {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bp) & {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp) steigen (Fed dovisher), "
-                f"US02Y−DE02Y fällt ({d5_sp:+.1f} bp). {decomp_note}"
-            )
-        else:
-            status = "SYNC_FLAT"
-            status_cls = "neutral"
-            headline = f"Synchron / Seitwärts · {sp_driver_short}"
-            detail = f"Alle 3 Zinskurven bewegen sich im Gleichschritt seitwärts — aktuell kein starker Zins-Impuls. {decomp_note}"
-
     # Build intraday 5M swing & sentiment reversal indicator (e.g. post-CPI spike & fade)
     u2_iv = ci.get("US2Y") or None
     d2_iv = ci.get("DE2Y-DE") or None
     u10_iv = ci.get("US10Y") or None
     intraday_payload: dict[str, Any] | None = None
+    iv_dir_eur = "NEUT"
     if u2_iv or d2_iv:
         rev_tag = "Intraday Stabil"
         rev_cls = "neutral"
@@ -3542,6 +3509,7 @@ def build_rates_trio_payload(
             if rng >= 5.0 and f_hi <= -4.0 and pos <= 38:
                 rev_tag = "Intraday-Umschwung · Dovish (EUR ↑)"
                 rev_cls = "strong"
+                iv_dir_eur = "BULL"
                 rev_txt = (
                     f"US02Y lief nach Spike auf {u2_iv['high']:.3f}% um {f_hi:.1f} bp zurück auf {u2_iv['last']:.3f}% "
                     f"(Tages-Range {rng:.1f} bp) → Intraday-Stimmung kippt dovisher (EUR/USD ↑)."
@@ -3549,6 +3517,7 @@ def build_rates_trio_payload(
             elif rng >= 5.0 and f_lo >= 4.0 and pos >= 62:
                 rev_tag = "Intraday-Umschwung · Hawkish (EUR ↓)"
                 rev_cls = "weak"
+                iv_dir_eur = "BEAR"
                 rev_txt = (
                     f"US02Y zog vom Tagestief {u2_iv['low']:.3f}% um +{f_lo:.1f} bp hoch auf {u2_iv['last']:.3f}% "
                     f"(Tages-Range {rng:.1f} bp) → Intraday-Stimmung kippt hawkisher (EUR/USD ↓)."
@@ -3564,10 +3533,144 @@ def build_rates_trio_payload(
             "us2y": u2_iv,
             "de2y": d2_iv,
             "us10y": u10_iv,
+            "dirEur": iv_dir_eur,
             "reversalTag": rev_tag,
             "reversalCls": rev_cls,
             "reversalText": rev_txt,
         }
+
+    # Overarching 20D structural regime check (prevents mistaking a 5D pullback for a trend reversal)
+    sp20_d = float(st_sp["d20Bps"])
+    sp20_pos = int(st_sp["pos20Pct"])
+    sofr20_d = float(st_sofr["d20Bps"])
+    sofr20_pos = int(st_sofr["pos20Pct"])
+    zq20_d = float(st_zq["d20Bps"])
+
+    r20_bear_score = (1 if sp20_d >= 5.0 else 0) + (1 if sp20_pos >= 68 else 0) + (1 if (sofr20_d <= -2.5 or sofr20_pos <= 32) else 0) + (1 if zq20_d <= -2.5 else 0)
+    r20_bull_score = (1 if sp20_d <= -5.0 else 0) + (1 if sp20_pos <= 32 else 0) + (1 if (sofr20_d >= 2.5 or sofr20_pos >= 68) else 0) + (1 if zq20_d >= 2.5 else 0)
+    if r20_bear_score >= 2 and r20_bear_score > r20_bull_score:
+        regime_20d = "BEAR"
+        regime_20d_label = f"20T-Regime: USD-Vorteil (Spread {sp20_d:+.1f} bp · {sp20_pos}% Range)"
+    elif r20_bull_score >= 2 and r20_bull_score > r20_bear_score:
+        regime_20d = "BULL"
+        regime_20d_label = f"20T-Regime: EUR-Vorteil (Spread {sp20_d:+.1f} bp · {sp20_pos}% Range)"
+    else:
+        regime_20d = "NEUT"
+        regime_20d_label = f"20T-Regime: Range / Neutral (Spread {sp20_d:+.1f} bp · {sp20_pos}% Range)"
+
+    sigs = [st_sofr["eurUsdSig5d"], st_sp["eurUsdSig5d"], st_zq["eurUsdSig5d"]]
+    bulls = sigs.count("BULL")
+    bears = sigs.count("BEAR")
+    neut_names = [
+        lbl for lbl, sg in (
+            (trio_raw["sr3Label"], st_sofr["eurUsdSig5d"]),
+            ("US02Y−DE02Y", st_sp["eurUsdSig5d"]),
+            (trio_raw["zqLabel"], st_zq["eurUsdSig5d"]),
+        ) if sg == "NEUT"
+    ]
+
+    decomp_note = f"Zerlegung 5T: US02Y {d5_us:+.1f} bp · DE02Y {d5_de:+.1f} bp → {sp_driver_label}."
+    swing_dir_5d = "NEUT"
+    is_counter_trend = False
+    is_trend_confluence = False
+
+    if divergences:
+        has_diff = True
+        status = "DIVERGENZ"
+        status_cls = "neutral"
+        headline = f"Swing-Divergenz erkannt ({len(divergences)} Signal{'e' if len(divergences) > 1 else ''})"
+        detail = divergences[0]
+    else:
+        has_diff = False
+        if bears == 3:
+            swing_dir_5d = "BEAR"
+            if regime_20d == "BULL":
+                is_counter_trend = True
+                status = "PULLBACK_BEAR"
+                status_cls = "neutral"
+                headline = f"5T-Pullback (3/3 ↓) gegen 20T-EUR-Regime · {sp_driver_short}"
+                detail = (
+                    f"Kurzfristig drücken alle 3 auf EUR/USD ↓ (Spread {d5_sp:+.1f} bp), aber das übergeordnete 20T-Regime stützt noch EUR "
+                    f"(Spread 20T {sp20_d:+.1f} bp · {sp20_pos}% Range) → Gegenbewegung, noch kein bestätigter Trendbruch. {decomp_note}"
+                )
+            else:
+                is_trend_confluence = (regime_20d == "BEAR")
+                status = "SYNC_BEAR"
+                status_cls = "weak"
+                conf_txt = " · 5T+20T Trend-Konfluenz" if is_trend_confluence else ""
+                headline = f"Swing-Bias · Synchron (3/3) · Alle 3 drücken EUR/USD ↓{conf_txt}"
+                detail = (
+                    f"Echtes 3/3-Signal außerhalb der ±2 bp Totzone: {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bp) & {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp) fallen, "
+                    f"US02Y−DE02Y steigt ({d5_sp:+.1f} bp). {decomp_note}"
+                )
+        elif bulls == 3:
+            swing_dir_5d = "BULL"
+            if regime_20d == "BEAR":
+                is_counter_trend = True
+                status = "PULLBACK_BULL"
+                status_cls = "neutral"
+                headline = f"5T-Pullback (3/3 ↑) gegen 20T-USD-Regime · {sp_driver_short}"
+                detail = (
+                    f"Kurzfristig stützen alle 3 EUR/USD ↑ (Spread {d5_sp:+.1f} bp), aber das übergeordnete 20T-Regime bleibt klar USD-stark "
+                    f"(Spread 20T {sp20_d:+.1f} bp · {sp20_pos}% Range) → taktischer Pullback, kein bestätigter Trendwechsel. {decomp_note}"
+                )
+            else:
+                is_trend_confluence = (regime_20d == "BULL")
+                status = "SYNC_BULL"
+                status_cls = "strong"
+                conf_txt = " · 5T+20T Trend-Konfluenz" if is_trend_confluence else ""
+                headline = f"Swing-Bias · Synchron (3/3) · Alle 3 stützen EUR/USD ↑{conf_txt}"
+                detail = (
+                    f"Echtes 3/3-Signal außerhalb der ±2 bp Totzone: {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bp) & {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp) steigen, "
+                    f"US02Y−DE02Y fällt ({d5_sp:+.1f} bp). {decomp_note}"
+                )
+        elif bulls == 2:
+            swing_dir_5d = "BULL"
+            is_counter_trend = (regime_20d == "BEAR")
+            status = "PARTIAL_BULL"
+            status_cls = "neutral"
+            neut_txt = ", ".join(neut_names) if neut_names else "1 Bein"
+            ct_txt = " · gegen 20T-USD-Regime!" if is_counter_trend else ""
+            headline = f"Teil-Signal (2/3 · Swing ↑) · {neut_txt} neutral (Deadband){ct_txt}"
+            detail = (
+                f"Kein volles 3/3-Signal: {neut_txt} liegt innerhalb der ±2.0 bp Totzone (Spread 5T {d5_sp:+.1f} bp). "
+                + (f"Achtung: Strukturell läuft das 20T-Regime gegen EUR/USD ({regime_20d_label}) → nur kurzfristiger 5T-Pullback. " if is_counter_trend else "")
+                + decomp_note
+            )
+        elif bears == 2:
+            swing_dir_5d = "BEAR"
+            is_counter_trend = (regime_20d == "BULL")
+            status = "PARTIAL_BEAR"
+            status_cls = "neutral"
+            neut_txt = ", ".join(neut_names) if neut_names else "1 Bein"
+            ct_txt = " · gegen 20T-EUR-Regime!" if is_counter_trend else ""
+            headline = f"Teil-Signal (2/3 · Swing ↓) · {neut_txt} neutral (Deadband){ct_txt}"
+            detail = (
+                f"Kein volles 3/3-Signal: {neut_txt} liegt innerhalb der ±2.0 bp Totzone (Spread 5T {d5_sp:+.1f} bp). "
+                + (f"Achtung: Strukturell läuft das 20T-Regime pro EUR/USD ({regime_20d_label}) → nur kurzfristiger 5T-Pullback. " if is_counter_trend else "")
+                + decomp_note
+            )
+        else:
+            status = "SYNC_FLAT"
+            status_cls = "neutral"
+            headline = f"Swing-Bias · Neutral / Seitwärts (Deadband) · {sp_driver_short}"
+            detail = f"Alle 3 Zinskurven bewegen sich innerhalb der Totzone — aktuell kein belastbarer 5T-Zinsimpuls. {decomp_note}"
+
+    # Swing (2027 contracts) vs. Intraday (5M US02Y) horizon conflict check
+    intraday_conflict = (
+        (swing_dir_5d == "BULL" and iv_dir_eur == "BEAR")
+        or (swing_dir_5d == "BEAR" and iv_dir_eur == "BULL")
+    )
+    if intraday_conflict:
+        timing_note = (
+            "⚠ Intraday-vs.-Swing-Konflikt: Akute 5M-US02Y-Bewegung läuft gegen den 5T-Swing-Bias der 2027-Futures — "
+            "an News-Tagen nicht blind gegen das kurze Ende handeln!"
+        )
+    else:
+        timing_note = (
+            f"Horizont-Trennung: {trio_raw['sr3Label']} & {trio_raw['zqLabel']} (2027) liefern den Swing-Bias (3–15T) · "
+            "für Intraday-Timing an CPI-/NFP-Tagen die Live-5M-US02Y-Range nutzen."
+        )
 
     return {
         "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
@@ -3586,6 +3689,19 @@ def build_rates_trio_payload(
         "corrZqSpread20d": corr_zq_sp,
         "spreadDecomp": spread_decomp,
         "intraday": intraday_payload,
+        "regime20d": {
+            "dir": regime_20d,
+            "label": regime_20d_label,
+            "isCounterTrend": is_counter_trend,
+            "isTrendConfluence": is_trend_confluence,
+            "bullVotes5d": bulls,
+            "bearVotes5d": bears,
+        },
+        "horizonMeta": {
+            "swingLabel": "Swing-Bias (5T/20T · 2027-Futures)",
+            "intradayConflict": intraday_conflict,
+            "timingNote": timing_note,
+        },
         "stats": {
             "sofr3m": st_sofr,
             "spread2y": st_sp,
