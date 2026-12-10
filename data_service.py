@@ -3840,6 +3840,7 @@ def fetch_fx_desk_bundle() -> dict[str, Any]:
         "brent": "BZ=F",
         "ttf": "TTF=F",
         "gold": "GC=F",
+        "move": "^MOVE",
     }
     cnbc_hist_syms = ("US2Y", "US10Y", "DE2Y-DE", "DE10Y-DE", "IT10Y-IT", "FR10Y-FR")
 
@@ -5645,6 +5646,326 @@ def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
     }
 
 
+def build_macro_cycle_payload(data: dict[str, Any], fx_raw: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Computes live 4-Quadrant Economic Cycle coordinates (Growth vs. Inflation)
+    for both USA and Eurozone using live macro, yield-curve, credit & volatility feeds:
+      Quad #1: Aufschwung (Expansion ↑, Disinflation ←)
+      Quad #2: Boom / Reflation (Expansion ↑, Inflation →)
+      Quad #3: Abschwung / Stagflation (Kontraktion ↓, Inflation →)
+      Quad #4: Rezession / Deflation (Kontraktion ↓, Disinflation ←)
+    """
+    mc = data.get("marketContext") or {}
+    pmi = mc.get("pmi") or {}
+    vix_obj = mc.get("vix") or {}
+    fxd = data.get("fxDesk") or {}
+    pe = fxd.get("policyError") or {}
+    ism = pe.get("ism") or {}
+    claims = pe.get("claims") or {}
+    steep = pe.get("steep") or {}
+    hy = fxd.get("hyOas") or {}
+    yc = ((fxd.get("realCurve") or {}).get("us2s10s")) or {}
+    rm = (data.get("macroHistory1Y") or {}).get("regionMatrices") or {}
+
+    def _clamp(v: float, lo: float = -92.0, hi: float = 92.0) -> float:
+        return round(max(lo, min(hi, v)), 1)
+
+    def _latest_and_prev_from_matrix(region: str, row_id: str) -> tuple[float | None, float | None]:
+        rows = rm.get(region) or []
+        for row in rows:
+            if row.get("id") == row_id:
+                cells = row.get("cells") or {}
+                keys = sorted(cells.keys())
+                if not keys:
+                    return None, None
+                v_last = cells[keys[-1]].get("val")
+                v_prev = cells[keys[-4]].get("val") if len(keys) >= 4 else (cells[keys[0]].get("val") if len(keys) >= 2 else None)
+                return (float(v_last) if v_last is not None else None), (float(v_prev) if v_prev is not None else None)
+        return None, None
+
+    # ---- Pull live US inputs ----
+    us_gdp, us_gdp_prev = _latest_and_prev_from_matrix("dxy", "gdp")
+    us_cpi, us_cpi_prev = _latest_and_prev_from_matrix("dxy", "cpi")
+    us_pce, us_pce_prev = _latest_and_prev_from_matrix("dxy", "pce")
+    us_nfp, _ = _latest_and_prev_from_matrix("dxy", "nfp")
+    us_ret, _ = _latest_and_prev_from_matrix("dxy", "retail")
+    us_pmi = pmi.get("usdComposite")
+    us_pmi_prev = pmi.get("usdCompositePrev")
+    ism_orders = ism.get("orders")
+    ism_prices = ism.get("prices")
+    ism_srv_prices = ism.get("srvPrices")
+    claims_k = claims.get("valK")
+    hy_bps = hy.get("bps")
+    vix_val = vix_obj.get("value")
+    vix_prev = vix_obj.get("previous")
+    vix_hist = vix_obj.get("history") or []
+    vix_5d_ago = vix_hist[-6]["v"] if len(vix_hist) >= 6 else vix_prev
+    vix_d5 = round(float(vix_val) - float(vix_5d_ago), 2) if (vix_val is not None and vix_5d_ago is not None) else None
+
+    move_obj = ((fx_raw or {}).get("yf") or {}).get("move") or {}
+    move_val = move_obj.get("last")
+    move_d5_pct = move_obj.get("d5Pct")
+
+    us2y = yc.get("legB") or steep.get("us2y")
+    us10y = yc.get("legA") or steep.get("us10y")
+    s2s10s_bps = yc.get("bps") if yc.get("bps") is not None else steep.get("s2s10sBps")
+    us2y_d5 = yc.get("us2D5Bps") if yc.get("us2D5Bps") is not None else steep.get("us2yD10Bps")
+    us10y_d5 = yc.get("us10D5Bps") if yc.get("us10D5Bps") is not None else steep.get("us10yD10Bps")
+    yc_regime_key = yc.get("regimeKey") or ""
+    yc_regime_lbl = yc.get("regime") or "—"
+
+    # ---- Compute US Growth Score (y in [-100, +100]) ----
+    us_g_pts: list[float] = []
+    if us_gdp is not None:
+        # 2.0% is neutral trend; 4%+ strong boom; <0.5% contraction
+        us_g_pts.append((us_gdp - 1.8) * 18.0)
+    if us_pmi is not None:
+        us_g_pts.append((float(us_pmi) - 50.0) * 9.0)
+    if ism_orders is not None:
+        us_g_pts.append((float(ism_orders) - 50.0) * 7.5)
+    if claims_k is not None:
+        # <200k strong (+45), 240k neutral-weak (-15), >280k recession (-75)
+        us_g_pts.append((230.0 - float(claims_k)) * 1.1)
+    if us_nfp is not None:
+        # Drag slightly if latest NFP dipped negative
+        us_g_pts.append(max(-45.0, min(45.0, (us_nfp - 80.0) * 0.35)))
+    if hy_bps is not None:
+        if float(hy_bps) > 450:
+            us_g_pts.append(-50.0)
+        elif float(hy_bps) > 380:
+            us_g_pts.append(-15.0)
+        else:
+            us_g_pts.append(20.0)
+    us_y = _clamp(sum(us_g_pts) / len(us_g_pts)) if us_g_pts else 20.0
+
+    # ---- Compute US Inflation Score (x in [-100, +100]) ----
+    us_i_pts: list[float] = []
+    if us_pce is not None:
+        lvl = (us_pce - 2.3) * 38.0
+        mom = ((us_pce - us_pce_prev) * 45.0) if us_pce_prev is not None else 0.0
+        us_i_pts.append(lvl + mom)
+    if us_cpi is not None:
+        lvl = (us_cpi - 2.4) * 32.0
+        mom = ((us_cpi - us_cpi_prev) * 35.0) if us_cpi_prev is not None else 0.0
+        us_i_pts.append(lvl + mom)
+    if ism_prices is not None:
+        us_i_pts.append((float(ism_prices) - 55.0) * 3.5)
+    if ism_srv_prices is not None:
+        us_i_pts.append((float(ism_srv_prices) - 55.0) * 3.0)
+    us_x = _clamp(sum(us_i_pts) / len(us_i_pts)) if us_i_pts else 35.0
+
+    # ---- Pull live Eurozone inputs ----
+    eu_gdp, eu_gdp_prev = _latest_and_prev_from_matrix("eur", "gdp")
+    eu_cpi, eu_cpi_prev = _latest_and_prev_from_matrix("eur", "cpi")
+    eu_core, eu_core_prev = _latest_and_prev_from_matrix("eur", "pce")
+    eu_ppi, _ = _latest_and_prev_from_matrix("eur", "ppi")
+    eu_unemp, eu_unemp_prev = _latest_and_prev_from_matrix("eur", "unemp")
+    eu_pmi = pmi.get("eurComposite")
+
+    # ---- Compute Eurozone Growth Score (y) ----
+    eu_g_pts: list[float] = []
+    if eu_gdp is not None:
+        lvl = (eu_gdp - 0.35) * 65.0
+        mom = ((eu_gdp - eu_gdp_prev) * 55.0) if eu_gdp_prev is not None else 0.0
+        eu_g_pts.append(lvl + mom)
+    if eu_pmi is not None:
+        eu_g_pts.append((float(eu_pmi) - 51.5) * 14.0)
+    if eu_unemp is not None and eu_unemp_prev is not None:
+        # Rising unemployment drags growth score down
+        eu_g_pts.append((eu_unemp_prev - eu_unemp) * 110.0)
+    eu_y = _clamp(sum(eu_g_pts) / len(eu_g_pts)) if eu_g_pts else -10.0
+
+    # ---- Compute Eurozone Inflation Score (x) ----
+    eu_i_pts: list[float] = []
+    if eu_cpi is not None:
+        lvl = (eu_cpi - 2.3) * 34.0
+        mom = ((eu_cpi - eu_cpi_prev) * 28.0) if eu_cpi_prev is not None else 0.0
+        eu_i_pts.append(lvl + mom)
+    if eu_core is not None:
+        lvl = (eu_core - 2.2) * 36.0
+        mom = ((eu_core - eu_core_prev) * 35.0) if eu_core_prev is not None else 0.0
+        eu_i_pts.append(lvl + mom)
+    if eu_ppi is not None:
+        eu_i_pts.append(max(-50.0, min(65.0, eu_ppi * 22.0)))
+    eu_x = _clamp(sum(eu_i_pts) / len(eu_i_pts)) if eu_i_pts else 30.0
+
+    def _classify_quad(x: float, y: float) -> int:
+        if y >= 0 and x < 0:
+            return 1
+        if y >= 0 and x >= 0:
+            return 2
+        if y < 0 and x >= 0:
+            return 3
+        return 4
+
+    us_quad = _classify_quad(us_x, us_y)
+    eu_quad = _classify_quad(eu_x, eu_y)
+
+    # Detect nuanced transition phase for USA
+    us_late_cycle_flags = 0
+    if yc_regime_key == "BEAR_FLAT" or (us2y_d5 is not None and us10y_d5 is not None and us2y_d5 > us10y_d5 and us2y_d5 > 4):
+        us_late_cycle_flags += 1
+    if vix_val is not None and float(vix_val) >= 21.0:
+        us_late_cycle_flags += 1
+    if us_nfp is not None and us_nfp < 50:
+        us_late_cycle_flags += 1
+    if us_pmi is not None and us_pmi_prev is not None and float(us_pmi) < float(us_pmi_prev):
+        us_late_cycle_flags += 1
+
+    quad_names = {1: "Quad #1 · Aufschwung", 2: "Quad #2 · Boom", 3: "Quad #3 · Abschwung", 4: "Quad #4 · Rezession"}
+    us_phase = quad_names[us_quad]
+    if us_quad == 2 and us_late_cycle_flags >= 2:
+        us_phase = "Spätes Quad #2 (Boom) → Kante Quad #3"
+    elif us_quad == 3 and us_y > -20:
+        us_phase = "Quad #3 · Früher Abschwung (Stagflation)"
+
+    eu_phase = quad_names[eu_quad]
+    if eu_quad == 3 and eu_y > -20:
+        eu_phase = "Eingang Quad #3 (Abschwung / Stagflation)"
+    elif eu_quad == 2 and eu_y < 18:
+        eu_phase = "Spätes Quad #2 → Eingang Quad #3"
+
+    # EUR/USD cycle bias & concrete diagnosis
+    if us_quad == 2 and us_late_cycle_flags >= 2:
+        fx_bias_cls = "weak"
+        fx_bias_tag = "EUR/USD ↓ Gegenwind (USD-Vorteil)"
+        diagnosis = (
+            f"Die USA stehen im späten Quad #2 (Boom) direkt an der Kante zu Quad #3: Wachstum hält noch "
+            f"(BIP {us_gdp:+.1f}% · ISM Orders {ism_orders or '—'} · Claims {claims_k or '—'}k), aber steigende Inflation "
+            f"(Core PCE {us_pce or '—'}% · CPI {us_cpi or '—'}%) zwingt die Fed zu hohen kurzen Zinsen (US02Y {us2y or '—'}%). "
+            f"Solange das US-Wachstum nicht bricht (Policy-Error {pe.get('hits', 0)}/3), bleibt der USD im Vorteil — "
+            f"während Europa bereits an der Schwelle zu Quad #3 (langsameres Wachstum bei hoher Inflation) steht."
+        )
+    elif us_quad == 1:
+        fx_bias_cls = "strong"
+        fx_bias_tag = "EUR/USD ↑ Rückenwind (Risk-On)"
+        diagnosis = (
+            "Goldilocks-Umfeld (Quad #1): Wachstum zieht an, während der Inflationsdruck fällt. "
+            "Notenbanken können entspannt bleiben, Risk-On-Kapital fließt aus dem US-Dollar heraus in zyklische Assets und den Euro."
+        )
+    elif us_quad == 2:
+        fx_bias_cls = "neutral"
+        fx_bias_tag = "EUR/USD ↔ Zinsdifferenz entscheidet"
+        diagnosis = (
+            "Reflations-/Boom-Phase (Quad #2): Wachstum und Inflation laufen parallel nach oben. "
+            "Entscheidend für EUR/USD ist, ob die Fed (US02Y) oder die EZB (DE02Y) aggressiver strafft."
+        )
+    elif us_quad == 3:
+        fx_bias_cls = "weak"
+        fx_bias_tag = "EUR/USD ↓ / Volatil (Stagflation)"
+        diagnosis = (
+            "Stagflations-Phase (Quad #3): Wachstum schwächt sich ab, während Inflation weiter drückt — Notenbanken stecken in der Zwickmühle. "
+            "Hohe kurze Zinsen und nervöse Risikoassets stützen zunächst den USD, bis ein klarer US-Wachstumsbruch Fed-Senkungen erzwingt."
+        )
+    else:
+        fx_bias_cls = "strong"
+        fx_bias_tag = "EUR/USD ↑ nach Panik (Fed-Cuts)"
+        diagnosis = (
+            "Rezessions-/Deflations-Phase (Quad #4): Wachstum und Inflation fallen gemeinsam. "
+            "Nach einem möglichen ersten Safe-Haven-USD-Spike stürzen die US02Y-Renditen durch Fed-Zinssenkungen ab → starker struktureller EUR/USD-Rückenwind."
+        )
+
+    # Full structured playbook for all 4 Quads (matching the reference framework)
+    quads_playbook = [
+        {
+            "id": 1,
+            "code": "Quad #1",
+            "name": "Aufschwung",
+            "tag": "Goldilocks · High Beta (β)",
+            "macro": "Wachstum zieht an ↑ · Inflationsdruck fällt ↓",
+            "cb": "Notenbank: Neutral / entspannt",
+            "curve": "2Y stabil/leicht ↓ · 10Y leicht ↑ (Bull/Healthy Steepening)",
+            "vol": "VIX ↓ (fallend) · MOVE ↓ (ruhig)",
+            "longAssets": "Aktien (Tech XLK, Zykliker XLY, Industrie XLI, Materials XLB), Unternehmensanleihen",
+            "shortAssets": "US-Dollar (USD ↓), Staatsanleihen, Defensives (Utilities XLU, Staples XLP)",
+            "eurUsdTag": "EUR/USD ↑ Bullish",
+            "eurUsdCls": "strong",
+            "eurUsdImpl": "Beste Phase für EUR/USD-Longs: Fallende US-Inflation nimmt Druck von der Fed, Risk-On-Kapital fließt aus dem sicheren USD in Europa & zyklische Währungen.",
+        },
+        {
+            "id": 2,
+            "code": "Quad #2",
+            "name": "Boom",
+            "tag": "Reflation · High Beta (β)",
+            "macro": "Wachstum zieht an ↑ · Inflationsdruck steigt ↑",
+            "cb": "Notenbank: Hawkish (Zinsen oben / Straffung)",
+            "curve": "2Y ↑ & 10Y ↑ (spät: 2Y ↑↑ schneller = Bear Flattening)",
+            "vol": "VIX ↓ bis neutral · MOVE neutral bis anziehend",
+            "longAssets": "Aktien (Tech XLK, Industrie XLI, Energie XLE, Finanzen XLF), Rohstoffe, High-Yield / Corp. Bonds",
+            "shortAssets": "Staatsanleihen (Kurse ↓ / Renditen ↑), Utilities (XLU), Staples (XLP)",
+            "eurUsdTag": "Früh: ↑ · Spät-Boom: EUR/USD ↓",
+            "eurUsdCls": "weak",
+            "eurUsdImpl": "Zweigeteilt: Im frühen Boom hilft Risk-On dem EUR. Im späten Boom (aktuell!) zwingt steigende Inflation die Fed zu hohen 2Y-Renditen (Bear Flattening) → klarer USD-Vorteil & Gegenwind für EUR/USD.",
+        },
+        {
+            "id": 3,
+            "code": "Quad #3",
+            "name": "Abschwung",
+            "tag": "Stagflation · Low Beta (β)",
+            "macro": "Wachstum sinkt ↓ · Inflationsdruck steigt weiter ↑",
+            "cb": "Notenbank: Zwickmühle („Fucked“ — kann nicht senken)",
+            "curve": "2Y klebt hoch ↑ (straffe Fed) · 10Y schwächer → flach/invertiert",
+            "vol": "VIX ↑ (nervös) · MOVE ↑ (Bond-Stress)",
+            "longAssets": "Rohstoffe / Energie (XLE), Defensives (Utilities XLU, Staples XLP, Healthcare XLV), Cash aufbauen",
+            "shortAssets": "Zyklische Aktien (XLY, XLK, Materials XLB), Unternehmensanleihen (Spreads weiten sich)",
+            "eurUsdTag": "EUR/USD ↓ / Volatil",
+            "eurUsdCls": "weak",
+            "eurUsdImpl": "Gefährlich für EUR-Longs: Hohe US-Kurzfristzinsen + Risk-Off stützen den USD, während energie-/exportabhängige Eurozone stärker leidet. Erst ein echter US-Policy-Error (Claims >240k, ISM <48) leitet die Wende ein.",
+        },
+        {
+            "id": 4,
+            "code": "Quad #4",
+            "name": "Rezession",
+            "tag": "Deflation · Low Beta (β)",
+            "macro": "Wachstum sinkt ↓ · Inflationsdruck fällt ↓",
+            "cb": "Notenbank: Dovish (aggressive Zinssenkungen)",
+            "curve": "2Y ↓↓ stürzt ab · 10Y ↓ (Bull Steepening!)",
+            "vol": "VIX hoch/Peak (neutral bis fallend) · MOVE ↓ nach Panik",
+            "longAssets": "Cash, Staatsanleihen (Kurse ↑↑), Defensives (Staples XLP, Healthcare XLV, Utilities XLU), USD (nur Phase 1)",
+            "shortAssets": "Aktien (Tech XLK, Zykliker XLY, Finanzen XLF), Rohstoffe, High-Yield-Anleihen",
+            "eurUsdTag": "Erst ↓ (Panik), dann EUR/USD ↑↑",
+            "eurUsdCls": "strong",
+            "eurUsdImpl": "Zwei Phasen: Im akuten Crash sucht Kapital kurzzeitig USD-Cash (EUR/USD ↓). Sobald die Fed aber panisch die Zinsen senkt und US02Y kollabiert (Bull Steepening), startet der große strukturelle EUR/USD-Aufwärtstrend.",
+        },
+    ]
+
+    return {
+        "asOf": datetime.now(timezone.utc).strftime("%d.%m.%Y"),
+        "usa": {
+            "x": us_x,
+            "y": us_y,
+            "quad": us_quad,
+            "phaseLabel": us_phase,
+            "lateCycleFlags": us_late_cycle_flags,
+            "summary": f"BIP {us_gdp:+.1f}% · Core PCE {us_pce:.1f}% · PMI {us_pmi or '—'}" if (us_gdp is not None and us_pce is not None) else f"PMI {us_pmi or '—'} · CPI {us_cpi or '—'}%",
+        },
+        "eur": {
+            "x": eu_x,
+            "y": eu_y,
+            "quad": eu_quad,
+            "phaseLabel": eu_phase,
+            "summary": f"BIP {eu_gdp:+.1f}% · HVPI {eu_cpi:.1f}% · PMI {eu_pmi or '—'}" if (eu_gdp is not None and eu_cpi is not None) else f"PMI {eu_pmi or '—'} · HVPI {eu_cpi or '—'}%",
+        },
+        "fxBiasTag": fx_bias_tag,
+        "fxBiasCls": fx_bias_cls,
+        "diagnosis": diagnosis,
+        "signals": {
+            "us2y": us2y,
+            "us10y": us10y,
+            "s2s10sBps": s2s10s_bps,
+            "us2yD5Bps": us2y_d5,
+            "us10yD5Bps": us10y_d5,
+            "ycRegime": yc_regime_lbl,
+            "vix": vix_val,
+            "vixD5": vix_d5,
+            "move": round(float(move_val), 2) if move_val is not None else None,
+            "moveD5Pct": move_d5_pct,
+            "hyOasBps": hy_bps,
+            "peHits": pe.get("hits", 0),
+        },
+        "quads": quads_playbook,
+    }
+
+
 def load_initial_dataset() -> dict[str, Any]:
     """Loads last persisted live snapshot if available, backfilling any new schema keys."""
     base = baseline_dataset()
@@ -6217,6 +6538,12 @@ def fetch_all_live() -> dict[str, Any]:
     macro_1y = results.get("macro_1y_raw")
     if isinstance(macro_1y, dict) and macro_1y.get("comparisonTables"):
         data["macroHistory1Y"] = macro_1y
+
+    if isinstance(data.get("fxDesk"), dict):
+        try:
+            data["fxDesk"]["macroCycle"] = build_macro_cycle_payload(data, fx_raw)
+        except Exception:
+            pass
 
     # Friendly source summary badges
     def group_ok(*keys: str, has_cached: bool = False) -> str:

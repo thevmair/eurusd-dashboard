@@ -8719,6 +8719,210 @@ function renderFxDesk() {
       `;
     }
   }
+
+  // ---- Card 8: Live 4-Quadrant Economic Cycle Compass & Playbook ----
+  const cycEl = document.getElementById("fxd-macrocycle");
+  if (cycEl) {
+    const cyc = fxd.macroCycle;
+    if (!cyc || !cyc.usa || !Array.isArray(cyc.quads)) {
+      cycEl.innerHTML = `
+        <div class="fxd-card-head">
+          <div>
+            <div class="fxd-card-title">8. Live Wirtschaftszyklus-Kompass (4-Quadranten-Playbook)</div>
+            <div class="fxd-card-sub">Zinsen, Zinskurven &amp; Wirtschaftszyklus (Quad #1–#4)</div>
+          </div>
+        </div>
+        <div class="fxd-note">Wirtschaftszyklus-Daten werden beim nächsten Live-Update berechnet …</div>`;
+    } else {
+      if (window._cycSelectedQuad == null) {
+        window._cycSelectedQuad = cyc.usa.quad || 2;
+      }
+      const selId = Number(window._cycSelectedQuad) || cyc.usa.quad || 2;
+      const activeQ = cyc.quads.find((q) => q.id === selId) || cyc.quads[1];
+      const sig = cyc.signals || {};
+
+      // Plot USA & EUR pins onto 400x280 SVG quadrant grid (x in [-100..100], y in [-100..100])
+      const W = 400, H = 276;
+      const padL = 22, padR = 22, padT = 24, padB = 24;
+      const cx = W / 2, cy = H / 2;
+      const halfW = (W - padL - padR) / 2;
+      const halfH = (H - padT - padB) / 2;
+      const mapX = (x) => cx + (Math.max(-95, Math.min(95, Number(x) || 0)) / 100) * halfW;
+      const mapY = (y) => cy - (Math.max(-95, Math.min(95, Number(y) || 0)) / 100) * halfH;
+
+      const usPx = mapX(cyc.usa.x), usPy = mapY(cyc.usa.y);
+      const euPx = mapX(cyc.eur.x), euPy = mapY(cyc.eur.y);
+
+      const qFill = (qid) => {
+        if (qid === selId) {
+          if (qid === 1) return "rgba(34, 197, 94, 0.16)";
+          if (qid === 2) return "rgba(245, 158, 11, 0.17)";
+          if (qid === 3) return "rgba(239, 68, 68, 0.16)";
+          return "rgba(59, 130, 246, 0.16)";
+        }
+        return "rgba(255, 255, 255, 0.018)";
+      };
+
+      const radarSvg = `
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="4-Quadranten Wirtschaftszyklus Radar USA und Eurozone">
+          <!-- 4 Quadrant Backgrounds (clickable) -->
+          <rect x="${padL}" y="${padT}" width="${halfW}" height="${halfH}" fill="${qFill(1)}" stroke="rgba(148,163,184,0.16)" rx="6" data-cyc-quad="1" style="cursor:pointer;"/>
+          <rect x="${cx}" y="${padT}" width="${halfW}" height="${halfH}" fill="${qFill(2)}" stroke="rgba(148,163,184,0.16)" rx="6" data-cyc-quad="2" style="cursor:pointer;"/>
+          <rect x="${cx}" y="${cy}" width="${halfW}" height="${halfH}" fill="${qFill(3)}" stroke="rgba(148,163,184,0.16)" rx="6" data-cyc-quad="3" style="cursor:pointer;"/>
+          <rect x="${padL}" y="${cy}" width="${halfW}" height="${halfH}" fill="${qFill(4)}" stroke="rgba(148,163,184,0.16)" rx="6" data-cyc-quad="4" style="cursor:pointer;"/>
+
+          <!-- Crosshair Axes -->
+          <line x1="${padL}" y1="${cy}" x2="${W - padR}" y2="${cy}" stroke="rgba(148,163,184,0.45)" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <line x1="${cx}" y1="${padT}" x2="${cx}" y2="${H - padB}" stroke="rgba(148,163,184,0.45)" stroke-width="1.2" stroke-dasharray="4 3"/>
+
+          <!-- Axis Labels -->
+          <text x="${cx}" y="14" text-anchor="middle" fill="#4ade80" font-size="10" font-weight="800">▲ EXPANSION · HIGH BETA (β)</text>
+          <text x="${cx}" y="${H - 7}" text-anchor="middle" fill="#f87171" font-size="10" font-weight="800">▼ KONTRAKTION · LOW BETA (β)</text>
+          <text x="${padL + 4}" y="${cy - 5}" text-anchor="start" fill="#60a5fa" font-size="9.5" font-weight="700">← DEFLATION</text>
+          <text x="${W - padR - 4}" y="${cy - 5}" text-anchor="end" fill="#fbbf24" font-size="9.5" font-weight="700">INFLATION →</text>
+
+          <!-- Quadrant Titles -->
+          <text x="${padL + 10}" y="${padT + 18}" fill="#cbd5e1" font-size="11" font-weight="800" data-cyc-quad="1" style="cursor:pointer;">Quad #1</text>
+          <text x="${padL + 10}" y="${padT + 31}" fill="#94a3b8" font-size="9.5" data-cyc-quad="1" style="cursor:pointer;">Aufschwung (EUR/USD ↑)</text>
+
+          <text x="${W - padR - 10}" y="${padT + 18}" text-anchor="end" fill="#cbd5e1" font-size="11" font-weight="800" data-cyc-quad="2" style="cursor:pointer;">Quad #2</text>
+          <text x="${W - padR - 10}" y="${padT + 31}" text-anchor="end" fill="#94a3b8" font-size="9.5" data-cyc-quad="2" style="cursor:pointer;">Boom (Spät: USD ↑)</text>
+
+          <text x="${W - padR - 10}" y="${H - padB - 18}" text-anchor="end" fill="#cbd5e1" font-size="11" font-weight="800" data-cyc-quad="3" style="cursor:pointer;">Quad #3</text>
+          <text x="${W - padR - 10}" y="${H - padB - 6}" text-anchor="end" fill="#94a3b8" font-size="9.5" data-cyc-quad="3" style="cursor:pointer;">Abschwung / Stagflation</text>
+
+          <text x="${padL + 10}" y="${H - padB - 18}" fill="#cbd5e1" font-size="11" font-weight="800" data-cyc-quad="4" style="cursor:pointer;">Quad #4</text>
+          <text x="${padL + 10}" y="${H - padB - 6}" fill="#94a3b8" font-size="9.5" data-cyc-quad="4" style="cursor:pointer;">Rezession (Dovish Fed)</text>
+
+          <!-- Live EUR Pin -->
+          <circle cx="${euPx.toFixed(1)}" cy="${euPy.toFixed(1)}" r="11" fill="rgba(96,165,250,0.22)"/>
+          <circle cx="${euPx.toFixed(1)}" cy="${euPy.toFixed(1)}" r="5.5" fill="#60a5fa" stroke="#0b1120" stroke-width="1.8"/>
+          <text x="${(euPx - 10).toFixed(1)}" y="${(euPy + 16).toFixed(1)}" text-anchor="middle" fill="#93c5fd" font-size="10" font-weight="800">EUR</text>
+
+          <!-- Live USA Pin (Primary Cycle Driver) -->
+          <circle cx="${usPx.toFixed(1)}" cy="${usPy.toFixed(1)}" r="14" fill="rgba(251,191,36,0.22)"/>
+          <circle cx="${usPx.toFixed(1)}" cy="${usPy.toFixed(1)}" r="6.5" fill="#fbbf24" stroke="#0b1120" stroke-width="2"/>
+          <text x="${(usPx + 2).toFixed(1)}" y="${(usPy - 12).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="800">USA</text>
+        </svg>
+      `;
+
+      const fmtSign = (v, unit) => (typeof v === "number" && Number.isFinite(v)) ? `${v > 0 ? "+" : ""}${v.toFixed(1)}${unit}` : "—";
+      const tabsHtml = cyc.quads.map((q) => {
+        const isSel = q.id === selId;
+        const isUsNow = q.id === cyc.usa.quad;
+        const isEuNow = q.id === cyc.eur.quad;
+        let liveTag = "";
+        if (isUsNow && isEuNow) liveTag = `<span class="cyc-live-badge">USA + EUR</span>`;
+        else if (isUsNow) liveTag = `<span class="cyc-live-badge">USA JETZT</span>`;
+        else if (isEuNow) liveTag = `<span class="cyc-live-badge" style="background:rgba(96,165,250,0.2);color:#93c5fd;border-color:rgba(96,165,250,0.45);">EUR JETZT</span>`;
+        return `
+          <button type="button" class="cyc-qtab ${isSel ? "selected" : ""}" data-cyc-quad="${q.id}">
+            <div class="cyc-qtab-top"><span>${escHtml(q.code)}</span>${liveTag}</div>
+            <div class="cyc-qtab-name">${escHtml(q.name)}</div>
+            <div class="cyc-qtab-sub">${escHtml(q.eurUsdTag)}</div>
+          </button>
+        `;
+      }).join("");
+
+      cycEl.innerHTML = `
+        <div class="fxd-card-head">
+          <div>
+            <div class="fxd-card-title">8. Live Wirtschaftszyklus-Kompass &amp; Playbook (Quad #1–#4)</div>
+            <div class="fxd-card-sub">Zinsen, Zinskurven &amp; Makro-Zyklus · USA: <strong>${escHtml(cyc.usa.phaseLabel)}</strong> &middot; Europa: <strong>${escHtml(cyc.eur.phaseLabel)}</strong></div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="status-pill ${escHtml(cyc.fxBiasCls || "neutral")}" style="padding:2px 10px; font-size:10.8px;"><span class="status-dot"></span>${escHtml(cyc.fxBiasTag || "EUR/USD →")}</span>
+          </div>
+        </div>
+
+        <div class="cyc-layout">
+          <div class="cyc-radar-box">
+            <div class="cyc-svg-wrap">${radarSvg}</div>
+            <div class="cyc-pin-legend">
+              <span class="cyc-pin-item"><span class="cyc-dot usa"></span><strong>USA:</strong> ${escHtml(cyc.usa.summary || "—")}</span>
+              <span class="cyc-pin-item"><span class="cyc-dot eur"></span><strong>EUR:</strong> ${escHtml(cyc.eur.summary || "—")}</span>
+            </div>
+            <div class="cyc-signals-grid mono">
+              <div class="cyc-sig-chip">
+                <span class="cyc-sig-lbl">US02Y / US10Y</span>
+                <span class="cyc-sig-val">${sig.us2y ? sig.us2y.toFixed(2) + "%" : "—"} / ${sig.us10y ? sig.us10y.toFixed(2) + "%" : "—"}</span>
+                <span class="cyc-sig-sub">5T: ${fmtSign(sig.us2yD5Bps, "bp")} / ${fmtSign(sig.us10yD5Bps, "bp")}</span>
+              </div>
+              <div class="cyc-sig-chip">
+                <span class="cyc-sig-lbl">Zinskurve (2s10s)</span>
+                <span class="cyc-sig-val">${typeof sig.s2s10sBps === "number" ? (sig.s2s10sBps >= 0 ? "+" : "") + sig.s2s10sBps.toFixed(1) + " bp" : "—"}</span>
+                <span class="cyc-sig-sub">${escHtml(sig.ycRegime || "—")}</span>
+              </div>
+              <div class="cyc-sig-chip">
+                <span class="cyc-sig-lbl">VIX / MOVE (Bonds)</span>
+                <span class="cyc-sig-val">${sig.vix ? Number(sig.vix).toFixed(1) : "—"} / ${sig.move ? Number(sig.move).toFixed(1) : "—"}</span>
+                <span class="cyc-sig-sub">HY OAS: ${sig.hyOasBps ? Math.round(sig.hyOasBps) + " bp" : "—"}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="cyc-right">
+            <div class="cyc-diag-box">
+              <strong>Aktuelle Zyklus-Einordnung (Stand ${escHtml(cyc.asOf || "—")}):</strong><br/>
+              ${escHtml(cyc.diagnosis || "")}
+            </div>
+
+            <div class="cyc-quad-tabs" role="tablist" aria-label="Wirtschaftszyklus Quadranten Playbook">
+              ${tabsHtml}
+            </div>
+
+            <div class="cyc-detail-card">
+              <div class="cyc-detail-head">
+                <div>
+                  <strong style="font-size:13.5px; color:var(--text);">${escHtml(activeQ.code)} &middot; ${escHtml(activeQ.name)}</strong>
+                  <span style="font-size:11px; color:var(--text-muted); margin-left:7px;">${escHtml(activeQ.tag)}</span>
+                </div>
+                <span class="status-pill ${escHtml(activeQ.eurUsdCls || "neutral")}" style="padding:2px 9px; font-size:10.5px;"><span class="status-dot"></span>${escHtml(activeQ.eurUsdTag)}</span>
+              </div>
+
+              <div class="cyc-detail-grid">
+                <div class="cyc-detail-item">
+                  <span class="cyc-detail-lbl">Makro &amp; Notenbank</span>
+                  <div>${escHtml(activeQ.macro)}</div>
+                  <div style="margin-top:3px; color:var(--text); font-weight:600;">${escHtml(activeQ.cb)}</div>
+                </div>
+                <div class="cyc-detail-item">
+                  <span class="cyc-detail-lbl">Zinskurve &amp; Volatilität</span>
+                  <div>${escHtml(activeQ.curve)}</div>
+                  <div style="margin-top:3px; color:var(--text-muted);">${escHtml(activeQ.vol)}</div>
+                </div>
+                <div class="cyc-detail-item long-box">
+                  <span class="cyc-detail-lbl" style="color:#4ade80;">Favorisierte Assets (Long)</span>
+                  ${escHtml(activeQ.longAssets)}
+                </div>
+                <div class="cyc-detail-item short-box">
+                  <span class="cyc-detail-lbl" style="color:#f87171;">Meiden / Untergewichten (Short)</span>
+                  ${escHtml(activeQ.shortAssets)}
+                </div>
+              </div>
+
+              <div class="cyc-fx-box">
+                <strong>EUR/USD-Implikation in ${escHtml(activeQ.code)} (${escHtml(activeQ.name)}):</strong> ${escHtml(activeQ.eurUsdImpl)}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      if (!cycEl._cycBound) {
+        cycEl._cycBound = true;
+        cycEl.addEventListener("click", (e) => {
+          const hit = e.target.closest("[data-cyc-quad]");
+          if (!hit) return;
+          const qid = Number(hit.getAttribute("data-cyc-quad"));
+          if (qid >= 1 && qid <= 4) {
+            window._cycSelectedQuad = qid;
+            renderFxDesk();
+          }
+        });
+      }
+    }
+  }
 }
 
 function updateDeskStickyBar() {
