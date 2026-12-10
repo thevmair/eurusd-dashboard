@@ -3265,8 +3265,11 @@ def build_rates_trio_payload(
     trio_raw: dict[str, Any] | None,
     us2y_pts: list[tuple[str, float]],
     de2y_pts: list[tuple[str, float]],
+    cnbc_quotes: dict[str, Any] | None = None,
+    cnbc_intraday: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    """Aligns 3M SOFR Futures (SR3), US02Y-DE02Y Spread, and ZQ Fed Funds Futures and detects divergences."""
+    """Aligns 3M SOFR Futures (SR3), US02Y-DE02Y Spread, and ZQ Fed Funds Futures and detects divergences.
+    Overlays live CNBC intraday US02Y / DE02Y quotes so 1T/5T moves reflect intraday repricing (e.g. post-CPI)."""
     if not trio_raw:
         return None
     sr3_pts = sorted([(str(d), float(v)) for d, v in (trio_raw.get("sr3") or [])], key=lambda x: x[0])
@@ -3275,6 +3278,26 @@ def build_rates_trio_payload(
     d2_pts = sorted([(str(d), float(v)) for d, v in (de2y_pts or []) if re.match(r"^\d{4}-\d{2}-\d{2}$", str(d))], key=lambda x: x[0])
     if len(sr3_pts) < 10 or len(zq_pts) < 10 or len(u2_pts) < 10 or len(d2_pts) < 10:
         return None
+
+    # Overlay live intraday CNBC US2Y & DE2Y-DE quotes onto the latest trading date
+    cq = cnbc_quotes or {}
+    ci = cnbc_intraday or {}
+    latest_iso = max(zq_pts[-1][0], sr3_pts[-1][0], datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+
+    def _overlay_live(pts: list[tuple[str, float]], sym: str) -> list[tuple[str, float]]:
+        q = cq.get(sym) or {}
+        iv = ci.get(sym) or {}
+        live_val = q.get("last") if q.get("last") is not None else iv.get("last")
+        live_date = iv.get("date") or latest_iso
+        if live_val is None or float(live_val) <= 0:
+            return pts
+        out = [p for p in pts if p[0] != live_date]
+        out.append((str(live_date), float(live_val)))
+        out.sort(key=lambda x: x[0])
+        return out
+
+    u2_pts = _overlay_live(u2_pts, "US2Y")
+    d2_pts = _overlay_live(d2_pts, "DE2Y-DE")
 
     def _ffill_map(pts: list[tuple[str, float]], dates: list[str]) -> dict[str, float]:
         out_m: dict[str, float] = {}
@@ -3289,7 +3312,10 @@ def build_rates_trio_payload(
         return out_m
 
     start_iso = max(sr3_pts[0][0], zq_pts[0][0], u2_pts[0][0], d2_pts[0][0])
-    all_dates = sorted({d for d, _ in zq_pts if d >= start_iso})[-95:]
+    date_union = {d for d, _ in zq_pts if d >= start_iso}
+    if u2_pts[-1][0] >= start_iso:
+        date_union.add(u2_pts[-1][0])
+    all_dates = sorted(date_union)[-95:]
     if len(all_dates) < 10:
         return None
 
@@ -3499,6 +3525,50 @@ def build_rates_trio_payload(
             headline = f"Synchron / Seitwärts · {sp_driver_short}"
             detail = f"Alle 3 Zinskurven bewegen sich im Gleichschritt seitwärts — aktuell kein starker Zins-Impuls. {decomp_note}"
 
+    # Build intraday 5M swing & sentiment reversal indicator (e.g. post-CPI spike & fade)
+    u2_iv = ci.get("US2Y") or None
+    d2_iv = ci.get("DE2Y-DE") or None
+    u10_iv = ci.get("US10Y") or None
+    intraday_payload: dict[str, Any] | None = None
+    if u2_iv or d2_iv:
+        rev_tag = "Intraday Stabil"
+        rev_cls = "neutral"
+        rev_txt = ""
+        if u2_iv:
+            rng = float(u2_iv.get("rangeBps") or 0)
+            f_hi = float(u2_iv.get("fromHighBps") or 0)
+            f_lo = float(u2_iv.get("fromLowBps") or 0)
+            pos = int(u2_iv.get("posPct") or 50)
+            if rng >= 5.0 and f_hi <= -4.0 and pos <= 38:
+                rev_tag = "Intraday-Umschwung · Dovish (EUR ↑)"
+                rev_cls = "strong"
+                rev_txt = (
+                    f"US02Y lief nach Spike auf {u2_iv['high']:.3f}% um {f_hi:.1f} bp zurück auf {u2_iv['last']:.3f}% "
+                    f"(Tages-Range {rng:.1f} bp) → Intraday-Stimmung kippt dovisher (EUR/USD ↑)."
+                )
+            elif rng >= 5.0 and f_lo >= 4.0 and pos >= 62:
+                rev_tag = "Intraday-Umschwung · Hawkish (EUR ↓)"
+                rev_cls = "weak"
+                rev_txt = (
+                    f"US02Y zog vom Tagestief {u2_iv['low']:.3f}% um +{f_lo:.1f} bp hoch auf {u2_iv['last']:.3f}% "
+                    f"(Tages-Range {rng:.1f} bp) → Intraday-Stimmung kippt hawkisher (EUR/USD ↓)."
+                )
+            else:
+                rev_txt = (
+                    f"US02Y Intraday-Spanne {u2_iv['low']:.3f}%–{u2_iv['high']:.3f}% ({rng:.1f} bp Swing, "
+                    f"aktuell {u2_iv['last']:.3f}% · {pos}% der Range)."
+                )
+        intraday_payload = {
+            "source": "CNBC Live 5M Intraday",
+            "updatedAt": (u2_iv or d2_iv or {}).get("time") or datetime.now().strftime("%H:%M"),
+            "us2y": u2_iv,
+            "de2y": d2_iv,
+            "us10y": u10_iv,
+            "reversalTag": rev_tag,
+            "reversalCls": rev_cls,
+            "reversalText": rev_txt,
+        }
+
     return {
         "updated": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
         "sr3Label": trio_raw["sr3Label"],
@@ -3515,6 +3585,7 @@ def build_rates_trio_payload(
         "corrSofrZq20d": corr_sofr_zq,
         "corrZqSpread20d": corr_zq_sp,
         "spreadDecomp": spread_decomp,
+        "intraday": intraday_payload,
         "stats": {
             "sofr3m": st_sofr,
             "spread2y": st_sp,
@@ -3844,14 +3915,59 @@ def fetch_fx_desk_bundle() -> dict[str, Any]:
     }
     cnbc_hist_syms = ("US2Y", "US10Y", "DE2Y-DE", "DE10Y-DE", "IT10Y-IT", "FR10Y-FR")
 
+    def _fetch_cnbc_intraday_5m(sym: str) -> dict[str, Any] | None:
+        s5 = (now_utc - timedelta(days=2)).strftime("%Y%m%d000000")
+        e5 = (now_utc + timedelta(days=1)).strftime("%Y%m%d235959")
+        url = f"https://ts-api.cnbc.com/harmony/app/bars/{urllib.parse.quote(sym, safe='')}/5M/{s5}/{e5}/adjusted/EST5EDT.json"
+        try:
+            raw = json.loads(http_get_text(url, timeout=8))
+            bars = (raw.get("barData") or {}).get("priceBars") or []
+            if not bars:
+                return None
+            last_day = str(bars[-1].get("tradeTime") or "")[:8]
+            day_bars = [b for b in bars if str(b.get("tradeTime") or "").startswith(last_day)]
+            if not day_bars:
+                return None
+            highs = [float(b["high"]) for b in day_bars if b.get("high") not in (None, "")]
+            lows = [float(b["low"]) for b in day_bars if b.get("low") not in (None, "")]
+            if not highs or not lows:
+                return None
+            op = float(day_bars[0].get("open") or day_bars[0].get("close"))
+            cl = float(day_bars[-1].get("close"))
+            hi = max(highs)
+            lo = min(lows)
+            rng_bps = round((hi - lo) * 100.0, 1)
+            from_hi_bps = round((cl - hi) * 100.0, 1)
+            from_lo_bps = round((cl - lo) * 100.0, 1)
+            pos_pct = int(round(((cl - lo) / (hi - lo)) * 100)) if (hi - lo) > 1e-6 else 50
+            t_raw = str(day_bars[-1].get("tradeTime") or "")
+            t_hhmm = f"{t_raw[8:10]}:{t_raw[10:12]}" if len(t_raw) >= 12 else ""
+            d_iso = f"{last_day[0:4]}-{last_day[4:6]}-{last_day[6:8]}" if len(last_day) == 8 else now_utc.strftime("%Y-%m-%d")
+            return {
+                "date": d_iso,
+                "time": t_hhmm,
+                "open": round(op, 4),
+                "high": round(hi, 4),
+                "low": round(lo, 4),
+                "last": round(cl, 4),
+                "rangeBps": rng_bps,
+                "fromHighBps": from_hi_bps,
+                "fromLowBps": from_lo_bps,
+                "posPct": pos_pct,
+                "bars": len(day_bars),
+            }
+        except Exception:
+            return None
+
     out: dict[str, Any] = {
-        "yf": {}, "cnbcQuotes": {}, "cnbcHist": {}, "ustReal": [], "retail": None,
+        "yf": {}, "cnbcQuotes": {}, "cnbcHist": {}, "cnbcIntraday": {}, "ustReal": [], "retail": None,
         "hyOas": [], "ic4wsa": [], "ismSub": {},
     }
-    with ThreadPoolExecutor(max_workers=12) as pool:
+    with ThreadPoolExecutor(max_workers=14) as pool:
         f_yf = {k: pool.submit(_fetch_yf_pair, sym) for k, sym in yf_syms.items()}
         f_cq = pool.submit(_fetch_cnbc_quotes)
         f_ch = {sym: pool.submit(_fetch_cnbc_1d_closes, sym) for sym in cnbc_hist_syms}
+        f_ci = {sym: pool.submit(_fetch_cnbc_intraday_5m, sym) for sym in ("US2Y", "DE2Y-DE", "US10Y")}
         f_real = pool.submit(_fetch_ust_real_yields)
         f_ret = pool.submit(_fetch_fxssi_retail)
         f_ism = pool.submit(_fetch_tv_ism_sub)
@@ -3872,6 +3988,13 @@ def fetch_fx_desk_bundle() -> dict[str, Any]:
                 pts = fut.result() or []
                 if pts:
                     out["cnbcHist"][sym] = pts
+            except Exception:
+                pass
+        for sym, fut in f_ci.items():
+            try:
+                iv = fut.result()
+                if iv:
+                    out["cnbcIntraday"][sym] = iv
             except Exception:
                 pass
         try:
@@ -6457,11 +6580,14 @@ def fetch_all_live() -> dict[str, Any]:
             us_tr_curve,
         )
 
-    # Build 3-Pane Synchronized Rates Trio (SOFR 3M · US02Y-DE02Y · ZQ Fed Funds) + Divergence Check
+    # Build 3-Pane Synchronized Rates Trio (SOFR 3M · US02Y-DE02Y · ZQ Fed Funds) + Divergence Check + Live Intraday
+    _fx_raw_trio = results.get("fx_desk_raw") or {}
     trio_payload = build_rates_trio_payload(
         results.get("rates_trio_raw"),
         (results.get("us_treasury") or {}).get("us2y") or results.get("fred_dgs2") or [],
         results.get("ecb_yc_2y") or [],
+        cnbc_quotes=_fx_raw_trio.get("cnbcQuotes"),
+        cnbc_intraday=_fx_raw_trio.get("cnbcIntraday"),
     )
     if trio_payload:
         data["ratesTrio"] = trio_payload

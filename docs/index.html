@@ -5941,6 +5941,72 @@ html {
   }
 }
 
+/* Live Intraday 5M Yield Range & Reversal Detector (Zins-Trio) */
+.rt-intraday-box {
+  margin-top: 7px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 10.6px;
+}
+
+.rt-iv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.rt-iv-track {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.35), rgba(148, 163, 184, 0.25), rgba(239, 68, 68, 0.38));
+}
+
+.rt-iv-dot {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #38bdf8;
+  border: 1.5px solid #0b1120;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
+}
+
+.rt-iv-rev {
+  padding: 4px 7px;
+  border-radius: 6px;
+  font-size: 10.4px;
+  line-height: 1.35;
+}
+
+.rt-iv-rev.strong {
+  background: rgba(34, 197, 94, 0.13);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #86efac;
+}
+
+.rt-iv-rev.weak {
+  background: rgba(239, 68, 68, 0.13);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+}
+
+.rt-iv-rev.neutral {
+  background: rgba(148, 163, 184, 0.09);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: var(--text-muted);
+}
+
+
 
 
 </style>
@@ -6415,6 +6481,8 @@ html {
         </div>
         <div class="filter-group" id="rt-win-controls">
           <span id="rt-status-pill" class="status-pill neutral"><span class="status-dot"></span>Lade Zins-Trio…</span>
+          <span id="rt-intraday-badge" class="stance-chip mono" title="Live Intraday-Zinsfeed (CNBC 5M · aktualisiert alle 60s)">Intraday: —</span>
+          <button type="button" class="btn btn-xs" id="btn-rt-live-refresh" title="US02Y, DE02Y & US10Y Intraday-Kurse & Tages-Range jetzt sofort aktualisieren">Live-Zinsen &#8635;</button>
           <button type="button" class="btn btn-xs rt-win-btn" data-rtwin="20">20T</button>
           <button type="button" class="btn btn-xs btn-active rt-win-btn" data-rtwin="60">60T</button>
           <button type="button" class="btn btn-xs rt-win-btn" data-rtwin="90">90T</button>
@@ -13562,6 +13630,18 @@ function renderRatesTrio() {
     return "Futures stabil → Fed-Zinspfad unverändert";
   };
 
+  const iv = rt.intraday || null;
+  const ivBadge = document.getElementById("rt-intraday-badge");
+  if (ivBadge) {
+    if (iv && iv.updatedAt) {
+      ivBadge.textContent = `● Intraday Live · ${iv.updatedAt}`;
+      ivBadge.style.borderColor = "rgba(34,197,94,0.45)";
+      ivBadge.style.color = "#86efac";
+    } else {
+      ivBadge.textContent = "Intraday: lädt…";
+    }
+  }
+
   const decompCardHtml = decomp ? `
     <div class="rt-decomp-box mono">
       <div class="rt-decomp-row">
@@ -13572,6 +13652,19 @@ function renderRatesTrio() {
         <div class="rt-decomp-us" style="width:${Number(decomp.usSharePct || 50)}%;"></div>
         <div class="rt-decomp-de" style="width:${Number(decomp.deSharePct || 50)}%;"></div>
       </div>
+    </div>
+  ` : "";
+
+  const intradayBoxHtml = (iv && iv.us2y) ? `
+    <div class="rt-intraday-box mono">
+      <div class="rt-iv-head">
+        <span>US02Y Intraday (5M): <strong style="color:#4ade80;">${Number(iv.us2y.low).toFixed(3)}%</strong> – <strong style="color:#f87171;">${Number(iv.us2y.high).toFixed(3)}%</strong></span>
+        <span>Range <strong>${Number(iv.us2y.rangeBps).toFixed(1)} bp</strong> · v. Hoch <strong>${Number(iv.us2y.fromHighBps).toFixed(1)} bp</strong></span>
+      </div>
+      <div class="rt-iv-track" title="Aktuelle US02Y Position im heutigen Intraday-Range (${iv.us2y.posPct}%)">
+        <div class="rt-iv-dot" style="left:${Math.max(4, Math.min(96, Number(iv.us2y.posPct || 50)))}%;"></div>
+      </div>
+      ${iv.reversalText ? `<div class="rt-iv-rev ${escHtml(iv.reversalCls || "neutral")}">${iv.reversalCls === "strong" || iv.reversalCls === "weak" ? "⚡ " : ""}${escHtml(iv.reversalText)}</div>` : ""}
     </div>
   ` : "";
 
@@ -13596,7 +13689,7 @@ function renderRatesTrio() {
       valStr: typeof stSp.now === "number" ? `${stSp.now.toFixed(3)}%` : "—",
       impliedStr: decomp ? `US ${Number(decomp.us2yNow).toFixed(2)}% − DE ${Number(decomp.de2yNow).toFixed(2)}%` : "Invers zu Futures-Preisen",
       rangeStr: typeof stSp.low20 === "number" ? `20T: ${stSp.low20.toFixed(3)}% – ${stSp.high20.toFixed(3)}% (${stSp.pos20Pct}%)` : "",
-      extraHtml: decompCardHtml
+      extraHtml: decompCardHtml + intradayBoxHtml
     },
     {
       title: rt.zqLabel || "ZQ",
@@ -13889,6 +13982,243 @@ function renderRatesTrio() {
       if (dotZq) dotZq.style.display = "none";
     });
   }
+}
+
+// ============================================================================
+// LIVE INTRADAY YIELDS ENGINE (CNBC Quotes + 5M Bars · every 60s in Browser)
+// ============================================================================
+let _liveYieldsTimer = null;
+let _liveYieldsBound = false;
+let _liveYieldsBusy = false;
+
+async function refreshLiveIntradayYields(isManual = false) {
+  if (_liveYieldsBusy || !state) return;
+  _liveYieldsBusy = true;
+  const btn = document.getElementById("btn-rt-live-refresh");
+  const badge = document.getElementById("rt-intraday-badge");
+  if (isManual && btn) {
+    btn.disabled = true;
+    btn.textContent = "Lädt…";
+  }
+
+  try {
+    const now = new Date();
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const fmtCnbc = (d, end) => `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}${end ? "235959" : "000000"}`;
+    const dStart = new Date(now.getTime() - 2 * 86400000);
+    const dEnd = new Date(now.getTime() + 1 * 86400000);
+    const sStr = fmtCnbc(dStart, false);
+    const eStr = fmtCnbc(dEnd, true);
+
+    const [qRes, u2Res, d2Res, u10Res] = await Promise.all([
+      fetch("https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=US2Y|US10Y|DE2Y-DE|DE10Y-DE&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json").then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(`https://ts-api.cnbc.com/harmony/app/bars/US2Y/5M/${sStr}/${eStr}/adjusted/EST5EDT.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(`https://ts-api.cnbc.com/harmony/app/bars/DE2Y-DE/5M/${sStr}/${eStr}/adjusted/EST5EDT.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(`https://ts-api.cnbc.com/harmony/app/bars/US10Y/5M/${sStr}/${eStr}/adjusted/EST5EDT.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+    ]);
+
+    const parseNum = (v) => {
+      const n = parseFloat(String(v ?? "").replace("%", "").replace("+", "").trim());
+      return Number.isFinite(n) ? n : null;
+    };
+
+    const qList = (qRes && qRes.FormattedQuoteResult && Array.isArray(qRes.FormattedQuoteResult.FormattedQuote))
+      ? qRes.FormattedQuoteResult.FormattedQuote : [];
+    const quotes = {};
+    qList.forEach((q) => {
+      const last = parseNum(q.last);
+      const prev = parseNum(q.previous_day_closing);
+      if (q.symbol && last !== null && last > 0) {
+        quotes[q.symbol] = { last, prev: (prev !== null && prev > 0) ? prev : last };
+      }
+    });
+
+    const parse5m = (raw) => {
+      const bars = raw?.barData?.priceBars || [];
+      if (!bars.length) return null;
+      const lastDay = String(bars[bars.length - 1].tradeTime || "").slice(0, 8);
+      const dayBars = bars.filter((b) => String(b.tradeTime || "").startsWith(lastDay));
+      if (!dayBars.length) return null;
+      let hi = -Infinity, lo = Infinity;
+      dayBars.forEach((b) => {
+        const h = parseNum(b.high), l = parseNum(b.low);
+        if (h !== null && h > hi) hi = h;
+        if (l !== null && l < lo) lo = l;
+      });
+      if (!Number.isFinite(hi) || !Number.isFinite(lo)) return null;
+      const op = parseNum(dayBars[0].open) ?? parseNum(dayBars[0].close) ?? lo;
+      const cl = parseNum(dayBars[dayBars.length - 1].close) ?? hi;
+      const rangeBps = Number(((hi - lo) * 100).toFixed(1));
+      const fromHighBps = Number(((cl - hi) * 100).toFixed(1));
+      const fromLowBps = Number(((cl - lo) * 100).toFixed(1));
+      const posPct = (hi - lo) > 1e-6 ? Math.round(((cl - lo) / (hi - lo)) * 100) : 50;
+      const tt = String(dayBars[dayBars.length - 1].tradeTime || "");
+      const time = tt.length >= 12 ? `${tt.slice(8, 10)}:${tt.slice(10, 12)}` : "";
+      const date = lastDay.length === 8 ? `${lastDay.slice(0, 4)}-${lastDay.slice(4, 6)}-${lastDay.slice(6, 8)}` : "";
+      return { date, time, open: op, high: hi, low: lo, last: cl, rangeBps, fromHighBps, fromLowBps, posPct, bars: dayBars.length };
+    };
+
+    const u2Iv = parse5m(u2Res);
+    const d2Iv = parse5m(d2Res);
+    const u10Iv = parse5m(u10Res);
+
+    const us2Now = quotes["US2Y"]?.last ?? u2Iv?.last ?? null;
+    const de2Now = quotes["DE2Y-DE"]?.last ?? d2Iv?.last ?? null;
+    const us10Now = quotes["US10Y"]?.last ?? u10Iv?.last ?? null;
+    const de10Now = quotes["DE10Y-DE"]?.last ?? null;
+
+    if (us2Now === null && de2Now === null) return;
+
+    const hhmmss = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+    // 1) Update state.ratesTrio live (last point + 1T/5T/20T stats + 5T decomp + intraday range/reversal)
+    const rt = state.ratesTrio;
+    if (rt && Array.isArray(rt.series) && rt.series.length >= 5) {
+      const lastRow = rt.series[rt.series.length - 1];
+      if (us2Now !== null) lastRow.us2y = Number(us2Now.toFixed(3));
+      if (de2Now !== null) lastRow.de2y = Number(de2Now.toFixed(3));
+      if (typeof lastRow.us2y === "number" && typeof lastRow.de2y === "number") {
+        lastRow.spread2y = Number((lastRow.us2y - lastRow.de2y).toFixed(3));
+      }
+
+      const recomputeStat = (key, invert) => {
+        const vals = rt.series.map((r) => Number(r[key]));
+        const cur = vals[vals.length - 1];
+        const prev1 = vals.length >= 2 ? vals[vals.length - 2] : cur;
+        const prev5 = vals[Math.max(0, vals.length - 6)];
+        const prev20 = vals[Math.max(0, vals.length - 21)];
+        const d1 = Number(((cur - prev1) * 100).toFixed(1));
+        const d5 = Number(((cur - prev5) * 100).toFixed(1));
+        const d20 = Number(((cur - prev20) * 100).toFixed(1));
+        const eff5 = invert ? -d5 : d5;
+        const w20 = vals.slice(-20);
+        const hi20 = Math.max(...w20), lo20 = Math.min(...w20);
+        const pos20 = (hi20 - lo20) > 1e-6 ? Math.round(((cur - lo20) / (hi20 - lo20)) * 100) : 50;
+        return {
+          ...(rt.stats?.[key] || {}),
+          now: cur,
+          d1Bps: d1,
+          d5Bps: d5,
+          d20Bps: d20,
+          eurUsdSig5d: eff5 > 2.0 ? "BULL" : (eff5 < -2.0 ? "BEAR" : "NEUT"),
+          high20: Number(hi20.toFixed(4)),
+          low20: Number(lo20.toFixed(4)),
+          pos20Pct: pos20,
+        };
+      };
+
+      if (rt.stats) {
+        rt.stats.spread2y = recomputeStat("spread2y", true);
+        rt.stats.us2y = recomputeStat("us2y", true);
+        rt.stats.de2y = recomputeStat("de2y", false);
+      }
+      if (rt.spreadDecomp && rt.stats?.us2y && rt.stats?.de2y) {
+        rt.spreadDecomp.us2yNow = rt.stats.us2y.now;
+        rt.spreadDecomp.de2yNow = rt.stats.de2y.now;
+        rt.spreadDecomp.us2yD5Bps = rt.stats.us2y.d5Bps;
+        rt.spreadDecomp.de2yD5Bps = rt.stats.de2y.d5Bps;
+      }
+
+      // Build live intraday reversal readout
+      if (u2Iv) {
+        if (us2Now !== null) {
+          u2Iv.last = us2Now;
+          if (us2Now > u2Iv.high) u2Iv.high = us2Now;
+          if (us2Now < u2Iv.low) u2Iv.low = us2Now;
+          u2Iv.rangeBps = Number(((u2Iv.high - u2Iv.low) * 100).toFixed(1));
+          u2Iv.fromHighBps = Number(((u2Iv.last - u2Iv.high) * 100).toFixed(1));
+          u2Iv.fromLowBps = Number(((u2Iv.last - u2Iv.low) * 100).toFixed(1));
+          u2Iv.posPct = (u2Iv.high - u2Iv.low) > 1e-6 ? Math.round(((u2Iv.last - u2Iv.low) / (u2Iv.high - u2Iv.low)) * 100) : 50;
+        }
+        let revTag = "Intraday Stabil", revCls = "neutral", revTxt = "";
+        if (u2Iv.rangeBps >= 5.0 && u2Iv.fromHighBps <= -4.0 && u2Iv.posPct <= 38) {
+          revTag = "Intraday-Umschwung · Dovish (EUR ↑)";
+          revCls = "strong";
+          revTxt = `US02Y lief nach Spike auf ${u2Iv.high.toFixed(3)}% um ${u2Iv.fromHighBps.toFixed(1)} bp zurück auf ${u2Iv.last.toFixed(3)}% (Range ${u2Iv.rangeBps.toFixed(1)} bp) → dovisheres Intraday-Momentum (EUR/USD ↑).`;
+        } else if (u2Iv.rangeBps >= 5.0 && u2Iv.fromLowBps >= 4.0 && u2Iv.posPct >= 62) {
+          revTag = "Intraday-Umschwung · Hawkish (EUR ↓)";
+          revCls = "weak";
+          revTxt = `US02Y zog vom Tagestief ${u2Iv.low.toFixed(3)}% um +${u2Iv.fromLowBps.toFixed(1)} bp hoch auf ${u2Iv.last.toFixed(3)}% (Range ${u2Iv.rangeBps.toFixed(1)} bp) → hawkisheres Intraday-Momentum (EUR/USD ↓).`;
+        } else {
+          revTxt = `US02Y Intraday-Spanne ${u2Iv.low.toFixed(3)}%–${u2Iv.high.toFixed(3)}% (${u2Iv.rangeBps.toFixed(1)} bp Swing · ${u2Iv.posPct}% der Range).`;
+        }
+        rt.intraday = {
+          source: "CNBC Live 5M Intraday",
+          updatedAt: hhmmss,
+          us2y: u2Iv,
+          de2y: d2Iv,
+          us10y: u10Iv,
+          reversalTag: revTag,
+          reversalCls: revCls,
+          reversalText: revTxt,
+        };
+      }
+      renderRatesTrio();
+    }
+
+    // 2) Update FX-Desk Card 7 (US10Y - US02Y) & Card 8 (Macro Cycle) live
+    const u210 = state.fxDesk?.realCurve?.us2s10s;
+    if (u210 && us10Now !== null && us2Now !== null) {
+      const spBps = Number(((us10Now - us2Now) * 100).toFixed(1));
+      u210.legA = Number(us10Now.toFixed(3));
+      u210.legB = Number(us2Now.toFixed(3));
+      u210.bps = spBps;
+      if (quotes["US10Y"] && quotes["US2Y"]) {
+        const prevSp = (quotes["US10Y"].prev - quotes["US2Y"].prev) * 100;
+        u210.d1Bps = Number((spBps - prevSp).toFixed(1));
+      }
+      if (state.fxDesk?.macroCycle?.signals) {
+        state.fxDesk.macroCycle.signals.us2y = Number(us2Now.toFixed(2));
+        state.fxDesk.macroCycle.signals.us10y = Number(us10Now.toFixed(2));
+        state.fxDesk.macroCycle.signals.s2s10sBps = spBps;
+      }
+      renderFxDesk();
+    }
+
+    // 3) Update Market Pulse Yields summary live
+    const yl = state.marketContext?.yields;
+    if (yl) {
+      if (us2Now !== null) yl.us2y = Number(us2Now.toFixed(2));
+      if (de2Now !== null) yl.de2y = Number(de2Now.toFixed(2));
+      if (us10Now !== null) yl.us10y = Number(us10Now.toFixed(2));
+      if (de10Now !== null) yl.de10y = Number(de10Now.toFixed(2));
+      if (typeof yl.us2y === "number" && typeof yl.de2y === "number") {
+        yl.spread2y = Number((yl.us2y - yl.de2y).toFixed(2));
+      }
+      if (typeof renderMarketPulse === "function") renderMarketPulse();
+    }
+
+    if (badge) {
+      badge.textContent = `● Intraday Live · ${hhmmss}`;
+      badge.style.borderColor = "rgba(34,197,94,0.45)";
+      badge.style.color = "#86efac";
+    }
+  } catch (err) {
+    console.warn("[LiveIntradayYields]", err);
+  } finally {
+    _liveYieldsBusy = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = "Live-Zinsen &#8635;";
+    }
+  }
+}
+
+function initLiveIntradayYields() {
+  if (_liveYieldsBound) return;
+  _liveYieldsBound = true;
+  const btn = document.getElementById("btn-rt-live-refresh");
+  if (btn) {
+    btn.addEventListener("click", () => refreshLiveIntradayYields(true));
+  }
+  // Initial live intraday pull right after dashboard load + every 60s during the day
+  setTimeout(() => refreshLiveIntradayYields(false), 1200);
+  if (_liveYieldsTimer) clearInterval(_liveYieldsTimer);
+  _liveYieldsTimer = setInterval(() => {
+    if (!document.hidden && !scenarioMode) {
+      refreshLiveIntradayYields(false);
+    }
+  }, 60000);
 }
 
 // ============================================================================
@@ -17723,6 +18053,7 @@ function renderAll() {
   safeRun("initDeskStickyNav", initDeskStickyNav);
   safeRun("updateDeskStickyBar", updateDeskStickyBar);
   safeRun("initDeskAlerts", initDeskAlerts);
+  safeRun("initLiveIntradayYields", initLiveIntradayYields);
 }
 
 // ============================================================================
