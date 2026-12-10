@@ -8530,8 +8530,22 @@ function _loadDeskAlerts() {
   } catch (_) { return []; }
 }
 
+function _syncAlertsToDesktopBackend() {
+  if (!window.__EURUSD_DESKTOP_APP__) return;
+  try {
+    const rawAlerts = JSON.parse(localStorage.getItem(DESK_ALERTS_KEY) || "[]");
+    const rawCfg = JSON.parse(localStorage.getItem(DESK_ALERT_CFG_KEY) || "{}");
+    fetch("/api/alert-prefs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ alerts: Array.isArray(rawAlerts) ? rawAlerts : [], cfg: rawCfg || {} })
+    }).catch(() => {});
+  } catch (_) {}
+}
+
 function _saveDeskAlerts(arr) {
   try { localStorage.setItem(DESK_ALERTS_KEY, JSON.stringify(arr)); } catch (_) {}
+  _syncAlertsToDesktopBackend();
 }
 
 function _loadDeskAlertCfg() {
@@ -8560,6 +8574,7 @@ function _loadDeskAlertCfg() {
 
 function _saveDeskAlertCfg(cfg) {
   try { localStorage.setItem(DESK_ALERT_CFG_KEY, JSON.stringify(cfg)); } catch (_) {}
+  _syncAlertsToDesktopBackend();
 }
 
 function _calEvKey(ev) {
@@ -9493,6 +9508,7 @@ function initDeskAlerts() {
   renderDeskAlertList();
   renderDeskEventSelector();
   seedRecentNewsTape();
+  _syncAlertsToDesktopBackend();
   checkDeskAlerts(null, true);
   // Immediately fetch real-time Kraken live spot on boot so spot-rate & distance pips are live
   pollLiveSpotForAlerts(true);
@@ -9528,6 +9544,7 @@ function initDeskAlerts() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       pollLiveSpotForAlerts(true);
+      pollPendingEventResults();
     }
   });
 }

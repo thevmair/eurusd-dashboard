@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import os
+import re
 import socket
 import sys
 import threading
@@ -24,7 +25,7 @@ import urllib.parse
 import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -32,7 +33,7 @@ from typing import Any
 
 APP_NAME = "EUR/USD Pro Trading-Cockpit"
 APP_ID = "EURUSD.TradingCockpit.Desktop"
-APP_VERSION = "2026.12.10-r4"
+APP_VERSION = "2026.12.10-r5"
 DEFAULT_PORT = 18765
 
 
@@ -484,8 +485,21 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             body = str(payload.get("body") or "")
             direction = str(payload.get("dir") or "neut")
             sticky = bool(payload.get("sticky", True))
+            tag = str(payload.get("tag") or "")
+            if tag and not tag.startswith("test_"):
+                with _alert_prefs_lock:
+                    if tag in _notified_tags:
+                        self._send_json({"ok": True, "deduped": True})
+                        return
+                    _notified_tags.add(tag)
             ok = send_windows_notification(title, body, direction=direction, sticky=sticky)
             self._send_json({"ok": ok})
+            return
+
+        if path == "/api/alert-prefs":
+            payload = self._read_json_body()
+            _save_alert_prefs(payload)
+            self._send_json({"ok": True})
             return
 
         if path == "/api/refresh":
@@ -551,6 +565,273 @@ def _pick_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return int(s.getsockname()[1])
+
+
+ALERT_PREFS_PATH = USER_DATA_DIR / "alert_prefs.json"
+_alert_prefs_lock = threading.RLock()
+_notified_tags: set[str] = set()
+_alert_prefs_mem: dict[str, Any] = {}
+
+
+def _load_alert_prefs() -> dict[str, Any]:
+    with _alert_prefs_lock:
+        if not _alert_prefs_mem and ALERT_PREFS_PATH.exists():
+            try:
+                obj = json.loads(ALERT_PREFS_PATH.read_text(encoding="utf-8"))
+                if isinstance(obj, dict):
+                    _alert_prefs_mem.update(obj)
+            except Exception:
+                pass
+        cfg = _alert_prefs_mem.get("cfg") if isinstance(_alert_prefs_mem.get("cfg"), dict) else {}
+        alerts = _alert_prefs_mem.get("alerts") if isinstance(_alert_prefs_mem.get("alerts"), list) else []
+        return {
+            "cfg": {
+                "event15": cfg.get("event15", True) is not False,
+                "results": cfg.get("results", True) is not False,
+                "sticky": cfg.get("sticky", True) is not False,
+                "selectedEvents": cfg.get("selectedEvents") if isinstance(cfg.get("selectedEvents"), dict) else None,
+            },
+            "alerts": alerts,
+        }
+
+
+def _save_alert_prefs(payload: dict[str, Any]) -> None:
+    with _alert_prefs_lock:
+        if isinstance(payload.get("cfg"), dict):
+            _alert_prefs_mem["cfg"] = payload["cfg"]
+        if isinstance(payload.get("alerts"), list):
+            _alert_prefs_mem["alerts"] = payload["alerts"]
+        try:
+            ALERT_PREFS_PATH.write_text(json.dumps(_alert_prefs_mem, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+
+def _cal_ev_key_py(ev: dict[str, Any]) -> str:
+    return f"{str(ev.get('sortKey') or '')[:16]}_{str(ev.get('ccy') or '').upper()}_{str(ev.get('title') or '')}"
+
+
+def _is_ev_watched_py(ev: dict[str, Any], cfg: dict[str, Any]) -> bool:
+    sel = cfg.get("selectedEvents")
+    k = _cal_ev_key_py(ev)
+    if isinstance(sel, dict) and k in sel:
+        return bool(sel[k])
+    return ev.get("impact") == "High"
+
+
+def _parse_macro_num_py(raw: Any) -> float | None:
+    s = str(raw or "").strip()
+    if not s or s in ("—", "-", "Offen", "Vergangen"):
+        return None
+    m = re.search(r"[-+]?\d+(?:[.,]\d+)?", s)
+    if not m:
+        return None
+    try:
+        v = float(m.group(0).replace(",", "."))
+    except ValueError:
+        return None
+    low = s.lower()
+    if low.endswith("k"):
+        v *= 1e3
+    elif low.endswith("m"):
+        v *= 1e6
+    elif low.endswith("b"):
+        v *= 1e9
+    return v
+
+
+def _build_news_notif_py(ev: dict[str, Any]) -> tuple[str, str, str]:
+    ccy = str(ev.get("ccy") or "").upper()
+    title_raw = str(ev.get("title") or "News").strip()
+    title_up = (title_raw if (not ccy or title_raw.upper().startswith(ccy + " ")) else f"{ccy} {title_raw}").upper()
+    t_str = f"{ev.get('time') or ''}:00 MEZ" if re.match(r"^\d{1,2}:\d{2}$", str(ev.get("time") or "")) else f"{ev.get('time') or ''} MEZ"
+    prev_s = str(ev.get("previous") or "—").strip() or "—"
+    cons_s = str(ev.get("forecast") or "—").strip() or "—"
+    act_s = str(ev.get("actual") or "").strip()
+    se = ev.get("speechEval") if isinstance(ev.get("speechEval"), dict) else None
+
+    direction = "neut"
+    why = "IM RAHMEN"
+    if act_s and act_s not in ("Offen", "Vergangen", "—"):
+        act_v = _parse_macro_num_py(act_s)
+        fc_v = _parse_macro_num_py(cons_s)
+        pr_v = _parse_macro_num_py(prev_s)
+        ref = fc_v if fc_v is not None else pr_v
+        if act_v is not None and ref is not None:
+            diff = act_v - ref
+            tol = max(0.0001, abs(ref) * 0.015)
+            if abs(diff) > tol:
+                is_inv = bool(re.search(r"unemployment|jobless|claims|arbeitslos|layoff|cuts", title_raw.lower()))
+                ccy_bull = (diff < 0) if is_inv else (diff > 0)
+                eur_bull = ccy_bull if ccy == "EUR" else (not ccy_bull if ccy == "USD" else None)
+                if eur_bull is True:
+                    direction = "bull"
+                    why = "EUR GESTÄRKT" if ccy == "EUR" else "USD GESCHWÄCHT"
+                elif eur_bull is False:
+                    direction = "bear"
+                    why = "USD GESTÄRKT" if ccy == "USD" else "EUR GESCHWÄCHT"
+        imp_tag = "EUR/USD ↑ BULLISH" if direction == "bull" else ("EUR/USD ↓ BEARISH" if direction == "bear" else "EUR/USD → NEUTRAL")
+        notif_title = f"{imp_tag} | {title_up}"
+        notif_body = f"{t_str} | PREVIOUS: {prev_s} | CONSENSUS: {cons_s} | ACTUAL: {act_s}\nEINFLUSS: {imp_tag} ({why})"
+        return notif_title, notif_body, direction
+
+    if se:
+        direction = "bull" if se.get("dir") == "BULL" else ("bear" if se.get("dir") == "BEAR" else "neut")
+        imp_tag = "EUR/USD ↑ BULLISH" if direction == "bull" else ("EUR/USD ↓ BEARISH" if direction == "bear" else "EUR/USD → NEUTRAL")
+        notif_title = f"{imp_tag} | {title_up}"
+        notif_body = f"{t_str} | {se.get('tone') or ''}\n{str(se.get('summary') or '')[:180]}"
+        return notif_title, notif_body, direction
+
+    return f"EUR/USD NEWS | {title_up}", f"{t_str} | Veröffentlicht", "neut"
+
+
+def start_background_alert_monitor() -> None:
+    """
+    Native Python 10s background monitor for News Results, 15m Warnings & Price Alerts.
+    Runs completely outside WebView2 so Edge minimizing / tray hiding can NEVER delay popups!
+    """
+    def _loop() -> None:
+        time.sleep(4.0)
+        # Baseline historical releases (> 45 min old) on startup so we never spam past events
+        boot_snap = get_data_snapshot()
+        now_utc = datetime.now(timezone.utc)
+        for ev in boot_snap.get("calendar") or []:
+            sk = ev.get("sortKey") or ""
+            try:
+                dt_ev = datetime.fromisoformat(str(sk).replace("Z", "+00:00")).astimezone(timezone.utc)
+            except Exception:
+                continue
+            age_min = (now_utc - dt_ev).total_seconds() / 60.0
+            act_s = str(ev.get("actual") or "").strip()
+            has_act = bool(act_s and act_s not in ("Offen", "Vergangen", "—"))
+            has_se = isinstance(ev.get("speechEval"), dict)
+            if age_min > 45.0 and (has_act or has_se):
+                with _alert_prefs_lock:
+                    _notified_tags.add(f"res_{_cal_ev_key_py(ev)}")
+
+        tick = 0
+        while not _app_quitting:
+            tick += 1
+            try:
+                prefs = _load_alert_prefs()
+                cfg = prefs["cfg"]
+                snap = get_data_snapshot()
+                cal = snap.get("calendar") or []
+                now_utc = datetime.now(timezone.utc)
+
+                # 1. Check if any watched High/Medium event is right around release (-1..+35 min) without Actual
+                need_live_cal = False
+                if cfg["results"]:
+                    for ev in cal:
+                        if ev.get("impact") not in ("High", "Medium") or not _is_ev_watched_py(ev, cfg):
+                            continue
+                        sk = ev.get("sortKey") or ""
+                        try:
+                            dt_ev = datetime.fromisoformat(str(sk).replace("Z", "+00:00")).astimezone(timezone.utc)
+                        except Exception:
+                            continue
+                        age_min = (now_utc - dt_ev).total_seconds() / 60.0
+                        act_s = str(ev.get("actual") or "").strip()
+                        has_act = bool(act_s and act_s not in ("Offen", "Vergangen", "—"))
+                        has_se = isinstance(ev.get("speechEval"), dict)
+                        if -1.0 <= age_min <= 35.0 and not has_act and not has_se:
+                            need_live_cal = True
+                            break
+
+                if need_live_cal:
+                    fresh = run_fast_calendar_live()
+                    cal = fresh.get("calendar") or cal
+
+                # 2. Fire 15-min warnings & newly published results natively on Windows
+                for ev in cal:
+                    if ev.get("impact") not in ("High", "Medium") or not _is_ev_watched_py(ev, cfg):
+                        continue
+                    sk = ev.get("sortKey") or ""
+                    try:
+                        dt_ev = datetime.fromisoformat(str(sk).replace("Z", "+00:00")).astimezone(timezone.utc)
+                    except Exception:
+                        continue
+                    diff_min = (dt_ev - now_utc).total_seconds() / 60.0
+                    age_min = -diff_min
+                    ev_key = _cal_ev_key_py(ev)
+
+                    if cfg["event15"] and 0.0 < diff_min <= 15.0:
+                        pre_tag = f"pre_{ev_key}"
+                        with _alert_prefs_lock:
+                            already = pre_tag in _notified_tags
+                            if not already:
+                                _notified_tags.add(pre_tag)
+                        if not already:
+                            fc_s = f" | CONSENSUS: {ev.get('forecast')}" if (ev.get("forecast") or "—") != "—" else ""
+                            pr_s = f" | PREVIOUS: {ev.get('previous')}" if (ev.get("previous") or "—") != "—" else ""
+                            send_windows_notification(
+                                f"IN {max(1, round(diff_min))} MIN.: {ev.get('ccy')} {ev.get('title')}",
+                                f"{ev.get('time') or ''}:00 MEZ{pr_s}{fc_s} — erhöhte EUR/USD-Volatilität erwartet.",
+                                direction="neut",
+                                sticky=cfg["sticky"],
+                            )
+                            time.sleep(0.4)
+
+                    if cfg["results"] and -5.0 <= age_min <= 90.0:
+                        act_s = str(ev.get("actual") or "").strip()
+                        has_act = bool(act_s and act_s not in ("Offen", "Vergangen", "—"))
+                        has_se = isinstance(ev.get("speechEval"), dict)
+                        if has_act or has_se:
+                            res_tag = f"res_{ev_key}"
+                            with _alert_prefs_lock:
+                                already = res_tag in _notified_tags
+                                if not already:
+                                    _notified_tags.add(res_tag)
+                            if not already:
+                                n_title, n_body, n_dir = _build_news_notif_py(ev)
+                                send_windows_notification(n_title, n_body, direction=n_dir, sticky=cfg["sticky"])
+                                time.sleep(0.45)
+
+                # 3. Native live Kraken price alert check every 20s (zero WebView2 throttling!)
+                active_prices = [a for a in prefs["alerts"] if isinstance(a, dict) and a.get("active")]
+                if active_prices and (tick % 2 == 0):
+                    try:
+                        req = urllib.request.Request(
+                            f"https://api.kraken.com/0/public/Ticker?pair=EURUSD&t={int(time.time())}",
+                            headers={"User-Agent": "EURUSD-Desktop/1.0"},
+                        )
+                        with urllib.request.urlopen(req, timeout=6) as r:
+                            j = json.loads(r.read().decode("utf-8", errors="ignore"))
+                        res_d = j.get("result") or {}
+                        pair_o = res_d.get("ZEURZUSD") or res_d.get("EURUSD") or (next(iter(res_d.values())) if res_d else None)
+                        live_p = float(pair_o["c"][0]) if (pair_o and pair_o.get("c")) else 0.0
+                        if 0.5 < live_p < 2.0:
+                            for a in active_prices:
+                                lvl = float(a.get("price") or 0.0)
+                                d_dir = a.get("dir")
+                                hit = (d_dir == "above" and live_p >= lvl) or (d_dir == "below" and live_p <= lvl)
+                                if hit:
+                                    p_tag = f"price_{a.get('id')}"
+                                    with _alert_prefs_lock:
+                                        already = p_tag in _notified_tags
+                                        if not already:
+                                            _notified_tags.add(p_tag)
+                                    if not already:
+                                        a["active"] = False
+                                        w_dir = "gestiegen über" if d_dir == "above" else "gefallen unter"
+                                        note_s = f" · {a.get('note')}" if a.get("note") else ""
+                                        send_windows_notification(
+                                            f"EUR/USD Preis-Alarm ({lvl:.4f})",
+                                            f"Live-Kurs ist {w_dir} {lvl:.4f} (Aktuell: {live_p:.4f}){note_s}",
+                                            direction="bull" if d_dir == "above" else "bear",
+                                            sticky=cfg["sticky"],
+                                        )
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+
+            for _ in range(10):
+                if _app_quitting:
+                    return
+                time.sleep(1.0)
+
+    threading.Thread(target=_loop, daemon=True).start()
 
 
 def start_background_refresher() -> None:
@@ -653,6 +934,7 @@ def main() -> None:
     server = ThreadingHTTPServer(("127.0.0.1", _active_port), DashboardRequestHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     start_background_refresher()
+    start_background_alert_monitor()
     start_tray_icon(server)
 
     url = f"http://127.0.0.1:{_active_port}/?v={APP_VERSION}"
