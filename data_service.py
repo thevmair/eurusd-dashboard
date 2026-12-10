@@ -5067,6 +5067,7 @@ def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
         cat: {"eur": {}, "usd": {}} for cat in ("gdp", "cpi", "pce", "nfp", "ppi", "retail")
     }
     us_unemp_by_period: dict[str, float] = {}
+    us_unemp_rec_by_period: dict[str, dict[str, Any]] = {}
 
     def _put_cmp(cat: str, side: str, pkey: str, plbl: str, rec: dict[str, Any], prio: int) -> None:
         existing = cmp_store[cat][side].get(pkey)
@@ -5136,6 +5137,7 @@ def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
                 _put_cmp("nfp", "usd", pkey, plbl, rec, 2)
             elif tl == "unemployment rate":
                 us_unemp_by_period[pkey] = act
+                us_unemp_rec_by_period[pkey] = dict(rec, periodLabel=plbl)
             elif tl == "ppi mom":
                 _put_cmp("ppi", "usd", pkey, plbl, rec, 2)
             elif tl == "retail sales mom":
@@ -5462,10 +5464,183 @@ def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
 
     reactions.sort(key=lambda r: (r["dateIso"], r["ccy"]), reverse=True)
 
+    # ------------------------------------------------------------------
+    # PART C: Transposed Region Matrices (EURO first, then DXY)
+    # Columns = chronological months (oldest -> newest)
+    # Rows = macro indicators (CPI, Core/PCE, NFP/ALQ, PPI, Retail, GDP)
+    # Far-right column = EUR/USD impact of the LATEST released value only
+    # ------------------------------------------------------------------
+    all_month_keys: set[str] = set()
+    for cat_m in ("cpi", "pce", "nfp", "ppi", "retail"):
+        for side_m in ("eur", "usd"):
+            for k in cmp_store[cat_m][side_m].keys():
+                if re.match(r"^\d{4}-\d{2}$", k):
+                    all_month_keys.add(k)
+    sorted_months = sorted(all_month_keys)[-12:]
+    months_meta: list[dict[str, str]] = []
+    for mk in sorted_months:
+        try:
+            yy, mm = mk.split("-")
+            months_meta.append({"key": mk, "label": f"{_MON_DE[int(mm)]} {yy[2:]}"})
+        except Exception:
+            months_meta.append({"key": mk, "label": mk})
+
+    _Q_TO_MM = {"1": "03", "2": "06", "3": "09", "4": "12"}
+
+    def _eval_single_region_cell(
+        region: str,
+        val: float,
+        fcst: float | None,
+        prev: float | None,
+        fkind: str,
+        lower_is_strong: bool,
+    ) -> tuple[str, str, str, str]:
+        """Returns (surprise, eurUsdDir, eurUsdLabel, reason) for one region's data point."""
+        tol = 5.0 if fkind == "k" else 0.04
+        surprise = "inline"
+        basis = "fcst"
+        delta = 0.0
+        if fcst is not None:
+            delta = val - fcst
+            if delta > tol:
+                surprise = "beat"
+            elif delta < -tol:
+                surprise = "miss"
+        elif prev is not None:
+            basis = "prev"
+            delta = val - prev
+            if delta > tol:
+                surprise = "beat"
+            elif delta < -tol:
+                surprise = "miss"
+
+        # If inline with forecast, check subtle trend vs previous
+        if surprise == "inline" and fcst is not None and prev is not None:
+            d_prev = val - prev
+            if abs(d_prev) > tol * 2.0:
+                basis = "trend"
+                delta = d_prev
+                surprise = "beat" if d_prev > 0 else "miss"
+
+        if surprise == "inline":
+            return "inline", "neutral", "Neutral →", "Im Rahmen der Prognose"
+
+        is_bull_for_region = (surprise == "beat") if not lower_is_strong else (surprise == "miss")
+        if region == "eur":
+            eur_dir = "bull" if is_bull_for_region else "bear"
+        else:  # dxy / usd
+            eur_dir = "bear" if is_bull_for_region else "bull"
+
+        eur_lbl = "EUR/USD ↑" if eur_dir == "bull" else "EUR/USD ↓"
+        d_str = _fmt_val(delta, "k" if fkind == "k" else "pct_signed")
+        if basis == "fcst":
+            cmp_txt = f"über Prog. ({d_str})" if delta > 0 else f"unter Prog. ({d_str})"
+        elif basis == "trend":
+            cmp_txt = f"Inline · Trend {d_str} vs. Vorm."
+        else:
+            cmp_txt = f"{d_str} vs. Vormonat"
+
+        if region == "eur":
+            fx_hint = "EUR stark" if is_bull_for_region else "EUR schwach"
+        else:
+            fx_hint = "DXY stark" if is_bull_for_region else "DXY schwach"
+        return surprise, eur_dir, eur_lbl, f"{fx_hint} · {cmp_txt}"
+
+    def _build_matrix_rows(region: str, specs: list[tuple[str, str, str, dict[str, dict[str, Any]], str, bool, bool]]) -> list[dict[str, Any]]:
+        out_rows: list[dict[str, Any]] = []
+        month_set = set(sorted_months)
+        for rid, rlabel, runit, rec_map, fkind, lower_is_strong, is_quarterly in specs:
+            cells: dict[str, dict[str, Any]] = {}
+            latest_mk = ""
+            latest_cell: dict[str, Any] | None = None
+
+            for pkey, rec in sorted(rec_map.items()):
+                mk = pkey
+                q_tag = ""
+                if is_quarterly:
+                    mq = re.match(r"^(\d{4})-Q([1-4])$", pkey)
+                    if not mq:
+                        continue
+                    mk = f"{mq.group(1)}-{_Q_TO_MM[mq.group(2)]}"
+                    q_tag = f"Q{mq.group(2)}"
+                if mk not in month_set:
+                    continue
+
+                val = rec["val"]
+                fcst = rec.get("fcst")
+                prev = rec.get("prev")
+                dt_iso = str(rec.get("date") or "")[:10]
+                try:
+                    dt_de = datetime.strptime(dt_iso, "%Y-%m-%d").strftime("%d.%m.%Y")
+                except Exception:
+                    dt_de = dt_iso
+
+                sur, ed, elbl, rsn = _eval_single_region_cell(region, val, fcst, prev, fkind, lower_is_strong)
+                fx_rx = _lookup_fx_reaction(dt_iso) if len(dt_iso) == 10 else {"dayPips": None, "rangePips": None}
+                cell = {
+                    "val": val,
+                    "str": _fmt_val(val, fkind),
+                    "fcstStr": _fmt_val(fcst, fkind),
+                    "prevStr": _fmt_val(prev, fkind),
+                    "dateIso": dt_iso,
+                    "dateDe": dt_de,
+                    "period": rec.get("periodLabel") or mk,
+                    "qTag": q_tag,
+                    "surprise": sur,
+                    "eurUsdDir": ed,
+                    "eurUsdLabel": elbl,
+                    "reason": rsn,
+                    "dayPips": fx_rx.get("dayPips"),
+                    "rangePips": fx_rx.get("rangePips"),
+                }
+                cells[mk] = cell
+                if mk >= latest_mk:
+                    latest_mk = mk
+                    latest_cell = cell
+
+            out_rows.append({
+                "id": rid,
+                "label": rlabel,
+                "unit": runit,
+                "isQuarterly": is_quarterly,
+                "latestMonthKey": latest_mk,
+                "latestPeriod": latest_cell["period"] if latest_cell else "—",
+                "latestStr": latest_cell["str"] if latest_cell else "—",
+                "eurUsdDir": latest_cell["eurUsdDir"] if latest_cell else "neutral",
+                "eurUsdLabel": latest_cell["eurUsdLabel"] if latest_cell else "Neutral →",
+                "reason": latest_cell["reason"] if latest_cell else "Keine Daten",
+                "cells": cells,
+            })
+        return out_rows
+
+    eur_matrix_rows = _build_matrix_rows("eur", [
+        ("cpi", "CPI (HVPI YoY)", "%", cmp_store["cpi"]["eur"], "pct", False, False),
+        ("pce", "Core CPI (Kern YoY)", "%", cmp_store["pce"]["eur"], "pct", False, False),
+        ("ppi", "PPI (Erzeuger MoM)", "%", cmp_store["ppi"]["eur"], "pct_signed", False, False),
+        ("retail", "Retail Sales (MoM)", "%", cmp_store["retail"]["eur"], "pct_signed", False, False),
+        ("unemp", "Arbeitslosenquote", "%", cmp_store["nfp"]["eur"], "pct", True, False),
+        ("gdp", "GDP / BIP (QoQ)", "%", cmp_store["gdp"]["eur"], "pct_signed", False, True),
+    ])
+
+    dxy_matrix_rows = _build_matrix_rows("dxy", [
+        ("cpi", "CPI (Inflation YoY)", "%", cmp_store["cpi"]["usd"], "pct", False, False),
+        ("pce", "Core PCE (YoY)", "%", cmp_store["pce"]["usd"], "pct", False, False),
+        ("nfp", "NFP (Stellen K)", "K", cmp_store["nfp"]["usd"], "k", False, False),
+        ("unemp", "Arbeitslosenquote", "%", us_unemp_rec_by_period, "pct", True, False),
+        ("ppi", "PPI (Erzeuger MoM)", "%", cmp_store["ppi"]["usd"], "pct_signed", False, False),
+        ("retail", "Retail Sales (MoM)", "%", cmp_store["retail"]["usd"], "pct_signed", False, False),
+        ("gdp", "GDP / BIP (QoQ ann.)", "%", cmp_store["gdp"]["usd"], "pct_signed", False, True),
+    ])
+
     return {
         "asOf": today_dt.strftime("%d.%m.%Y"),
         "source": "TradingView Economic Calendar (US & EU) · Yahoo EURUSD=X Daily OHLC",
         "comparisonTables": comparison_tables,
+        "regionMatrices": {
+            "months": months_meta,
+            "eur": eur_matrix_rows,
+            "dxy": dxy_matrix_rows,
+        },
         "eventReactions": reactions,
     }
 

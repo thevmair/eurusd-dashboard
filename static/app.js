@@ -882,9 +882,11 @@ function renderHistoryCharts() {
 }
 
 // ============================================================================
-// MACRO COMPARISON TABLES (EUR vs. USD) & 12M HISTORICAL EUR/USD REACTIONS
+// INTERACTIVE TRANSPOSED MACRO MATRICES (EURO & DXY) + 12M EUR/USD REACTIONS
 // ============================================================================
-let macroCmpActiveTab = "all";
+let mxMonthsCount = 6;
+let mxRegionView = "both"; // "both" | "eur" | "dxy"
+let mxSelectedCell = { eur: null, dxy: null }; // { rowId, monthKey }
 let m1yRangeDays = 375;
 let m1yCcyFilter = "ALL";
 let m1yCatFilter = "ALL";
@@ -905,15 +907,51 @@ function bindMacro1YControlsOnce() {
     });
   }
 
-  const cmpTabs = document.getElementById("macro-cmp-tabs");
-  if (cmpTabs) {
-    cmpTabs.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-cmp-tab]");
+  const monthsBar = document.getElementById("mx-months-btns");
+  if (monthsBar) {
+    monthsBar.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-mx-months]");
       if (!btn) return;
-      macroCmpActiveTab = btn.getAttribute("data-cmp-tab") || "all";
-      cmpTabs.querySelectorAll("button[data-cmp-tab]").forEach((b) => {
-        b.classList.toggle("active", b === btn);
-      });
+      mxMonthsCount = Number(btn.getAttribute("data-mx-months")) || 6;
+      monthsBar.querySelectorAll("button[data-mx-months]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderMacroCompareTables();
+    });
+  }
+
+  const regionBar = document.getElementById("mx-region-btns");
+  if (regionBar) {
+    regionBar.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-mx-region]");
+      if (!btn) return;
+      mxRegionView = btn.getAttribute("data-mx-region") || "both";
+      regionBar.querySelectorAll("button[data-mx-region]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderMacroCompareTables();
+    });
+  }
+
+  const wrap = document.getElementById("macro-matrices-wrap");
+  if (wrap) {
+    wrap.addEventListener("click", (e) => {
+      const resetBtn = e.target.closest("button[data-mx-reset]");
+      if (resetBtn) {
+        const reg = resetBtn.getAttribute("data-mx-reset");
+        if (reg && mxSelectedCell[reg] !== undefined) {
+          mxSelectedCell[reg] = null;
+          renderMacroCompareTables();
+        }
+        return;
+      }
+      const td = e.target.closest("td[data-mx-region][data-mx-row][data-mx-month]");
+      if (!td) return;
+      const reg = td.getAttribute("data-mx-region");
+      const rowId = td.getAttribute("data-mx-row");
+      const monthKey = td.getAttribute("data-mx-month");
+      const cur = mxSelectedCell[reg];
+      if (cur && cur.rowId === rowId && cur.monthKey === monthKey) {
+        mxSelectedCell[reg] = null;
+      } else {
+        mxSelectedCell[reg] = { rowId, monthKey };
+      }
       renderMacroCompareTables();
     });
   }
@@ -954,77 +992,165 @@ function bindMacro1YControlsOnce() {
 
 function renderMacroCompareTables() {
   bindMacro1YControlsOnce();
-  const grid = document.getElementById("macro-cmp-grid");
+  const wrap = document.getElementById("macro-matrices-wrap");
   const asofEl = document.getElementById("macro-cmp-asof");
-  if (!grid) return;
+  if (!wrap) return;
 
   const m1y = state.macroHistory1Y;
-  const tables = (m1y && Array.isArray(m1y.comparisonTables)) ? m1y.comparisonTables : [];
   if (asofEl) {
     asofEl.textContent = (m1y && m1y.asOf) ? `Stand ${m1y.asOf}` : "Warte auf Live-Daten";
   }
-  if (!tables.length) {
-    grid.innerHTML = `<div class="empty-state">Makro-Vergleichstabellen werden beim nächsten Live-Update geladen …</div>`;
+
+  const rm = m1y && m1y.regionMatrices;
+  if (!rm || !Array.isArray(rm.months) || !rm.months.length) {
+    wrap.innerHTML = `<div class="empty-state">EURO- &amp; DXY-Makro-Matrizen werden beim nächsten Live-Update geladen …</div>`;
     return;
   }
 
-  const isSingle = macroCmpActiveTab !== "all";
-  grid.classList.toggle("single-focus", isSingle);
-  const visible = isSingle ? tables.filter((t) => t.id === macroCmpActiveTab) : tables;
+  const visibleMonths = rm.months.slice(-mxMonthsCount);
 
-  grid.innerHTML = visible.map((tbl) => {
-    const maxShow = isSingle ? 12 : 6;
-    const rows = (tbl.rows || []).slice(0, maxShow);
-    const pillCls = tbl.latestDir === "bull" ? "bull" : (tbl.latestDir === "bear" ? "bear" : "neutral");
+  const buildRegionCard = (regionKey, badgeText, titleText, subtitleText, rows) => {
+    if (!Array.isArray(rows) || !rows.length) return "";
+    const sel = mxSelectedCell[regionKey];
 
-    const rowsHtml = rows.length
-      ? rows.map((r) => {
-          const rCls = r.eurUsdDir === "bull" ? "bull" : (r.eurUsdDir === "bear" ? "bear" : "neutral");
-          return `
-            <tr>
-              <td class="mono" style="white-space:nowrap; color:var(--text-secondary);">${escHtml(r.period)}</td>
-              <td>
-                <span class="mc-val mono">${escHtml(r.eurStr)}</span>
-                ${r.eurSub ? `<span class="mc-sub">${escHtml(r.eurSub)}</span>` : ""}
-              </td>
-              <td>
-                <span class="mc-val mono">${escHtml(r.usdStr)}</span>
-                ${r.usdSub ? `<span class="mc-sub">${escHtml(r.usdSub)}</span>` : ""}
-              </td>
-              <td class="td-imp">
-                <span class="fx-imp-pill ${rCls}">${escHtml(r.eurUsdLabel)}</span>
-                ${r.reason ? `<span class="mc-reason">${escHtml(r.reason)}</span>` : ""}
-              </td>
-            </tr>
-          `;
-        }).join("")
-      : `<tr><td colspan="4" class="empty-state">Keine Daten</td></tr>`;
+    // Summary balance of latest signals on EUR/USD
+    let bullCnt = 0, bearCnt = 0;
+    rows.forEach((r) => {
+      if (r.eurUsdDir === "bull") bullCnt += 1;
+      else if (r.eurUsdDir === "bear") bearCnt += 1;
+    });
+    let summaryTxt = `Aktuell: ${bullCnt}× EUR/USD ↑ · ${bearCnt}× EUR/USD ↓`;
+
+    const thMonths = visibleMonths.map((m) => `<th>${escHtml(m.label)}</th>`).join("");
+
+    const tbodyHtml = rows.map((row) => {
+      const pillCls = row.eurUsdDir === "bull" ? "bull" : (row.eurUsdDir === "bear" ? "bear" : "neutral");
+
+      const monthCells = visibleMonths.map((m) => {
+        const cell = row.cells ? row.cells[m.key] : null;
+        if (!cell) {
+          return `<td class="mx-val-cell"><span class="mx-empty-dot">&middot;</span></td>`;
+        }
+        const isLatest = row.latestMonthKey === m.key;
+        const isSel = sel && sel.rowId === row.id && sel.monthKey === m.key;
+        const cls = ["mx-val-cell", "has-data", isLatest ? "is-latest" : "", isSel ? "is-selected" : ""].filter(Boolean).join(" ");
+        const qHtml = cell.qTag ? `<span class="mx-qtag">${escHtml(cell.qTag)}</span>` : "";
+        const tip = `${row.label} (${cell.period}) · Ist: ${cell.str} | Prog.: ${cell.fcstStr} | Vorher: ${cell.prevStr} — Klicken für Details`;
+        return `<td class="${cls}" data-mx-region="${regionKey}" data-mx-row="${escHtml(row.id)}" data-mx-month="${escHtml(m.key)}" title="${escHtml(tip)}">${qHtml}<span class="mx-num mono">${escHtml(cell.str)}</span></td>`;
+      }).join("");
+
+      return `
+        <tr>
+          <td class="mx-ind-cell">
+            ${escHtml(row.label)}
+            <span class="mx-ind-meta">Aktuell: ${escHtml(row.latestPeriod)}</span>
+          </td>
+          ${monthCells}
+          <td class="mx-impact-cell">
+            <div class="mx-impact-top">
+              <span class="mx-latest-tag mono">${escHtml(row.latestStr)}</span>
+              <span class="fx-imp-pill ${pillCls}">${escHtml(row.eurUsdLabel)}</span>
+            </div>
+            <span class="mx-impact-reason">${escHtml(row.reason)}</span>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    // Interactive inspector bar at bottom of card
+    let inspectorHtml = "";
+    let selRow = null, selCell = null;
+    if (sel) {
+      selRow = rows.find((r) => r.id === sel.rowId) || null;
+      selCell = (selRow && selRow.cells) ? selRow.cells[sel.monthKey] : null;
+    }
+
+    if (selRow && selCell) {
+      const sCls = selCell.eurUsdDir === "bull" ? "bull" : (selCell.eurUsdDir === "bear" ? "bear" : "neutral");
+      let pipsHtml = "";
+      if (typeof selCell.dayPips === "number" && Number.isFinite(selCell.dayPips)) {
+        const pCls = selCell.dayPips >= 6 ? "pips-pos" : (selCell.dayPips <= -6 ? "pips-neg" : "pips-flat");
+        const sign = selCell.dayPips > 0 ? "+" : "";
+        pipsHtml = `<span class="mx-insp-kv">EUR/USD Tag: <strong class="${pCls} mono">${sign}${selCell.dayPips.toFixed(1)}p</strong></span>`;
+      }
+      inspectorHtml = `
+        <div class="mx-inspector">
+          <div class="mx-insp-left">
+            <span class="mx-insp-title">${escHtml(badgeText)} &middot; ${escHtml(selRow.label)} (${escHtml(selCell.period)})</span>
+            <div class="mx-insp-metrics">
+              <span class="mx-insp-kv">Ist: <strong class="mono">${escHtml(selCell.str)}</strong></span>
+              <span class="mx-insp-kv">Prog.: <strong class="mono">${escHtml(selCell.fcstStr)}</strong></span>
+              <span class="mx-insp-kv">Vorher: <strong class="mono">${escHtml(selCell.prevStr)}</strong></span>
+              ${selCell.dateDe ? `<span class="mx-insp-kv">Release: <strong class="mono">${escHtml(selCell.dateDe)}</strong></span>` : ""}
+              ${pipsHtml}
+            </div>
+          </div>
+          <div class="mx-insp-right">
+            <span class="fx-imp-pill ${sCls}">${escHtml(selCell.eurUsdLabel)}</span>
+            <span class="mx-insp-hint">${escHtml(selCell.reason)}</span>
+            <button type="button" class="mflt-btn" data-mx-reset="${regionKey}" style="padding:3px 8px; font-size:10.5px;">Auswahl schließen</button>
+          </div>
+        </div>
+      `;
+    } else {
+      inspectorHtml = `
+        <div class="mx-inspector">
+          <span class="mx-insp-hint">Interaktiv: Klicke oben auf eine beliebige Monatszahl, um Prognose, Vorwert, EUR/USD-Wirkung &amp; echte Tages-Pips anzuzeigen.</span>
+          <span class="mx-insp-hint">Markierte Zahl = aktuellster Stand (bestimmt die rechte Spalte).</span>
+        </div>
+      `;
+    }
 
     return `
-      <div class="macro-cmp-card">
-        <div class="macro-cmp-card-head">
-          <div>
-            <div class="macro-cmp-card-title">${escHtml(tbl.title)}</div>
-            <div class="macro-cmp-card-sub">${escHtml(tbl.subtitle)}</div>
+      <div class="mx-card mx-${regionKey}">
+        <div class="mx-card-head">
+          <div class="mx-title-row">
+            <span class="mx-region-badge ${regionKey}">${escHtml(badgeText)}</span>
+            <div>
+              <div class="mx-card-title">${escHtml(titleText)}</div>
+              <div class="mx-card-hint">${escHtml(subtitleText)}</div>
+            </div>
           </div>
-          <span class="fx-imp-pill ${pillCls}" title="Aktuellster Stand">${escHtml(tbl.latestLabel)}</span>
+          <span class="mx-score-chip mono">${escHtml(summaryTxt)}</span>
         </div>
-        <div class="macro-cmp-tbl-wrap">
-          <table class="macro-cmp-tbl">
+        <div class="mx-table-wrap">
+          <table class="mx-table">
             <thead>
               <tr>
-                <th>Periode</th>
-                <th class="th-eur">${escHtml(tbl.eurCol || "Europa (EUR)")}</th>
-                <th class="th-usd">${escHtml(tbl.usdCol || "USA (USD)")}</th>
-                <th class="th-imp">Auswirkung EUR/USD</th>
+                <th class="mx-col-ind">Indikator</th>
+                ${thMonths}
+                <th class="mx-col-impact">Aktueller Einfluss EUR/USD</th>
               </tr>
             </thead>
-            <tbody>${rowsHtml}</tbody>
+            <tbody>${tbodyHtml}</tbody>
           </table>
         </div>
+        ${inspectorHtml}
       </div>
     `;
-  }).join("");
+  };
+
+  const parts = [];
+  if (mxRegionView === "both" || mxRegionView === "eur") {
+    parts.push(buildRegionCard(
+      "eur",
+      "EURO (EUR)",
+      "Eurozone Makro-Daten",
+      "Starke EUR-Daten stützen EUR/USD ↑ · Schwache EUR-Daten drücken EUR/USD ↓",
+      rm.eur
+    ));
+  }
+  if (mxRegionView === "both" || mxRegionView === "dxy") {
+    parts.push(buildRegionCard(
+      "dxy",
+      "DXY (USA / USD)",
+      "US-Makro-Daten (Dollar-Index Treiber)",
+      "Starke US-Daten stärken DXY → drücken EUR/USD ↓ · Schwache US-Daten stützen EUR/USD ↑",
+      rm.dxy
+    ));
+  }
+
+  wrap.innerHTML = parts.join("");
 }
 
 function renderMacro1YImpact() {

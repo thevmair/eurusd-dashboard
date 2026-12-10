@@ -1009,42 +1009,46 @@
       </article>
     </section>
 
-    <!-- Side-by-Side Macro Comparison Tables (EUR vs. USD + EUR/USD Impact) -->
-    <section class="panel panel-pad macro-cmp-panel" id="macro-compare-panel" aria-label="Makro-Vergleichstabellen Europa vs USA">
+    <!-- Interactive Transposed Macro Matrices: EURO (EUR) & DXY (USA / USD) -->
+    <section class="panel panel-pad macro-cmp-panel" id="macro-compare-panel" aria-label="Makro-Matrix EURO und DXY">
       <div class="macro-sec-head">
         <div>
-          <div class="eyebrow">Direktvergleich · Europa (EUR) vs. USA (USD) · Auswirkung ganz rechts</div>
-          <h3 class="panel-title">Makro-Zahlentabellen: GDP · CPI · PCE · NFP · PPI · Retail Sales</h3>
-          <p class="section-sub" style="margin-top:2px;">Alle 6 Kernindikatoren für Europa &amp; USA nebeneinander — inklusive Prognose und direkter Auswirkung auf den EUR/USD.</p>
+          <div class="eyebrow">Makro-Matrix · Monate oben · Indikatoren links · Aktuellster EUR/USD-Einfluss rechts</div>
+          <h3 class="panel-title">Makro-Zahlen im Zeitverlauf: EURO (EUR) &amp; DXY (USA / USD)</h3>
+          <p class="section-sub" style="margin-top:2px;">Klicke auf eine beliebige Zahl in der Tabelle für Prognose, Vormonatsvergleich und echte EUR/USD-Tagesreaktion.</p>
         </div>
         <div class="macro-head-right">
           <span class="stance-chip mono" id="macro-cmp-asof">—</span>
-          <button type="button" class="rt-info-btn" id="macro-cmp-info-btn" title="Wie liest man die Makro-Auswirkung auf EUR/USD?" aria-expanded="false">i</button>
+          <button type="button" class="rt-info-btn" id="macro-cmp-info-btn" title="Wie liest man die EURO- & DXY-Matrix?" aria-expanded="false">i</button>
         </div>
       </div>
 
       <div class="rt-info-box" id="macro-cmp-info-box" hidden>
-        <strong>So wirken Makro-Zahlen auf den EUR/USD:</strong>
+        <strong>So liest du die beiden Tabellen in 5 Sekunden:</strong>
         <ul>
-          <li><strong>CPI, PCE &amp; PPI (Inflation):</strong> Höhere Inflation erzwingt eine strengere (hawkishe) Zentralbank &rarr; höhere Zinsen &rarr; Währung steigt. <em>USA heißer &rArr; EUR/USD &darr;</em> &nbsp;|&nbsp; <em>Europa heißer &rArr; EUR/USD &uarr;</em>.</li>
-          <li><strong>NFP &amp; Arbeitsmarkt:</strong> Starke US-Stellen (&ge; +165K oder Beat &ge; +25K) stärken den USD (<em>EUR/USD &darr;</em>); schwache/negative US-NFP schwächen den USD (<em>EUR/USD &uarr;</em>). Steigende EU-Arbeitslosigkeit belastet den EUR.</li>
-          <li><strong>GDP / BIP &amp; Retail Sales (Wachstum/Konsum):</strong> Schnelleres Wachstum in den USA stützt US-Renditen (<em>EUR/USD &darr;</em>); überraschend starke Eurozone-Daten stützen den EUR (<em>EUR/USD &uarr;</em>).</li>
-          <li><strong>Tipp:</strong> Klicke oben auf eine einzelne Kategorie (z. B. <em>CPI</em> oder <em>NFP</em>), um die volle <strong>12-Monats-Historie</strong> im Großformat zu sehen.</li>
+          <li><strong>Tabelle 1 · EURO (EUR):</strong> Stärkere Eurozone-Daten (höhere Inflation/PPI/BIP/Retail oder tiefere Arbeitslosigkeit) stärken den Euro &rArr; <strong>EUR/USD &uarr;</strong>. Schwächere Daten drücken den Euro &rArr; <strong>EUR/USD &darr;</strong>.</li>
+          <li><strong>Tabelle 2 · DXY (USA / USD):</strong> Stärkere US-Daten (heißer CPI/Core PCE/PPI, starke NFP, hohes BIP, tiefere ALQ) stärken den Dollar (DXY &uarr;) &rArr; <strong>EUR/USD &darr;</strong>. Schwächere US-Daten schwächen den DXY &rArr; <strong>EUR/USD &uarr;</strong>.</li>
+          <li><strong>Spalte ganz rechts:</strong> Zeigt <em>ausschließlich</em> den EUR/USD-Einfluss der <strong>aktuellsten Zahl</strong> (in der Zeile dezent hervorgehoben).</li>
+          <li><strong>Interaktiv:</strong> Klicke auf irgendeinen älteren Monat in der Tabelle, um unten in der Detail-Leiste sofort Prognose, Vorwert, Richtung &amp; echte EUR/USD-Pips für genau diesen Release zu prüfen.</li>
         </ul>
       </div>
 
-      <div class="macro-filter-bar" id="macro-cmp-tabs" role="tablist" aria-label="Makro-Kategorie Filter">
-        <button type="button" class="mflt-btn active" data-cmp-tab="all">Alle 6 nebeneinander</button>
-        <button type="button" class="mflt-btn" data-cmp-tab="gdp">GDP / BIP</button>
-        <button type="button" class="mflt-btn" data-cmp-tab="cpi">CPI</button>
-        <button type="button" class="mflt-btn" data-cmp-tab="pce">PCE / Core</button>
-        <button type="button" class="mflt-btn" data-cmp-tab="nfp">NFP / Jobs</button>
-        <button type="button" class="mflt-btn" data-cmp-tab="ppi">PPI</button>
-        <button type="button" class="mflt-btn" data-cmp-tab="retail">Retail Sales</button>
+      <div class="mx-toolbar">
+        <div class="m1y-ctrl-group" id="mx-months-btns" role="group" aria-label="Zeitraum Monate">
+          <span class="m1y-ctrl-lbl">Zeitraum:</span>
+          <button type="button" class="mflt-btn active" data-mx-months="6">6 Monate</button>
+          <button type="button" class="mflt-btn" data-mx-months="12">12 Monate</button>
+        </div>
+        <div class="m1y-ctrl-group" id="mx-region-btns" role="group" aria-label="Tabellen Ansicht">
+          <span class="m1y-ctrl-lbl">Ansicht:</span>
+          <button type="button" class="mflt-btn active" data-mx-region="both">EURO &amp; DXY</button>
+          <button type="button" class="mflt-btn" data-mx-region="eur">Nur EURO</button>
+          <button type="button" class="mflt-btn" data-mx-region="dxy">Nur DXY (USD)</button>
+        </div>
       </div>
 
-      <div class="macro-cmp-grid" id="macro-cmp-grid">
-        <div class="empty-state">Lade Makro-Vergleichstabellen …</div>
+      <div class="mx-stack" id="macro-matrices-wrap">
+        <div class="empty-state">Lade EURO- &amp; DXY-Makro-Matrizen …</div>
       </div>
     </section>
 
