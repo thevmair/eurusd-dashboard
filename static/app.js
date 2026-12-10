@@ -881,6 +881,281 @@ function renderHistoryCharts() {
   document.getElementById("gdp-footer").innerHTML = `<span>EUR Q3: <strong class="mono">+${lastEurG.toFixed(1)}% QoQ</strong></span><span>USD Q3: <strong class="mono">+${lastUsdG.toFixed(1)}% ann.</strong></span>`;
 }
 
+// ============================================================================
+// MACRO COMPARISON TABLES (EUR vs. USD) & 12M HISTORICAL EUR/USD REACTIONS
+// ============================================================================
+let macroCmpActiveTab = "all";
+let m1yRangeDays = 375;
+let m1yCcyFilter = "ALL";
+let m1yCatFilter = "ALL";
+let macro1yEventsBound = false;
+
+function bindMacro1YControlsOnce() {
+  if (macro1yEventsBound) return;
+  macro1yEventsBound = true;
+
+  const infoBtn = document.getElementById("macro-cmp-info-btn");
+  const infoBox = document.getElementById("macro-cmp-info-box");
+  if (infoBtn && infoBox) {
+    infoBtn.addEventListener("click", () => {
+      const open = infoBox.hasAttribute("hidden");
+      if (open) infoBox.removeAttribute("hidden");
+      else infoBox.setAttribute("hidden", "");
+      infoBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+
+  const cmpTabs = document.getElementById("macro-cmp-tabs");
+  if (cmpTabs) {
+    cmpTabs.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-cmp-tab]");
+      if (!btn) return;
+      macroCmpActiveTab = btn.getAttribute("data-cmp-tab") || "all";
+      cmpTabs.querySelectorAll("button[data-cmp-tab]").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+      });
+      renderMacroCompareTables();
+    });
+  }
+
+  const rangeBar = document.getElementById("m1y-range-btns");
+  if (rangeBar) {
+    rangeBar.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-m1y-range]");
+      if (!btn) return;
+      m1yRangeDays = Number(btn.getAttribute("data-m1y-range")) || 375;
+      rangeBar.querySelectorAll("button[data-m1y-range]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderMacro1YImpact();
+    });
+  }
+
+  const ccyBar = document.getElementById("m1y-ccy-btns");
+  if (ccyBar) {
+    ccyBar.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-m1y-ccy]");
+      if (!btn) return;
+      m1yCcyFilter = btn.getAttribute("data-m1y-ccy") || "ALL";
+      ccyBar.querySelectorAll("button[data-m1y-ccy]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderMacro1YImpact();
+    });
+  }
+
+  const catBar = document.getElementById("m1y-cat-btns");
+  if (catBar) {
+    catBar.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-m1y-cat]");
+      if (!btn) return;
+      m1yCatFilter = btn.getAttribute("data-m1y-cat") || "ALL";
+      catBar.querySelectorAll("button[data-m1y-cat]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderMacro1YImpact();
+    });
+  }
+}
+
+function renderMacroCompareTables() {
+  bindMacro1YControlsOnce();
+  const grid = document.getElementById("macro-cmp-grid");
+  const asofEl = document.getElementById("macro-cmp-asof");
+  if (!grid) return;
+
+  const m1y = state.macroHistory1Y;
+  const tables = (m1y && Array.isArray(m1y.comparisonTables)) ? m1y.comparisonTables : [];
+  if (asofEl) {
+    asofEl.textContent = (m1y && m1y.asOf) ? `Stand ${m1y.asOf}` : "Warte auf Live-Daten";
+  }
+  if (!tables.length) {
+    grid.innerHTML = `<div class="empty-state">Makro-Vergleichstabellen werden beim nächsten Live-Update geladen …</div>`;
+    return;
+  }
+
+  const isSingle = macroCmpActiveTab !== "all";
+  grid.classList.toggle("single-focus", isSingle);
+  const visible = isSingle ? tables.filter((t) => t.id === macroCmpActiveTab) : tables;
+
+  grid.innerHTML = visible.map((tbl) => {
+    const maxShow = isSingle ? 12 : 6;
+    const rows = (tbl.rows || []).slice(0, maxShow);
+    const pillCls = tbl.latestDir === "bull" ? "bull" : (tbl.latestDir === "bear" ? "bear" : "neutral");
+
+    const rowsHtml = rows.length
+      ? rows.map((r) => {
+          const rCls = r.eurUsdDir === "bull" ? "bull" : (r.eurUsdDir === "bear" ? "bear" : "neutral");
+          return `
+            <tr>
+              <td class="mono" style="white-space:nowrap; color:var(--text-secondary);">${escHtml(r.period)}</td>
+              <td>
+                <span class="mc-val mono">${escHtml(r.eurStr)}</span>
+                ${r.eurSub ? `<span class="mc-sub">${escHtml(r.eurSub)}</span>` : ""}
+              </td>
+              <td>
+                <span class="mc-val mono">${escHtml(r.usdStr)}</span>
+                ${r.usdSub ? `<span class="mc-sub">${escHtml(r.usdSub)}</span>` : ""}
+              </td>
+              <td class="td-imp">
+                <span class="fx-imp-pill ${rCls}">${escHtml(r.eurUsdLabel)}</span>
+                ${r.reason ? `<span class="mc-reason">${escHtml(r.reason)}</span>` : ""}
+              </td>
+            </tr>
+          `;
+        }).join("")
+      : `<tr><td colspan="4" class="empty-state">Keine Daten</td></tr>`;
+
+    return `
+      <div class="macro-cmp-card">
+        <div class="macro-cmp-card-head">
+          <div>
+            <div class="macro-cmp-card-title">${escHtml(tbl.title)}</div>
+            <div class="macro-cmp-card-sub">${escHtml(tbl.subtitle)}</div>
+          </div>
+          <span class="fx-imp-pill ${pillCls}" title="Aktuellster Stand">${escHtml(tbl.latestLabel)}</span>
+        </div>
+        <div class="macro-cmp-tbl-wrap">
+          <table class="macro-cmp-tbl">
+            <thead>
+              <tr>
+                <th>Periode</th>
+                <th class="th-eur">${escHtml(tbl.eurCol || "Europa (EUR)")}</th>
+                <th class="th-usd">${escHtml(tbl.usdCol || "USA (USD)")}</th>
+                <th class="th-imp">Auswirkung EUR/USD</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderMacro1YImpact() {
+  bindMacro1YControlsOnce();
+  const tbody = document.getElementById("m1y-table-body");
+  const kpiStrip = document.getElementById("m1y-kpi-strip");
+  const countChip = document.getElementById("m1y-count-chip");
+  if (!tbody || !kpiStrip) return;
+
+  const m1y = state.macroHistory1Y;
+  const allRows = (m1y && Array.isArray(m1y.eventReactions)) ? m1y.eventReactions : [];
+  if (!allRows.length) {
+    kpiStrip.innerHTML = "";
+    tbody.innerHTML = `<tr><td colspan="11" class="empty-state">12-Monats-Reaktionsarchiv wird beim nächsten Live-Update geladen …</td></tr>`;
+    if (countChip) countChip.textContent = "—";
+    return;
+  }
+
+  const filtered = allRows.filter((r) => {
+    if (typeof r.daysAgo === "number" && r.daysAgo > m1yRangeDays) return false;
+    if (m1yCcyFilter !== "ALL" && r.ccy !== m1yCcyFilter) return false;
+    if (m1yCatFilter !== "ALL" && r.cat !== m1yCatFilter) return false;
+    return true;
+  });
+
+  if (countChip) {
+    countChip.textContent = `${filtered.length} Releases`;
+  }
+
+  // Compute dynamic KPIs for active filter
+  const withDay = filtered.filter((r) => typeof r.dayPips === "number" && Number.isFinite(r.dayPips));
+  const withRange = filtered.filter((r) => typeof r.rangePips === "number" && Number.isFinite(r.rangePips));
+  const avgAbsDay = withDay.length
+    ? (withDay.reduce((s, r) => s + Math.abs(r.dayPips), 0) / withDay.length)
+    : null;
+  const avgRange = withRange.length
+    ? (withRange.reduce((s, r) => s + r.rangePips, 0) / withRange.length)
+    : null;
+
+  let biggest = null;
+  withDay.forEach((r) => {
+    if (!biggest || Math.abs(r.dayPips) > Math.abs(biggest.dayPips)) biggest = r;
+  });
+
+  const evalRows = filtered.filter((r) => r.matched === true || r.matched === false);
+  const hits = evalRows.filter((r) => r.matched === true).length;
+  const hitRate = evalRows.length ? Math.round((hits / evalRows.length) * 100) : null;
+
+  const eurCnt = filtered.filter((r) => r.ccy === "EUR").length;
+  const usdCnt = filtered.filter((r) => r.ccy === "USD").length;
+
+  const bigCls = biggest ? (biggest.dayPips >= 0 ? "pips-pos" : "pips-neg") : "";
+  const bigValStr = biggest ? `${biggest.dayPips >= 0 ? "+" : ""}${biggest.dayPips.toFixed(0)} Pips` : "—";
+  const bigSubStr = biggest ? `${biggest.dateDe} · ${biggest.title}` : "Keine Daten";
+
+  kpiStrip.innerHTML = `
+    <div class="m1y-kpi">
+      <div class="m1y-kpi-lbl">Gefilterte Releases</div>
+      <div class="m1y-kpi-val mono">${filtered.length}</div>
+      <div class="m1y-kpi-sub">USA: ${usdCnt} · Europa: ${eurCnt}</div>
+    </div>
+    <div class="m1y-kpi">
+      <div class="m1y-kpi-lbl">&Oslash; EUR/USD Tages-Move</div>
+      <div class="m1y-kpi-val mono">${avgAbsDay !== null ? `&plusmn;${avgAbsDay.toFixed(1)} Pips` : "—"}</div>
+      <div class="m1y-kpi-sub">Absoluter Close-zu-Close Move</div>
+    </div>
+    <div class="m1y-kpi">
+      <div class="m1y-kpi-lbl">&Oslash; Intraday-Range</div>
+      <div class="m1y-kpi-val mono">${avgRange !== null ? `${avgRange.toFixed(1)} Pips` : "—"}</div>
+      <div class="m1y-kpi-sub">High-Low-Spanne am Event-Tag</div>
+    </div>
+    <div class="m1y-kpi">
+      <div class="m1y-kpi-lbl">Gr&ouml;&szlig;ter EUR/USD Move</div>
+      <div class="m1y-kpi-val mono ${bigCls}">${bigValStr}</div>
+      <div class="m1y-kpi-sub" title="${escHtml(bigSubStr)}">${escHtml(bigSubStr)}</div>
+    </div>
+    <div class="m1y-kpi">
+      <div class="m1y-kpi-lbl">Makro-Trefferquote</div>
+      <div class="m1y-kpi-val mono">${hitRate !== null ? `${hitRate}%` : "—"}</div>
+      <div class="m1y-kpi-sub">${evalRows.length ? `${hits} von ${evalRows.length} Beat/Miss best&auml;tigt` : "Zu wenig Beat/Miss-Daten"}</div>
+    </div>
+  `;
+
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="11" class="empty-state">Keine Releases für diese Filterkombination gefunden.</td></tr>`;
+    return;
+  }
+
+  const fmtPips = (v) => {
+    if (typeof v !== "number" || !Number.isFinite(v)) return `<span class="pips-flat">—</span>`;
+    const cls = v >= 6 ? "pips-pos" : (v <= -6 ? "pips-neg" : "pips-flat");
+    const sign = v > 0 ? "+" : "";
+    return `<span class="${cls} mono">${sign}${v.toFixed(1)}p</span>`;
+  };
+
+  tbody.innerHTML = filtered.map((r) => {
+    const ccyCls = r.ccy === "EUR" ? "eur" : "usd";
+    const actCls = r.surprise === "beat" ? "m1y-act-beat" : (r.surprise === "miss" ? "m1y-act-miss" : "m1y-act-inline");
+    const expCls = r.expectedDir === "bull" ? "bull" : (r.expectedDir === "bear" ? "bear" : "neutral");
+    const rangeHtml = (typeof r.rangePips === "number" && Number.isFinite(r.rangePips))
+      ? `<span class="mono" style="color:var(--text-secondary);">${r.rangePips.toFixed(0)}p</span>`
+      : `<span class="pips-flat">—</span>`;
+    let chkHtml = `<span class="m1y-check na" title="Inline oder <5 Pips Move">—</span>`;
+    if (r.matched === true) {
+      chkHtml = `<span class="m1y-check hit" title="EUR/USD lief in erwartete Richtung">&#10003;</span>`;
+    } else if (r.matched === false) {
+      chkHtml = `<span class="m1y-check miss" title="EUR/USD lief gegen die Lehrbuch-Erwartung (z. B. eingepreist / Gegen-Event)">&#10007;</span>`;
+    }
+
+    return `
+      <tr>
+        <td class="mono" style="white-space:nowrap; color:var(--text-secondary);">${escHtml(r.dateDe)}</td>
+        <td><span class="m1y-ccy-tag ${ccyCls}">${escHtml(r.ccy)}</span></td>
+        <td>
+          <span class="m1y-cat-mini">${escHtml(r.cat)}</span>
+          <strong style="color:var(--text); font-weight:600;">${escHtml(r.title)}</strong>
+          ${r.period ? `<span style="color:var(--text-muted); font-size:10.5px; margin-left:4px;">(${escHtml(r.period)})</span>` : ""}
+        </td>
+        <td class="num mono" style="color:var(--text-muted);">${escHtml(r.prevStr)}</td>
+        <td class="num mono" style="color:var(--text-secondary);">${escHtml(r.fcstStr)}</td>
+        <td class="num mono"><span class="${actCls}">${escHtml(r.actStr)}</span></td>
+        <td><span class="fx-imp-pill ${expCls}">${escHtml(r.expectedLabel)}</span></td>
+        <td class="num">${fmtPips(r.dayPips)}</td>
+        <td class="num">${rangeHtml}</td>
+        <td class="num">${fmtPips(r.t2Pips)}</td>
+        <td style="text-align:center;">${chkHtml}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
 function buildPulseCurveSvg(points, opts) {
   if (!Array.isArray(points) || points.length < 2) {
     return `<div style="font-size:11px; color:var(--text-muted); padding:6px 0;">Verlaufsdaten werden beim nächsten Live-Abruf geladen…</div>`;
@@ -9674,6 +9949,8 @@ function renderAll() {
   initRiskCalcDefaults();
   renderTradeJournal();
   renderHistoryCharts();
+  renderMacroCompareTables();
+  renderMacro1YImpact();
   renderMarketPulse();
   renderYieldsProChart();
   renderTables();

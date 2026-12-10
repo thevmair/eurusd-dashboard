@@ -4866,6 +4866,610 @@ def fetch_smt_reference_ohlc() -> dict[str, Any] | None:
     return out if ("dxy" in out or "gbpusd" in out) else None
 
 
+def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
+    """Fetches 12-month US & EU macro releases from TradingView Economic Calendar
+    (6 parallel 62-day chunks to avoid the 2000-row API cap) and aligns them with
+    Yahoo Finance EURUSD=X daily OHLC bars to produce:
+      1) Side-by-side EUR vs. USD comparison tables for GDP, CPI, PCE, NFP, PPI, Retail Sales
+         with explicit EUR/USD impact column on the right.
+      2) A 12-month chronological Event -> EUR/USD Reaction archive (actual vs forecast,
+         expected FX direction, release-day pips, intraday range pips, T+2 follow-through, hit/miss).
+    """
+    now_utc = datetime.now(timezone.utc)
+    today_iso = now_utc.strftime("%Y-%m-%d")
+    today_dt = datetime.strptime(today_iso, "%Y-%m-%d")
+
+    tv_headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Origin": "https://www.tradingview.com",
+        "Referer": "https://www.tradingview.com/",
+        "Accept": "application/json",
+    }
+
+    def _fetch_tv_chunk(days_start: int, days_end: int) -> list[dict[str, Any]]:
+        d1 = (now_utc - timedelta(days=days_start)).strftime("%Y-%m-%dT00:00:00.000Z")
+        d2 = (now_utc - timedelta(days=days_end)).strftime("%Y-%m-%dT23:59:59.000Z")
+        url = f"https://economic-calendar.tradingview.com/events?from={d1}&to={d2}&countries=US,EU"
+        try:
+            req = urllib.request.Request(url, headers=tv_headers)
+            with urllib.request.urlopen(req, timeout=14) as resp:
+                payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                res = payload.get("result")
+                return res if isinstance(res, list) else []
+        except Exception:
+            return []
+
+    def _fetch_eurusd_daily() -> list[dict[str, Any]]:
+        url = "https://query1.finance.yahoo.com/v8/finance/chart/EURUSD=X?range=2y&interval=1d"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": tv_headers["User-Agent"]})
+            with urllib.request.urlopen(req, timeout=14) as resp:
+                payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            chart = (payload.get("chart") or {}).get("result") or []
+            if not chart:
+                return []
+            res0 = chart[0]
+            ts_list = res0.get("timestamp") or []
+            quote = ((res0.get("indicators") or {}).get("quote") or [{}])[0]
+            opens = quote.get("open") or []
+            highs = quote.get("high") or []
+            lows = quote.get("low") or []
+            closes = quote.get("close") or []
+            bars: list[dict[str, Any]] = []
+            seen_d: set[str] = set()
+            for i, ts in enumerate(ts_list):
+                if i >= len(closes) or closes[i] is None:
+                    continue
+                d_iso = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d")
+                if d_iso in seen_d:
+                    continue
+                seen_d.add(d_iso)
+                o = opens[i] if i < len(opens) and opens[i] is not None else closes[i]
+                h = highs[i] if i < len(highs) and highs[i] is not None else closes[i]
+                l = lows[i] if i < len(lows) and lows[i] is not None else closes[i]
+                c = closes[i]
+                bars.append({"date": d_iso, "o": float(o), "h": float(h), "l": float(l), "c": float(c)})
+            bars.sort(key=lambda x: x["date"])
+            return bars
+        except Exception:
+            return []
+
+    chunks = [(375, 313), (312, 250), (249, 187), (186, 124), (123, 62), (61, 0)]
+    raw_events: list[dict[str, Any]] = []
+    fx_bars: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=7) as pool:
+        f_fx = pool.submit(_fetch_eurusd_daily)
+        f_chunks = [pool.submit(_fetch_tv_chunk, a, b) for a, b in chunks]
+        for fut in f_chunks:
+            try:
+                raw_events.extend(fut.result() or [])
+            except Exception:
+                pass
+        try:
+            fx_bars = f_fx.result() or []
+        except Exception:
+            fx_bars = []
+
+    if not raw_events:
+        return None
+
+    # Deduplicate by TradingView event id and keep only released values up to today
+    seen_ids: set[str] = set()
+    events: list[dict[str, Any]] = []
+    for ev in raw_events:
+        eid = str(ev.get("id") or "")
+        if not eid or eid in seen_ids:
+            continue
+        if ev.get("actual") is None:
+            continue
+        dt_str = str(ev.get("date") or "")[:10]
+        if len(dt_str) != 10 or dt_str > today_iso:
+            continue
+        seen_ids.add(eid)
+        events.append(ev)
+
+    if not events:
+        return None
+
+    # Build fast EUR/USD daily lookup by ISO date (with next trading day fallback)
+    fx_idx_by_date: dict[str, int] = {b["date"]: i for i, b in enumerate(fx_bars)}
+    fx_dates = [b["date"] for b in fx_bars]
+
+    def _lookup_fx_reaction(date_iso: str) -> dict[str, Any]:
+        if not fx_bars:
+            return {"dayPips": None, "rangePips": None, "t2Pips": None, "close": None}
+        idx = fx_idx_by_date.get(date_iso)
+        if idx is None:
+            # Find first trading day >= date_iso (within 4 days)
+            for i, d in enumerate(fx_dates):
+                if d >= date_iso:
+                    try:
+                        diff_d = (datetime.strptime(d, "%Y-%m-%d") - datetime.strptime(date_iso, "%Y-%m-%d")).days
+                        if diff_d <= 4:
+                            idx = i
+                    except Exception:
+                        pass
+                    break
+        if idx is None:
+            return {"dayPips": None, "rangePips": None, "t2Pips": None, "close": None}
+        bar = fx_bars[idx]
+        prev_c = fx_bars[idx - 1]["c"] if idx > 0 else bar["o"]
+        day_pips = round((bar["c"] - prev_c) * 10000.0, 1)
+        range_pips = round((bar["h"] - bar["l"]) * 10000.0, 1)
+        t2_idx = min(idx + 2, len(fx_bars) - 1)
+        t2_pips = round((fx_bars[t2_idx]["c"] - prev_c) * 10000.0, 1) if t2_idx > idx else None
+        return {
+            "dayPips": day_pips,
+            "rangePips": range_pips,
+            "t2Pips": t2_pips,
+            "close": round(bar["c"], 4),
+        }
+
+    # Month / Quarter period parser
+    _MON_MAP = {
+        "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+        "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
+    }
+    _MON_DE = {
+        1: "Jan", 2: "Feb", 3: "Mär", 4: "Apr", 5: "Mai", 6: "Jun",
+        7: "Jul", 8: "Aug", 9: "Sep", 10: "Okt", 11: "Nov", 12: "Dez",
+    }
+
+    def _parse_period(raw_period: Any, fallback_date: str) -> tuple[str, str]:
+        p = str(raw_period or "").strip()
+        # Quarterly: "Q3 2026"
+        mq = re.match(r"^Q([1-4])\s+(\d{4})$", p, re.I)
+        if mq:
+            q, yr = int(mq.group(1)), int(mq.group(2))
+            return f"{yr}-Q{q}", f"Q{q} {str(yr)[2:]}"
+        # Monthly: "Nov. 2026" or "Nov 2026"
+        mm = re.match(r"^([A-Za-z]{3})\.?\s+(\d{4})$", p)
+        if mm:
+            m_num = _MON_MAP.get(mm.group(1).lower())
+            yr = int(mm.group(2))
+            if m_num:
+                return f"{yr}-{m_num:02d}", f"{_MON_DE[m_num]} {str(yr)[2:]}"
+        # Fallback to release date month
+        try:
+            dt = datetime.strptime(fallback_date[:10], "%Y-%m-%d")
+            return f"{dt.year}-{dt.month:02d}", f"{_MON_DE[dt.month]} {str(dt.year)[2:]}"
+        except Exception:
+            return fallback_date[:7], p or fallback_date[:7]
+
+    def _num(val: Any) -> float | None:
+        if val is None or val == "":
+            return None
+        try:
+            return float(val)
+        except Exception:
+            return None
+
+    def _fmt_val(val: float | None, kind: str) -> str:
+        if val is None:
+            return "—"
+        if kind == "k":
+            sign = "+" if val > 0 else ""
+            if abs(val) >= 1000:
+                return f"{sign}{val/1000.0:.0f}K"
+            return f"{sign}{val:.0f}K"
+        if kind == "pct_signed":
+            sign = "+" if val > 0 else ""
+            return f"{sign}{val:.1f}%"
+        if kind == "pct2":
+            return f"{val:.2f}%"
+        return f"{val:.1f}%"
+
+    # ------------------------------------------------------------------
+    # PART A: Side-by-side EUR vs. USD Comparison Tables (6 Categories)
+    # ------------------------------------------------------------------
+    # Maps: cat -> side ("eur" | "usd") -> periodKey -> best record (higher priority wins)
+    cmp_store: dict[str, dict[str, dict[str, dict[str, Any]]]] = {
+        cat: {"eur": {}, "usd": {}} for cat in ("gdp", "cpi", "pce", "nfp", "ppi", "retail")
+    }
+    us_unemp_by_period: dict[str, float] = {}
+
+    def _put_cmp(cat: str, side: str, pkey: str, plbl: str, rec: dict[str, Any], prio: int) -> None:
+        existing = cmp_store[cat][side].get(pkey)
+        if existing is None or prio > existing["_prio"] or (prio == existing["_prio"] and rec["date"] >= existing["date"]):
+            rec["_prio"] = prio
+            rec["periodLabel"] = plbl
+            cmp_store[cat][side][pkey] = rec
+
+    for ev in events:
+        c = str(ev.get("country") or "").upper()
+        t = str(ev.get("title") or "").strip()
+        tl = t.lower()
+        dt = str(ev.get("date") or "")[:10]
+        act = _num(ev.get("actual"))
+        fcst = _num(ev.get("forecast"))
+        prev = _num(ev.get("previous"))
+        if act is None:
+            continue
+        pkey, plbl = _parse_period(ev.get("period"), dt)
+        rec = {"val": act, "fcst": fcst, "prev": prev, "date": dt, "tag": ""}
+
+        if c == "EU":
+            if tl == "gdp growth rate qoq 3rd est":
+                rec["tag"] = "Final"
+                _put_cmp("gdp", "eur", pkey, plbl, rec, 3)
+            elif tl == "gdp growth rate qoq 2nd est":
+                rec["tag"] = "2. Sch."
+                _put_cmp("gdp", "eur", pkey, plbl, rec, 2)
+            elif tl == "gdp growth rate qoq flash":
+                rec["tag"] = "Flash"
+                _put_cmp("gdp", "eur", pkey, plbl, rec, 1)
+            elif tl == "inflation rate yoy final":
+                rec["tag"] = "Final"
+                _put_cmp("cpi", "eur", pkey, plbl, rec, 2)
+            elif tl == "inflation rate yoy flash":
+                rec["tag"] = "Flash"
+                _put_cmp("cpi", "eur", pkey, plbl, rec, 1)
+            elif tl == "core inflation rate yoy final":
+                rec["tag"] = "Final"
+                _put_cmp("pce", "eur", pkey, plbl, rec, 2)
+            elif tl == "core inflation rate yoy flash":
+                rec["tag"] = "Flash"
+                _put_cmp("pce", "eur", pkey, plbl, rec, 1)
+            elif tl == "unemployment rate":
+                rec["tag"] = "ALQ"
+                _put_cmp("nfp", "eur", pkey, plbl, rec, 2)
+            elif tl == "ppi mom":
+                _put_cmp("ppi", "eur", pkey, plbl, rec, 2)
+            elif tl == "retail sales mom":
+                _put_cmp("retail", "eur", pkey, plbl, rec, 2)
+
+        elif c == "US":
+            if tl == "gdp growth rate qoq final":
+                rec["tag"] = "Final"
+                _put_cmp("gdp", "usd", pkey, plbl, rec, 3)
+            elif tl == "gdp growth rate qoq 2nd est":
+                rec["tag"] = "2. Sch."
+                _put_cmp("gdp", "usd", pkey, plbl, rec, 2)
+            elif tl == "gdp growth rate qoq adv":
+                rec["tag"] = "Adv"
+                _put_cmp("gdp", "usd", pkey, plbl, rec, 1)
+            elif tl == "inflation rate yoy":
+                _put_cmp("cpi", "usd", pkey, plbl, rec, 2)
+            elif tl == "core pce price index yoy":
+                _put_cmp("pce", "usd", pkey, plbl, rec, 2)
+            elif tl == "non farm payrolls":
+                _put_cmp("nfp", "usd", pkey, plbl, rec, 2)
+            elif tl == "unemployment rate":
+                us_unemp_by_period[pkey] = act
+            elif tl == "ppi mom":
+                _put_cmp("ppi", "usd", pkey, plbl, rec, 2)
+            elif tl == "retail sales mom":
+                _put_cmp("retail", "usd", pkey, plbl, rec, 2)
+
+    def _eval_cmp_impact(cat: str, eur_r: dict[str, Any] | None, usd_r: dict[str, Any] | None, pkey: str) -> tuple[str, str, str]:
+        ev_val = eur_r["val"] if eur_r else None
+        uv_val = usd_r["val"] if usd_r else None
+
+        if cat == "gdp":
+            # Compare Eurozone annualized (~QoQ*4) vs US QoQ annualized
+            if ev_val is not None and uv_val is not None:
+                eur_ann = ev_val * 4.0
+                diff = eur_ann - uv_val
+                if diff >= 0.6:
+                    return "bull", "EUR/USD ↑", f"EU stärker (~{eur_ann:+.1f}% vs {uv_val:+.1f}%)"
+                if diff <= -0.6:
+                    return "bear", "EUR/USD ↓", f"US schneller ({uv_val:+.1f}% vs ~{eur_ann:+.1f}%)"
+                return "neutral", "Neutral →", "Wachstum ausgeglichen"
+            if uv_val is not None and usd_r and usd_r.get("fcst") is not None:
+                sur = uv_val - usd_r["fcst"]
+                if sur >= 0.2:
+                    return "bear", "EUR/USD ↓", f"US Beat ({sur:+.1f} Pp)"
+                if sur <= -0.2:
+                    return "bull", "EUR/USD ↑", f"US Miss ({sur:+.1f} Pp)"
+            if ev_val is not None and eur_r and eur_r.get("fcst") is not None:
+                sur = ev_val - eur_r["fcst"]
+                if sur >= 0.1:
+                    return "bull", "EUR/USD ↑", f"EU Beat ({sur:+.1f} Pp)"
+                if sur <= -0.1:
+                    return "bear", "EUR/USD ↓", f"EU Miss ({sur:+.1f} Pp)"
+            return "neutral", "Neutral →", "Einzelwert"
+
+        if cat in ("cpi", "pce"):
+            # Higher inflation => more hawkish CB => currency stronger
+            if ev_val is not None and uv_val is not None:
+                diff = ev_val - uv_val
+                if diff >= 0.25:
+                    return "bull", "EUR/USD ↑", f"EU heißer ({diff:+.1f} Pp · EZB hawkish)"
+                if diff <= -0.25:
+                    return "bear", "EUR/USD ↓", f"US heißer ({-diff:+.1f} Pp · Fed hawkish)"
+                # Check surprise tie-breaker when levels are close
+                e_sur = (ev_val - eur_r["fcst"]) if (eur_r and eur_r.get("fcst") is not None) else 0.0
+                u_sur = (uv_val - usd_r["fcst"]) if (usd_r and usd_r.get("fcst") is not None) else 0.0
+                if e_sur - u_sur >= 0.15:
+                    reason = "EU über Progn." if e_sur >= 0.1 else "US unter Progn."
+                    return "bull", "EUR/USD ↑", reason
+                if u_sur - e_sur >= 0.15:
+                    reason = "US über Progn." if u_sur >= 0.1 else "EU unter Progn."
+                    return "bear", "EUR/USD ↓", reason
+                return "neutral", "Neutral →", "Inflations-Spread eng"
+            if ev_val is not None and eur_r and eur_r.get("fcst") is not None:
+                sur = ev_val - eur_r["fcst"]
+                if sur >= 0.1:
+                    return "bull", "EUR/USD ↑", f"EU über Progn. ({sur:+.1f})"
+                if sur <= -0.1:
+                    return "bear", "EUR/USD ↓", f"EU unter Progn. ({sur:+.1f})"
+            if uv_val is not None and usd_r and usd_r.get("fcst") is not None:
+                sur = uv_val - usd_r["fcst"]
+                if sur >= 0.1:
+                    return "bear", "EUR/USD ↓", f"US über Progn. ({sur:+.1f})"
+                if sur <= -0.1:
+                    return "bull", "EUR/USD ↑", f"US unter Progn. ({sur:+.1f})"
+            return "neutral", "Neutral →", "Ausgeglichen"
+
+        if cat == "nfp":
+            # US NFP dominates EUR/USD reaction; EU unemployment adds context
+            if uv_val is not None:
+                u_fcst = usd_r.get("fcst") if usd_r else None
+                sur = (uv_val - u_fcst) if u_fcst is not None else None
+                if (sur is not None and sur <= -25) or uv_val < 70:
+                    note = f"US NFP schwach ({uv_val:+.0f}K)" if sur is None else f"US Miss ({sur:+.0f}K)"
+                    return "bull", "EUR/USD ↑", note
+                if (sur is not None and sur >= 25) or uv_val >= 165:
+                    note = f"US NFP stark ({uv_val:+.0f}K)" if sur is None else f"US Beat ({sur:+.0f}K)"
+                    return "bear", "EUR/USD ↓", note
+                return "neutral", "Neutral →", "US NFP im Rahmen"
+            if ev_val is not None and eur_r and eur_r.get("prev") is not None:
+                d_eu = ev_val - eur_r["prev"]
+                if d_eu >= 0.1:
+                    return "bear", "EUR/USD ↓", f"EU ALQ steigt ({d_eu:+.1f} Pp)"
+                if d_eu <= -0.1:
+                    return "bull", "EUR/USD ↑", f"EU ALQ sinkt ({d_eu:+.1f} Pp)"
+            return "neutral", "Neutral →", "Stabil"
+
+        if cat in ("ppi", "retail"):
+            if ev_val is not None and uv_val is not None:
+                diff = ev_val - uv_val
+                if diff >= 0.3:
+                    lbl = "EU Preisdruck höher" if cat == "ppi" else "EU Konsum stärker"
+                    return "bull", "EUR/USD ↑", f"{lbl} ({diff:+.1f} Pp)"
+                if diff <= -0.3:
+                    lbl = "US Preisdruck höher" if cat == "ppi" else "US Konsum stärker"
+                    return "bear", "EUR/USD ↓", f"{lbl} ({-diff:+.1f} Pp)"
+                return "neutral", "Neutral →", "EU & US im Gleichlauf"
+            if uv_val is not None and usd_r and usd_r.get("fcst") is not None:
+                sur = uv_val - usd_r["fcst"]
+                if sur >= 0.2:
+                    return "bear", "EUR/USD ↓", f"US Beat ({sur:+.1f} Pp)"
+                if sur <= -0.2:
+                    return "bull", "EUR/USD ↑", f"US Miss ({sur:+.1f} Pp)"
+            if ev_val is not None and eur_r and eur_r.get("fcst") is not None:
+                sur = ev_val - eur_r["fcst"]
+                if sur >= 0.2:
+                    return "bull", "EUR/USD ↑", f"EU Beat ({sur:+.1f} Pp)"
+                if sur <= -0.2:
+                    return "bear", "EUR/USD ↓", f"EU Miss ({sur:+.1f} Pp)"
+            return "neutral", "Neutral →", "Ausgeglichen"
+
+        return "neutral", "Neutral →", "—"
+
+    table_meta = [
+        ("gdp", "GDP / BIP", "Europa QoQ % vs. USA QoQ ann. %", "Europa (QoQ)", "USA (QoQ ann.)", 6),
+        ("cpi", "CPI / Inflation", "Eurozone HVPI YoY % vs. USA CPI YoY %", "Europa (HVPI YoY)", "USA (CPI YoY)", 12),
+        ("pce", "PCE / Kerninflation", "Eurozone Core HVPI YoY % vs. USA Core PCE YoY %", "Europa (Core YoY)", "USA (Core PCE)", 12),
+        ("nfp", "NFP & Arbeitsmarkt", "Eurozone ALQ % vs. USA NFP (K) & ALQ %", "Europa (ALQ %)", "USA (NFP · ALQ)", 12),
+        ("ppi", "PPI / Erzeugerpreise", "Eurozone PPI MoM % vs. USA PPI MoM %", "Europa (PPI MoM)", "USA (PPI MoM)", 12),
+        ("retail", "Retail Sales / Konsum", "Eurozone Einzelhandel MoM % vs. USA MoM %", "Europa (MoM)", "USA (MoM)", 12),
+    ]
+
+    comparison_tables: list[dict[str, Any]] = []
+    for cat, title, subtitle, eur_col, usd_col, max_rows in table_meta:
+        eur_map = cmp_store[cat]["eur"]
+        usd_map = cmp_store[cat]["usd"]
+        all_keys = sorted(set(eur_map.keys()) | set(usd_map.keys()), reverse=True)[:max_rows]
+        rows: list[dict[str, Any]] = []
+        bull_cnt = 0
+        bear_cnt = 0
+        for pkey in all_keys:
+            er = eur_map.get(pkey)
+            ur = usd_map.get(pkey)
+            plbl = (er or ur or {}).get("periodLabel") or pkey
+            if cat == "gdp":
+                eur_str = _fmt_val(er["val"], "pct_signed") if er else "—"
+                usd_str = _fmt_val(ur["val"], "pct_signed") if ur else "—"
+            elif cat in ("cpi", "pce"):
+                eur_str = _fmt_val(er["val"], "pct") if er else "—"
+                usd_str = _fmt_val(ur["val"], "pct") if ur else "—"
+            elif cat == "nfp":
+                eur_str = _fmt_val(er["val"], "pct") if er else "—"
+                if ur:
+                    u_alq = us_unemp_by_period.get(pkey)
+                    usd_str = f"{_fmt_val(ur['val'], 'k')} · {u_alq:.1f}%" if u_alq is not None else _fmt_val(ur["val"], "k")
+                else:
+                    usd_str = "—"
+            else:  # ppi, retail
+                eur_str = _fmt_val(er["val"], "pct_signed") if er else "—"
+                usd_str = _fmt_val(ur["val"], "pct_signed") if ur else "—"
+
+            eur_sub = ""
+            if er:
+                if er.get("fcst") is not None:
+                    eur_sub = f"Prog. {_fmt_val(er['fcst'], 'pct_signed' if cat in ('gdp', 'ppi', 'retail') else 'pct')}"
+                elif er.get("tag"):
+                    eur_sub = er["tag"]
+            usd_sub = ""
+            if ur:
+                if ur.get("fcst") is not None:
+                    fkind = "k" if cat == "nfp" else ("pct_signed" if cat in ("gdp", "ppi", "retail") else "pct")
+                    usd_sub = f"Prog. {_fmt_val(ur['fcst'], fkind)}"
+                elif ur.get("tag"):
+                    usd_sub = ur["tag"]
+
+            imp_dir, imp_lbl, imp_note = _eval_cmp_impact(cat, er, ur, pkey)
+            if imp_dir == "bull":
+                bull_cnt += 1
+            elif imp_dir == "bear":
+                bear_cnt += 1
+
+            rows.append({
+                "periodKey": pkey,
+                "period": plbl,
+                "eurStr": eur_str,
+                "eurSub": eur_sub,
+                "usdStr": usd_str,
+                "usdSub": usd_sub,
+                "eurUsdDir": imp_dir,
+                "eurUsdLabel": imp_lbl,
+                "reason": imp_note,
+            })
+
+        latest_dir = rows[0]["eurUsdDir"] if rows else "neutral"
+        latest_lbl = rows[0]["eurUsdLabel"] if rows else "Neutral →"
+        comparison_tables.append({
+            "id": cat,
+            "title": title,
+            "subtitle": subtitle,
+            "eurCol": eur_col,
+            "usdCol": usd_col,
+            "latestDir": latest_dir,
+            "latestLabel": latest_lbl,
+            "bullCount": bull_cnt,
+            "bearCount": bear_cnt,
+            "rows": rows,
+        })
+
+    # ------------------------------------------------------------------
+    # PART B: 12-Month Historical Event -> Real EUR/USD Reaction Archive
+    # ------------------------------------------------------------------
+    # Exact high-impact release allowlist (country, lower_title) -> (cat, display_name, fmt_kind, lower_is_strong)
+    event_specs: dict[tuple[str, str], tuple[str, str, str, bool]] = {
+        # US high-impact
+        ("US", "non farm payrolls"): ("NFP", "US Non-Farm Payrolls (NFP)", "k", False),
+        ("US", "unemployment rate"): ("NFP", "US Arbeitslosenquote", "pct", True),
+        ("US", "inflation rate yoy"): ("CPI", "US CPI Inflation (YoY)", "pct", False),
+        ("US", "core inflation rate yoy"): ("CPI", "US Core CPI (YoY)", "pct", False),
+        ("US", "core pce price index yoy"): ("PCE", "US Core PCE (YoY)", "pct", False),
+        ("US", "ppi mom"): ("PPI", "US PPI Erzeugerpreise (MoM)", "pct_signed", False),
+        ("US", "retail sales mom"): ("RETAIL", "US Einzelhandel (MoM)", "pct_signed", False),
+        ("US", "gdp growth rate qoq adv"): ("GDP", "US BIP QoQ (Advance)", "pct_signed", False),
+        ("US", "gdp growth rate qoq 2nd est"): ("GDP", "US BIP QoQ (2. Schätz.)", "pct_signed", False),
+        ("US", "interest rate"): ("CB", "Fed FOMC Zinsentscheid", "pct2", False),
+        # EU high-impact
+        ("EU", "inflation rate yoy flash"): ("CPI", "EU HVPI Inflation YoY (Flash)", "pct", False),
+        ("EU", "core inflation rate yoy flash"): ("PCE", "EU Core HVPI YoY (Flash)", "pct", False),
+        ("EU", "ppi mom"): ("PPI", "EU PPI Erzeugerpreise (MoM)", "pct_signed", False),
+        ("EU", "retail sales mom"): ("RETAIL", "EU Einzelhandel (MoM)", "pct_signed", False),
+        ("EU", "gdp growth rate qoq flash"): ("GDP", "EU BIP QoQ (Flash)", "pct_signed", False),
+        ("EU", "unemployment rate"): ("NFP", "EU Arbeitslosenquote", "pct", True),
+        ("EU", "ecb interest rate decision"): ("CB", "EZB Zinsentscheid", "pct2", False),
+    }
+
+    reactions: list[dict[str, Any]] = []
+    seen_ev_sig: set[tuple[str, str, str]] = set()
+    for ev in events:
+        c = str(ev.get("country") or "").upper()
+        tl = str(ev.get("title") or "").strip().lower()
+        ind = str(ev.get("indicator") or "").strip().lower()
+        spec = event_specs.get((c, tl))
+        if not spec:
+            continue
+        # For US "interest rate", ensure it is the FOMC Fed Funds Target Rate
+        if c == "US" and tl == "interest rate" and "fomc" not in ind and "fed funds" not in ind:
+            continue
+        cat, disp_title, fkind, lower_is_strong = spec
+        dt_iso = str(ev.get("date") or "")[:10]
+        sig = (dt_iso, c, disp_title)
+        if sig in seen_ev_sig:
+            continue
+        seen_ev_sig.add(sig)
+
+        act = _num(ev.get("actual"))
+        fcst = _num(ev.get("forecast"))
+        prev = _num(ev.get("previous"))
+        if act is None:
+            continue
+
+        try:
+            dt_obj = datetime.strptime(dt_iso, "%Y-%m-%d")
+            days_ago = max(0, (today_dt - dt_obj).days)
+            date_de = dt_obj.strftime("%d.%m.%Y")
+        except Exception:
+            days_ago = 0
+            date_de = dt_iso
+
+        if days_ago > 370:
+            continue
+
+        # Determine surprise vs forecast (or vs previous for CB / missing forecast)
+        ref = fcst if fcst is not None else prev
+        tol = 5.0 if fkind == "k" else (0.04 if fkind == "pct2" else 0.04)
+        surprise = "inline"
+        if ref is not None:
+            delta = act - ref
+            if delta > tol:
+                surprise = "beat"
+            elif delta < -tol:
+                surprise = "miss"
+        # For Central Bank rate decisions, an actual Hike/Cut vs previous still carries directional signal
+        if cat == "CB" and surprise == "inline" and prev is not None:
+            if act - prev > 0.04:
+                surprise = "beat"
+            elif act - prev < -0.04:
+                surprise = "miss"
+
+        # Expected EUR/USD direction from textbook macro transmission
+        ccy = "USD" if c == "US" else "EUR"
+        expected_dir = "neutral"
+        if surprise in ("beat", "miss"):
+            is_bull_for_ccy = (surprise == "beat") if not lower_is_strong else (surprise == "miss")
+            if ccy == "EUR":
+                expected_dir = "bull" if is_bull_for_ccy else "bear"
+            else:
+                expected_dir = "bear" if is_bull_for_ccy else "bull"
+
+        exp_label = "EUR/USD ↑" if expected_dir == "bull" else ("EUR/USD ↓" if expected_dir == "bear" else "Neutral →")
+        fx_rx = _lookup_fx_reaction(dt_iso)
+        day_pips = fx_rx["dayPips"]
+        range_pips = fx_rx["rangePips"]
+        t2_pips = fx_rx["t2Pips"]
+
+        actual_dir = "flat"
+        if day_pips is not None:
+            if day_pips >= 6.0:
+                actual_dir = "bull"
+            elif day_pips <= -6.0:
+                actual_dir = "bear"
+
+        matched: bool | None = None
+        if expected_dir in ("bull", "bear") and day_pips is not None and abs(day_pips) >= 5.0:
+            matched = (expected_dir == "bull" and day_pips > 0) or (expected_dir == "bear" and day_pips < 0)
+
+        _, plbl = _parse_period(ev.get("period"), dt_iso)
+        reactions.append({
+            "dateIso": dt_iso,
+            "dateDe": date_de,
+            "daysAgo": days_ago,
+            "ccy": ccy,
+            "cat": cat,
+            "title": disp_title,
+            "period": plbl,
+            "prevStr": _fmt_val(prev, fkind),
+            "fcstStr": _fmt_val(fcst, fkind),
+            "actStr": _fmt_val(act, fkind),
+            "surprise": surprise,
+            "expectedDir": expected_dir,
+            "expectedLabel": exp_label,
+            "dayPips": day_pips,
+            "rangePips": range_pips,
+            "t2Pips": t2_pips,
+            "actualDir": actual_dir,
+            "matched": matched,
+        })
+
+    reactions.sort(key=lambda r: (r["dateIso"], r["ccy"]), reverse=True)
+
+    return {
+        "asOf": today_dt.strftime("%d.%m.%Y"),
+        "source": "TradingView Economic Calendar (US & EU) · Yahoo EURUSD=X Daily OHLC",
+        "comparisonTables": comparison_tables,
+        "eventReactions": reactions,
+    }
+
+
 def load_initial_dataset() -> dict[str, Any]:
     """Loads last persisted live snapshot if available, backfilling any new schema keys."""
     base = baseline_dataset()
@@ -4913,6 +5517,7 @@ def fetch_all_live() -> dict[str, Any]:
         "rates_trio_raw": lambda: fetch_rates_trio_futures(),
         "yields_2y_long": lambda: fetch_yields_2y_long_history(5),
         "fx_desk_raw": lambda: fetch_fx_desk_bundle(),
+        "macro_1y_raw": lambda: fetch_macro_1y_history_bundle(),
         "nyfed_overnight": lambda: fetch_nyfed_overnight(),
         "yahoo_vix": lambda: fetch_yahoo_daily_close("^VIX", "6mo", 140),
         "stfv_inputs": lambda: fetch_stfv_inputs(),
@@ -5433,6 +6038,10 @@ def fetch_all_live() -> dict[str, Any]:
         if isinstance(pe_cur, dict) and (pe_cur.get("claims") or {}).get("valK") is None and prev_pe_claims and prev_pe_claims.get("valK") is not None:
             pe_cur["claims"] = prev_pe_claims
         data["fxDesk"] = fx_desk_payload
+
+    macro_1y = results.get("macro_1y_raw")
+    if isinstance(macro_1y, dict) and macro_1y.get("comparisonTables"):
+        data["macroHistory1Y"] = macro_1y
 
     # Friendly source summary badges
     def group_ok(*keys: str, has_cached: bool = False) -> str:
