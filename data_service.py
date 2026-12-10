@@ -4069,19 +4069,115 @@ def build_fx_desk_payload(
         real_verdict = "US Realzins stabil (5T)"
         real_cls = "neutral"
 
-    def _curve_regime(sp_d5: float | None, long_d5: float | None) -> str:
+    def _curve_regime(sp_d5: float | None, long_d5: float | None, short_d5: float | None = None) -> tuple[str, str]:
         if sp_d5 is None or abs(sp_d5) < 2.0:
-            return "Kurve stabil"
+            return "STABLE", "Kurve stabil"
         if sp_d5 > 0:
-            return "Bear Steepener" if (long_d5 is not None and long_d5 > 0) else "Bull Steepener"
-        return "Bull Flattener" if (long_d5 is not None and long_d5 < 0) else "Bear Flattener"
+            if short_d5 is not None and short_d5 < 0 and (long_d5 is None or abs(short_d5) >= abs(long_d5)):
+                return "BULL_STEEP", "Bull Steepener"
+            if long_d5 is not None and long_d5 > 0:
+                return "BEAR_STEEP", "Bear Steepener"
+            return "BULL_STEEP", "Bull Steepener"
+        # sp_d5 < 0 (flattening)
+        if short_d5 is not None and short_d5 > 0 and (long_d5 is None or short_d5 >= abs(long_d5)):
+            return "BEAR_FLAT", "Bear Flattener"
+        if long_d5 is not None and long_d5 < 0:
+            return "BULL_FLAT", "Bull Flattener"
+        return "BEAR_FLAT", "Bear Flattener"
 
     us_2s10s = _pair_spread_bps("US10Y", "US2Y")
     if us_2s10s:
-        us_2s10s["regime"] = _curve_regime(us_2s10s.get("d5Bps"), us10_d5)
+        reg_key, reg_lbl = _curve_regime(us_2s10s.get("d5Bps"), us10_d5, us2_d5)
+        us_2s10s["regimeKey"] = reg_key
+        us_2s10s["regime"] = reg_lbl
+        us_2s10s["us10D5Bps"] = us10_d5
+        us_2s10s["us2D5Bps"] = us2_d5
+
+        # Aligned daily US10Y - US02Y spread history (bps)
+        h10_map = dict(ch.get("US10Y") or [])
+        h2_map = dict(ch.get("US2Y") or [])
+        common_d = sorted(set(h10_map.keys()) & set(h2_map.keys()))
+        sp_hist = [
+            {
+                "iso": d_iso,
+                "d": f"{d_iso[8:10]}.{d_iso[5:7]}",
+                "bps": round((h10_map[d_iso] - h2_map[d_iso]) * 100.0, 1),
+                "us10": round(h10_map[d_iso], 2),
+                "us2": round(h2_map[d_iso], 2),
+            }
+            for d_iso in common_d[-45:]
+        ]
+        # Append/align live intraday point if quote is fresher
+        if sp_hist:
+            sp_hist[-1]["bps"] = us_2s10s["bps"]
+            sp_hist[-1]["us10"] = us_2s10s["legA"]
+            sp_hist[-1]["us2"] = us_2s10s["legB"]
+            bps_arr = [x["bps"] for x in sp_hist]
+            us_2s10s["minBps"] = min(bps_arr)
+            us_2s10s["maxBps"] = max(bps_arr)
+            us_2s10s["d20Bps"] = round(us_2s10s["bps"] - sp_hist[max(0, len(sp_hist) - 21)]["bps"], 1)
+            us_2s10s["history"] = sp_hist
+
+        sp_bps = float(us_2s10s["bps"])
+        us_2s10s["inverted"] = sp_bps < 0.0
+        if sp_bps < 0.0:
+            us_2s10s["shapeLabel"] = "Invertiert (< 0 bp · Rezessionswarnung)"
+        elif sp_bps < 20.0:
+            us_2s10s["shapeLabel"] = "Flach (0–20 bp · Spätzyklus)"
+        elif sp_bps < 60.0:
+            us_2s10s["shapeLabel"] = "Normal positiv (20–60 bp)"
+        else:
+            us_2s10s["shapeLabel"] = "Steil (> 60 bp · Wachstum / Pivot)"
+
+        # Explicit EUR/USD impact interpretation by regime + inversion status
+        if reg_key == "BULL_STEEP":
+            us_2s10s["eurUsdCls"] = "strong"
+            us_2s10s["eurUsdTag"] = "EUR/USD ↑ BULLISH"
+            us_2s10s["eurUsdMeaning"] = (
+                "Bull Steepener (US02Y fällt schneller als US10Y): Der Markt preist Fed-Zinssenkungen ein — "
+                "der US-Zinsvorteil am kurzen Ende schmilzt rasch ab. Historisch das stärkste Kurven-Signal für steigende EUR/USD-Kurse."
+            )
+        elif reg_key == "BEAR_FLAT":
+            us_2s10s["eurUsdCls"] = "weak"
+            us_2s10s["eurUsdTag"] = "EUR/USD ↓ BEARISH"
+            us_2s10s["eurUsdMeaning"] = (
+                "Bear Flattener (US02Y steigt schneller als US10Y): Klassische hawkische Fed-Neubepreisung ('Higher for Longer') — "
+                "der kurze US-Zinsvorteil wächst und drückt EUR/USD strukturell abwärts."
+            )
+        elif reg_key == "BEAR_STEEP":
+            us_2s10s["eurUsdCls"] = "neutral"
+            us_2s10s["eurUsdTag"] = "EUR/USD ↔ VOLATIL / GEMISCHT"
+            us_2s10s["eurUsdMeaning"] = (
+                "Bear Steepener (US10Y steigt schneller als US02Y): Getrieben von Inflations-, Laufzeitprämien- oder US-Defizitsorgen. "
+                "Steigt dabei der US-Realzins (TIPS), stützt das den USD (EUR/USD ↓); überwiegt Fiskal-Misstrauen, profitiert EUR/USD ↑."
+            )
+        elif reg_key == "BULL_FLAT":
+            us_2s10s["eurUsdCls"] = "weak" if sp_bps < 20.0 else "neutral"
+            us_2s10s["eurUsdTag"] = "EUR/USD ↓/→ LEICHT BEARISH"
+            us_2s10s["eurUsdMeaning"] = (
+                "Bull Flattener (US10Y fällt schneller als US02Y): Konjunktur-Abkühlung & Safe-Haven-Käufe am langen Ende, "
+                "während die Fed das kurze Ende (US02Y) noch oben hält. Solange US02Y nicht mitfällt, bleibt der USD-Carry-Vorteil intakt (EUR/USD gebremst)."
+            )
+        else:
+            if sp_bps < 0.0:
+                us_2s10s["eurUsdCls"] = "weak"
+                us_2s10s["eurUsdTag"] = "EUR/USD ↓ (INVERTIERT)"
+                us_2s10s["eurUsdMeaning"] = (
+                    "Invertierte US-Kurve (US02Y > US10Y): Restriktive Geldpolitik stützt den USD über hohen Carry — "
+                    "erst ein scharfes Aufsteilen aus der Inversion (Bull Steepening) signalisiert die große EUR/USD-Trendwende nach oben."
+                )
+            else:
+                us_2s10s["eurUsdCls"] = "neutral"
+                us_2s10s["eurUsdTag"] = "EUR/USD → NEUTRAL"
+                us_2s10s["eurUsdMeaning"] = (
+                    "US 2s10s Kurve aktuell stabil (5T-Bewegung < 2 bp) — kein eigenständiger Kurven-Impuls; "
+                    "Richtung wird primär über US02Y−DE02Y Spread und Makro-Releases gesteuert."
+                )
+
     de_2s10s = _pair_spread_bps("DE10Y-DE", "DE2Y-DE")
     if de_2s10s:
-        de_2s10s["regime"] = _curve_regime(de_2s10s.get("d5Bps"), de10_d5)
+        _, de_reg_lbl = _curve_regime(de_2s10s.get("d5Bps"), de10_d5, de2_d5)
+        de_2s10s["regime"] = de_reg_lbl
 
     # 4A. Retail Sentiment Contrarian (FXSSI Multi-Broker)
     retail_out = None

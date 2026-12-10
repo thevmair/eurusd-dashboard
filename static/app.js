@@ -8214,6 +8214,110 @@ function renderFxDesk() {
       `;
     }
   }
+
+  // --- CARD 7: US10Y − US02Y ZINSKURVEN-SPREAD & EUR/USD-AUSWIRKUNG ---
+  const c210 = document.getElementById("fxd-us2s10s");
+  if (c210) {
+    const u = fd.realCurve?.us2s10s;
+    if (!u || typeof u.bps !== "number") {
+      c210.innerHTML = `<div class="fxd-card-head"><div><div class="fxd-card-title">7. US-Zinskurven-Spread (US10Y &minus; US02Y) &amp; EUR/USD-Einfluss</div><div class="fxd-card-sub">US-Renditekurve wird geladen…</div></div></div>`;
+    } else {
+      const hist = Array.isArray(u.history) ? u.history : [];
+      let chartSvg = "";
+      if (hist.length >= 4) {
+        const W = 520, H = 96, padX = 8, padY = 10;
+        const vals = hist.map(p => Number(p.bps));
+        const minV = Math.min(...vals, -5) - 4;
+        const maxV = Math.max(...vals, 25) + 4;
+        const span = Math.max(15, maxV - minV);
+        const xOf = (i) => padX + (i / (hist.length - 1)) * (W - padX * 2);
+        const yOf = (v) => H - padY - ((v - minV) / span) * (H - padY * 2);
+        const yZero = yOf(0);
+        const ptsStr = hist.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.bps).toFixed(1)}`).join(" ");
+        const areaStr = `${padX},${yZero.toFixed(1)} ${ptsStr} ${(W - padX).toFixed(1)},${yZero.toFixed(1)}`;
+        const lineCol = u.inverted ? "#ef4444" : (u.eurUsdCls === "strong" ? "#10b981" : u.eurUsdCls === "weak" ? "#f59e0b" : "#38bdf8");
+        chartSvg = `
+          <div class="hy-spark-wrap" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div class="mono" style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); margin-bottom:3px;">
+              <span>US10Y &minus; US02Y Verlauf (${escHtml(hist[0].d)} – ${escHtml(hist[hist.length - 1].d)})</span>
+              <span>Range: ${Number(u.minBps).toFixed(1)} bis ${Number(u.maxBps).toFixed(1)} bp · Inversion &lt; 0 bp</span>
+            </div>
+            <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" style="display:block;">
+              <rect x="${padX}" y="${yZero.toFixed(1)}" width="${W - padX * 2}" height="${Math.max(0, H - padY - yZero).toFixed(1)}" fill="rgba(239,68,68,0.08)"/>
+              <line x1="${padX}" y1="${yZero.toFixed(1)}" x2="${W - padX}" y2="${yZero.toFixed(1)}" stroke="rgba(239,68,68,0.6)" stroke-dasharray="4 3" stroke-width="1.2"/>
+              <text x="${W - padX - 2}" y="${Math.max(10, yZero - 3).toFixed(1)}" text-anchor="end" fill="rgba(239,68,68,0.8)" font-size="9.5" font-family="monospace">0 bp (Inversion)</text>
+              <polygon points="${areaStr}" fill="${lineCol}" fill-opacity="0.14"/>
+              <polyline points="${ptsStr}" fill="none" stroke="${lineCol}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+              <circle cx="${xOf(hist.length - 1).toFixed(1)}" cy="${yOf(u.bps).toFixed(1)}" r="3.6" fill="${lineCol}"/>
+            </svg>
+          </div>
+        `;
+      }
+
+      const fmtLegD = (v) => typeof v === "number"
+        ? `<strong style="color:${v > 0.5 ? "var(--weak)" : v < -0.5 ? "var(--strong)" : "var(--text-secondary)"};">${v >= 0 ? "+" : ""}${v.toFixed(1)} bp</strong>`
+        : "—";
+      const rk = u.regimeKey || "STABLE";
+      const spCol = u.inverted ? "var(--weak)" : u.bps < 20 ? "var(--neutral)" : "var(--strong)";
+
+      c210.innerHTML = `
+        <div class="fxd-card-head">
+          <div>
+            <div class="fxd-card-title">7. US-Zinskurven-Spread (US10Y &minus; US02Y) &amp; EUR/USD-Einfluss</div>
+            <div class="fxd-card-sub">Zinsdifferenz zwischen 10-jährigen und 2-jährigen US-Staatsanleihen · Zustand: <strong>${escHtml(u.shapeLabel || u.regime || "—")}</strong></div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="stance-chip mono" style="font-size:10.5px;">${escHtml(u.regime || "—")}</span>
+            <span class="status-pill ${escHtml(u.eurUsdCls || "neutral")}" style="padding:2px 9px; font-size:10.5px;"><span class="status-dot"></span>${escHtml(u.eurUsdTag || "EUR/USD →")}</span>
+          </div>
+        </div>
+
+        <div class="yc210-layout">
+          <div class="fxd-kv-grid mono">
+            <div class="fxd-kv">
+              <div class="fxd-kv-lbl"><span>Spread (US10Y &minus; US02Y)</span><span>${(u.bps / 100).toFixed(2)}%</span></div>
+              <div class="fxd-kv-val" style="color:${spCol};">${u.bps >= 0 ? "+" : ""}${u.bps.toFixed(1)} bps</div>
+              <div class="fxd-kv-meta">
+                <span>1T: ${fmtBp(u.d1Bps, false)}</span>
+                <span>5T: ${fmtBp(u.d5Bps, false)}</span>
+                <span>20T: ${typeof u.d20Bps === "number" ? fmtBp(u.d20Bps, false) : "—"}</span>
+              </div>
+            </div>
+            <div class="fxd-kv">
+              <div class="fxd-kv-lbl"><span>Bein-Zerlegung (5T &Delta;)</span><span>Welches Bein treibt?</span></div>
+              <div class="fxd-kv-val" style="font-size:15px;">10Y ${Number(u.legA).toFixed(2)}% <span style="color:var(--text-muted);">&minus;</span> 2Y ${Number(u.legB).toFixed(2)}%</div>
+              <div class="fxd-kv-meta">
+                <span>US10Y 5T: ${fmtLegD(u.us10D5Bps)}</span>
+                <span>US02Y 5T: ${fmtLegD(u.us2D5Bps)}</span>
+              </div>
+            </div>
+          </div>
+          ${chartSvg}
+        </div>
+
+        <div class="yc210-regimes">
+          <div class="yc210-reg-chip ${rk === "BULL_STEEP" ? "active" : ""}">
+            <strong>Bull Steepener (2Y &darr;&darr;)</strong>
+            <span style="color:var(--strong); font-weight:700;">EUR/USD &uarr; Bullish</span> &middot; Markt preist Fed-Cuts ein
+          </div>
+          <div class="yc210-reg-chip ${rk === "BEAR_FLAT" ? "active" : ""}">
+            <strong>Bear Flattener (2Y &uarr;&uarr;)</strong>
+            <span style="color:var(--weak); font-weight:700;">EUR/USD &darr; Bearish</span> &middot; Hawkische Fed / Higher-for-Longer
+          </div>
+          <div class="yc210-reg-chip ${rk === "BULL_FLAT" ? "active" : ""}">
+            <strong>Bull Flattener (10Y &darr;&darr;)</strong>
+            <span style="color:var(--neutral); font-weight:700;">EUR/USD &darr;/&rarr; Gebremst</span> &middot; Safe-Haven-10Y, 2Y hält USD
+          </div>
+          <div class="yc210-reg-chip ${rk === "BEAR_STEEP" ? "active" : ""}">
+            <strong>Bear Steepener (10Y &uarr;&uarr;)</strong>
+            <span style="color:var(--neutral); font-weight:700;">EUR/USD &harr; Volatil</span> &middot; Inflation / Defizit (TIPS prüfen!)
+          </div>
+        </div>
+
+        <div class="fxd-note"><strong>Was das aktuell für EUR/USD bedeutet:</strong> ${escHtml(u.eurUsdMeaning || "")}</div>
+      `;
+    }
+  }
 }
 
 function updateDeskStickyBar() {
