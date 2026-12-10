@@ -33,7 +33,7 @@ from typing import Any
 
 APP_NAME = "EUR/USD Pro Trading-Cockpit"
 APP_ID = "EURUSD.TradingCockpit.Desktop"
-APP_VERSION = "2026.12.10-r9"
+APP_VERSION = "2026.12.10-r10"
 DEFAULT_PORT = 18765
 
 

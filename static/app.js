@@ -8723,7 +8723,7 @@ function renderFxDesk() {
   // ---- Card 8: Live 4-Quadrant Economic Cycle Compass & Playbook ----
   const cycEl = document.getElementById("fxd-macrocycle");
   if (cycEl) {
-    const cyc = fxd.macroCycle;
+    const cyc = fd.macroCycle;
     if (!cyc || !cyc.usa || !Array.isArray(cyc.quads)) {
       cycEl.innerHTML = `
         <div class="fxd-card-head">
@@ -10266,32 +10266,35 @@ function renderAll() {
   document.getElementById("btn-scenario").textContent = scenarioMode ? "Szenario-Modus: Aktiv" : "Szenario-Modus: Aus";
   document.getElementById("btn-scenario").classList.toggle("btn-active", scenarioMode);
 
-  renderHero();
-  renderRatePath();
-  renderRatesTrio();
-  renderStfv();
-  renderFxDesk();
-  renderMtfAnalysis();
-  renderTradeCockpit();
-  renderMasterSynthesis();
-  renderEntrySignals();
-  renderBestOfBriefing();
-  initRiskCalcDefaults();
-  renderTradeJournal();
-  renderHistoryCharts();
-  renderMacroCompareTables();
-  renderMacro1YImpact();
-  renderMarketPulse();
-  renderYieldsProChart();
-  renderTables();
-  renderNewsTracker();
-  renderBankReports();
-  renderCalendar();
-  renderNews();
-  renderWeightsAndSources();
-  initDeskStickyNav();
-  updateDeskStickyBar();
-  initDeskAlerts();
+  const safeRun = (name, fn) => {
+    try { fn(); } catch (err) { console.error(`[renderAll] ${name} failed:`, err); }
+  };
+  safeRun("renderHero", renderHero);
+  safeRun("renderRatePath", renderRatePath);
+  safeRun("renderRatesTrio", renderRatesTrio);
+  safeRun("renderStfv", renderStfv);
+  safeRun("renderFxDesk", renderFxDesk);
+  safeRun("renderMtfAnalysis", renderMtfAnalysis);
+  safeRun("renderTradeCockpit", renderTradeCockpit);
+  safeRun("renderMasterSynthesis", renderMasterSynthesis);
+  safeRun("renderEntrySignals", renderEntrySignals);
+  safeRun("renderBestOfBriefing", renderBestOfBriefing);
+  safeRun("initRiskCalcDefaults", initRiskCalcDefaults);
+  safeRun("renderTradeJournal", renderTradeJournal);
+  safeRun("renderHistoryCharts", renderHistoryCharts);
+  safeRun("renderMacroCompareTables", renderMacroCompareTables);
+  safeRun("renderMacro1YImpact", renderMacro1YImpact);
+  safeRun("renderMarketPulse", renderMarketPulse);
+  safeRun("renderYieldsProChart", renderYieldsProChart);
+  safeRun("renderTables", renderTables);
+  safeRun("renderNewsTracker", renderNewsTracker);
+  safeRun("renderBankReports", renderBankReports);
+  safeRun("renderCalendar", renderCalendar);
+  safeRun("renderNews", renderNews);
+  safeRun("renderWeightsAndSources", renderWeightsAndSources);
+  safeRun("initDeskStickyNav", initDeskStickyNav);
+  safeRun("updateDeskStickyBar", updateDeskStickyBar);
+  safeRun("initDeskAlerts", initDeskAlerts);
 }
 
 // ============================================================================
