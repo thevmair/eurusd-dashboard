@@ -1223,7 +1223,7 @@ function renderMacro1YImpact() {
 
     const allRows = Array.isArray(rows) ? rows : [];
     if (!allRows.length) {
-      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Daten werden beim nächsten Live-Update geladen …</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Daten werden beim nächsten Live-Update geladen …</td></tr>`;
       if (infoEl) infoEl.textContent = "Seite 1 von 1 · 0 Werte";
       if (prevBtn) prevBtn.disabled = true;
       if (nextBtn) nextBtn.disabled = true;
@@ -1266,10 +1266,14 @@ function renderMacro1YImpact() {
         : `<span class="ecb-ind-link">${escHtml(r.label)}</span>`;
       const subHtml = r.sub ? `<span class="ecb-ind-sub">${escHtml(r.sub)}</span>` : "";
 
+      const fcst2Html = r.val2
+        ? `<span class="ecb-fcst-val2">${escHtml(r.fcst2 || "—")}</span>${r.unit2 ? `<span class="ecb-ist-unit">${escHtml(r.unit2)}</span>` : ""}`
+        : "";
       const ist2Html = r.val2
         ? `<span class="ecb-ist-val2">${escHtml(r.val2)}</span>${r.unit2 ? `<span class="ecb-ist-unit">${escHtml(r.unit2)}</span>` : ""}`
         : "";
 
+      const istCls = r.surprise === "beat" ? "ecb-ist-val is-beat" : (r.surprise === "miss" ? "ecb-ist-val is-miss" : "ecb-ist-val");
       const winExtra = r.multiInWindow ? ` ·<br/>weitere Termine` : "";
 
       return `
@@ -1284,7 +1288,12 @@ function renderMacro1YImpact() {
           </td>
           <td class="ecb-period-cell">${escHtml(r.period || "")}</td>
           <td class="num">
-            <span class="ecb-ist-val">${escHtml(r.val1 || "—")}</span>
+            <span class="ecb-fcst-val">${escHtml(r.fcst1 || "—")}</span>
+            ${r.unit1 ? `<span class="ecb-ist-unit">${escHtml(r.unit1)}</span>` : ""}
+            ${fcst2Html}
+          </td>
+          <td class="num">
+            <span class="${istCls}">${escHtml(r.val1 || "—")}</span>
             ${r.unit1 ? `<span class="ecb-ist-unit">${escHtml(r.unit1)}</span>` : ""}
             ${ist2Html}
           </td>

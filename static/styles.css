@@ -6271,13 +6271,36 @@ html {
 .ecb-ist-val {
   display: block;
   color: #f1f5f9;
-  font-weight: 600;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ecb-ist-val.is-beat {
+  color: #86efac;
+}
+
+.ecb-ist-val.is-miss {
+  color: #fca5a5;
+}
+
+.ecb-fcst-val {
+  display: block;
+  color: #94a3b8;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ecb-fcst-val2 {
+  display: block;
+  color: #94a3b8;
+  font-weight: 500;
+  margin-top: 4px;
   white-space: nowrap;
 }
 
 .ecb-ist-unit {
   display: block;
-  font-size: 11px;
+  font-size: 10.6px;
   color: #7c93a3;
   margin-top: 1px;
   line-height: 1.25;
@@ -6286,7 +6309,7 @@ html {
 .ecb-ist-val2 {
   display: block;
   color: #cbd5e1;
-  font-weight: 500;
+  font-weight: 600;
   margin-top: 4px;
   white-space: nowrap;
 }

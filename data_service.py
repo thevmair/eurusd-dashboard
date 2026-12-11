@@ -6109,17 +6109,18 @@ def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
     }
 
     # Pre-index US CPI MoM by release date so CPI YoY + MoM merge cleanly into one row (and MoM-only rows still appear!)
-    us_cpi_mom_by_date: dict[str, tuple[float, str, datetime]] = {}
+    us_cpi_mom_by_date: dict[str, tuple[float, float | None, str, datetime]] = {}
     us_cpi_yoy_dates: set[str] = set()
     for ev in events:
         if str(ev.get("country") or "").upper() == "US":
             tl = str(ev.get("title") or "").strip().lower()
             v_dt = _parse_tv_vienna(ev.get("date"))
             act_v = _num(ev.get("actual"))
+            fcst_v = _num(ev.get("forecast"))
             if v_dt and act_v is not None:
                 d_key = v_dt.strftime("%Y-%m-%d")
                 if tl == "inflation rate mom":
-                    us_cpi_mom_by_date[d_key] = (act_v, _fmt_period_de_full(ev.get("period"), d_key), v_dt)
+                    us_cpi_mom_by_date[d_key] = (act_v, fcst_v, _fmt_period_de_full(ev.get("period"), d_key), v_dt)
                 elif tl == "inflation rate yoy":
                     us_cpi_yoy_dates.add(d_key)
 
@@ -6135,10 +6136,20 @@ def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
         region, ind_key, ind_label, sub_lbl, unit_lbl, fmt_mode, src_url = spec
         v_dt = _parse_tv_vienna(ev.get("date"))
         act_v = _num(ev.get("actual"))
+        fcst_v = _num(ev.get("forecast"))
         if v_dt is None or act_v is None:
             continue
         d_iso = v_dt.strftime("%Y-%m-%d")
         # Skip standalone CPI_MOM when CPI YoY exists on the same date (we merge MoM under YoY)
+        fcst1_str, fcst2_str = "—", ""
+        surprise_flag = "inline"
+        tol_s = 5.0 if fmt_mode == "jobs" else 0.04
+        if fcst_v is not None:
+            if act_v - fcst_v > tol_s:
+                surprise_flag = "beat"
+            elif act_v - fcst_v < -tol_s:
+                surprise_flag = "miss"
+
         if ind_key == "CPI_MOM":
             if d_iso in us_cpi_yoy_dates:
                 continue
@@ -6147,14 +6158,18 @@ def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
             sub_lbl = "Jahresrate laut BLS nicht verfügbar"
             val1_str, unit1_str = "—", ""
             val2_str, unit2_str = _fmt_de_num(act_v, "pct_signed"), "M/M"
+            fcst1_str = "—"
+            fcst2_str = _fmt_de_num(fcst_v, "pct_signed") if fcst_v is not None else "—"
         else:
             val1_str = _fmt_de_num(act_v, fmt_mode)
             unit1_str = unit_lbl
+            fcst1_str = _fmt_de_num(fcst_v, fmt_mode) if fcst_v is not None else "—"
             val2_str, unit2_str = "", ""
             if region == "usa" and ind_key == "CPI" and d_iso in us_cpi_mom_by_date:
-                mom_v = us_cpi_mom_by_date[d_iso][0]
+                mom_v, mom_f = us_cpi_mom_by_date[d_iso][0], us_cpi_mom_by_date[d_iso][1]
                 val2_str = _fmt_de_num(mom_v, "pct_signed")
                 unit2_str = "M/M"
+                fcst2_str = _fmt_de_num(mom_f, "pct_signed") if mom_f is not None else "—"
 
         dedup_sig = (region, d_iso, ind_key, sub_lbl)
         if dedup_sig in seen_split_keys:
@@ -6175,10 +6190,13 @@ def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
             "sub": sub_lbl,
             "url": src_url,
             "period": _fmt_period_de_full(ev.get("period"), d_iso),
+            "fcst1": fcst1_str,
+            "fcst2": fcst2_str,
             "val1": val1_str,
             "unit1": unit1_str,
             "val2": val2_str,
             "unit2": unit2_str,
+            "surprise": surprise_flag,
             "pips": ecb_w["pips"],
             "pct": ecb_w["pct"],
             "winKey": ecb_w["winKey"],
