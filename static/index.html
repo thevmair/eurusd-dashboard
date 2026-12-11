@@ -1055,70 +1055,81 @@
       </div>
     </section>
 
-    <!-- 12-Month Historical Event Reactions on EUR/USD -->
-    <section class="panel panel-pad macro-1y-panel" id="macro-1y-impact-panel" aria-label="Historische Event-Reaktionen auf EUR/USD bis zu 1 Jahr zurück">
-      <div class="macro-sec-head">
-        <div>
-          <div class="eyebrow">12-Monats-Rückblick · Echte EUR/USD Kursreaktion auf US- &amp; EU-Daten</div>
-          <h3 class="panel-title">Was haben vergangene Makro-Daten beim EUR/USD wirklich bewirkt? (1 Jahr)</h3>
-          <p class="section-sub" style="margin-top:2px;">Jeder wichtige Release (NFP, CPI, PCE, PPI, Retail Sales, GDP, EZB &amp; Fed) der letzten 12 Monate gegen den tatsächlichen EUR/USD Tages-Move (Pips), Intraday-Range &amp; T+2-Folgetage.</p>
-        </div>
-        <div class="macro-head-right">
-          <span class="stance-chip mono" id="m1y-count-chip">—</span>
-        </div>
+    <!-- 12-Month Split USA & Eurozone Archive measured on official ECB EUR/USD Reference Rate -->
+    <section class="panel panel-pad ecb-arc-panel" id="macro-1y-impact-panel" aria-label="Historische Makro-Veröffentlichungen USA und Eurozone mit EUR/USD EZB-Referenzkurs-Reaktion">
+      <div class="ecb-arc-banner">
+        <strong>EUR/USD danach</strong> misst die Bewegung vom letzten EZB-Referenzkurs vor der Meldung zum ersten danach. Das ist keine Tick- oder Minutenreaktion. Liegen mehrere Meldungen im Fenster, lässt sich die Bewegung nicht einer einzelnen zuschreiben.
       </div>
 
-      <div class="m1y-controls">
-        <div class="m1y-ctrl-group" id="m1y-range-btns" role="group" aria-label="Zeitraum">
-          <span class="m1y-ctrl-lbl">Zeitraum:</span>
-          <button type="button" class="mflt-btn" data-m1y-range="95">3M</button>
-          <button type="button" class="mflt-btn" data-m1y-range="185">6M</button>
-          <button type="button" class="mflt-btn active" data-m1y-range="375">12M (1 Jahr)</button>
+      <div class="ecb-arc-grid">
+        <!-- Left Column: USA -->
+        <div class="ecb-arc-col" id="ecb-arc-usa-col">
+          <div class="ecb-arc-col-head">
+            <h3 class="ecb-arc-col-title">USA</h3>
+            <label class="ecb-arc-filter">
+              <span>Indikator</span>
+              <select id="ecb-arc-usa-select" class="ecb-arc-select" aria-label="USA Indikator filtern">
+                <option value="ALL">Alle Indikatoren</option>
+              </select>
+            </label>
+          </div>
+          <div class="ecb-arc-tbl-wrap">
+            <table class="ecb-arc-table">
+              <thead>
+                <tr>
+                  <th>Termin</th>
+                  <th>Veröffentlichung</th>
+                  <th>Berichtszeitraum</th>
+                  <th class="num">Ist</th>
+                  <th class="num">EUR/USD<br/>danach</th>
+                </tr>
+              </thead>
+              <tbody id="ecb-arc-usa-body">
+                <tr><td colspan="5" class="empty-state">Lade USA-Veröffentlichungen …</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="ecb-arc-pager">
+            <button type="button" class="ecb-arc-pg-btn" id="ecb-arc-usa-prev">Zurück</button>
+            <span class="ecb-arc-pg-info" id="ecb-arc-usa-info">Seite 1 von 1 · 0 Werte</span>
+            <button type="button" class="ecb-arc-pg-btn" id="ecb-arc-usa-next">Weiter</button>
+          </div>
         </div>
-        <div class="m1y-ctrl-group" id="m1y-ccy-btns" role="group" aria-label="Region">
-          <span class="m1y-ctrl-lbl">Region:</span>
-          <button type="button" class="mflt-btn active" data-m1y-ccy="ALL">Alle</button>
-          <button type="button" class="mflt-btn" data-m1y-ccy="USD">USA (USD)</button>
-          <button type="button" class="mflt-btn" data-m1y-ccy="EUR">Europa (EUR)</button>
-        </div>
-        <div class="m1y-ctrl-group" id="m1y-cat-btns" role="group" aria-label="Kategorie">
-          <span class="m1y-ctrl-lbl">Daten:</span>
-          <button type="button" class="mflt-btn active" data-m1y-cat="ALL">Alle</button>
-          <button type="button" class="mflt-btn" data-m1y-cat="NFP">NFP</button>
-          <button type="button" class="mflt-btn" data-m1y-cat="CPI">CPI</button>
-          <button type="button" class="mflt-btn" data-m1y-cat="PCE">PCE</button>
-          <button type="button" class="mflt-btn" data-m1y-cat="PPI">PPI</button>
-          <button type="button" class="mflt-btn" data-m1y-cat="RETAIL">Retail</button>
-          <button type="button" class="mflt-btn" data-m1y-cat="GDP">GDP</button>
-          <button type="button" class="mflt-btn" data-m1y-cat="CB">EZB / Fed</button>
+
+        <!-- Right Column: Eurozone -->
+        <div class="ecb-arc-col" id="ecb-arc-eu-col">
+          <div class="ecb-arc-col-head">
+            <h3 class="ecb-arc-col-title">Eurozone</h3>
+            <label class="ecb-arc-filter">
+              <span>Indikator</span>
+              <select id="ecb-arc-eu-select" class="ecb-arc-select" aria-label="Eurozone Indikator filtern">
+                <option value="ALL">Alle Indikatoren</option>
+              </select>
+            </label>
+          </div>
+          <div class="ecb-arc-tbl-wrap">
+            <table class="ecb-arc-table">
+              <thead>
+                <tr>
+                  <th>Termin</th>
+                  <th>Veröffentlichung</th>
+                  <th>Berichtszeitraum</th>
+                  <th class="num">Ist</th>
+                  <th class="num">EUR/USD<br/>danach</th>
+                </tr>
+              </thead>
+              <tbody id="ecb-arc-eu-body">
+                <tr><td colspan="5" class="empty-state">Lade Eurozone-Veröffentlichungen …</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="ecb-arc-pager">
+            <button type="button" class="ecb-arc-pg-btn" id="ecb-arc-eu-prev">Zurück</button>
+            <span class="ecb-arc-pg-info" id="ecb-arc-eu-info">Seite 1 von 1 · 0 Werte</span>
+            <button type="button" class="ecb-arc-pg-btn" id="ecb-arc-eu-next">Weiter</button>
+          </div>
         </div>
       </div>
-
-      <div class="m1y-kpi-strip" id="m1y-kpi-strip"></div>
-
-      <div class="m1y-table-wrap">
-        <table class="m1y-table">
-          <thead>
-            <tr>
-              <th>Datum</th>
-              <th>Währ.</th>
-              <th>Event (Periode)</th>
-              <th class="num">Vorher</th>
-              <th class="num">Prog.</th>
-              <th class="num">Ist</th>
-              <th>Erwartung</th>
-              <th class="num">EUR/USD Tag</th>
-              <th class="num">Range</th>
-              <th class="num">T+2 Tage</th>
-              <th style="text-align:center;">Check</th>
-            </tr>
-          </thead>
-          <tbody id="m1y-table-body">
-            <tr><td colspan="11" class="empty-state">Lade 12-Monats-Reaktionsarchiv …</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="m1y-footnote" id="m1y-footnote">Quelle: TradingView Economic Calendar (US &amp; EU) &middot; Yahoo Finance EURUSD=X Daily OHLC. „Check“ prüft, ob EUR/USD am Release-Tag in die erwartete Makro-Richtung lief (&ge; 5 Pips; „&mdash;“ bei Inline-Zahlen).</div>
     </section>
 
     <!-- Market Pulse: 1) Yield Spreads & VIX  |  2) Leading Indicators (PMI, Jobless Claims, COT) -->

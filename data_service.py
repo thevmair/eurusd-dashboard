@@ -5257,11 +5257,34 @@ def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
         except Exception:
             return []
 
+    def _fetch_ecb_ref_rates() -> list[tuple[str, float]]:
+        start_iso_ecb = (now_utc - timedelta(days=405)).strftime("%Y-%m-%d")
+        url = f"{ECB_API_BASE}EXR/D.USD.EUR.SP00.A?startPeriod={start_iso_ecb}&format=csvdata"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": tv_headers["User-Agent"]})
+            with urllib.request.urlopen(req, timeout=14) as resp:
+                txt = resp.read().decode("utf-8", errors="ignore")
+            out_r: list[tuple[str, float]] = []
+            for row in csv.DictReader(io.StringIO(txt)):
+                tp = (row.get("TIME_PERIOD") or "").strip()
+                ov = (row.get("OBS_VALUE") or "").strip()
+                if len(tp) == 10 and ov:
+                    try:
+                        out_r.append((tp, float(ov)))
+                    except Exception:
+                        pass
+            out_r.sort(key=lambda x: x[0])
+            return out_r
+        except Exception:
+            return []
+
     chunks = [(375, 313), (312, 250), (249, 187), (186, 124), (123, 62), (61, 0)]
     raw_events: list[dict[str, Any]] = []
     fx_bars: list[dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=7) as pool:
+    ecb_ref_rates: list[tuple[str, float]] = []
+    with ThreadPoolExecutor(max_workers=8) as pool:
         f_fx = pool.submit(_fetch_eurusd_daily)
+        f_ecb = pool.submit(_fetch_ecb_ref_rates)
         f_chunks = [pool.submit(_fetch_tv_chunk, a, b) for a, b in chunks]
         for fut in f_chunks:
             try:
@@ -5272,6 +5295,10 @@ def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
             fx_bars = f_fx.result() or []
         except Exception:
             fx_bars = []
+        try:
+            ecb_ref_rates = f_ecb.result() or []
+        except Exception:
+            ecb_ref_rates = []
 
     if not raw_events:
         return None
@@ -5955,14 +5982,240 @@ def fetch_macro_1y_history_bundle() -> dict[str, Any] | None:
         ("gdp", "GDP / BIP (QoQ ann.)", "%", cmp_store["gdp"]["usd"], "pct_signed", False, True),
     ])
 
+    # ------------------------------------------------------------------
+    # PART D: Side-by-Side USA & Eurozone Archive measured on official
+    # ECB EUR/USD Reference Rate Windows (14:15 Europe/Vienna fixing)
+    # ------------------------------------------------------------------
+    try:
+        from zoneinfo import ZoneInfo
+        _TZ_VIENNA = ZoneInfo("Europe/Vienna")
+    except Exception:
+        _TZ_VIENNA = timezone(timedelta(hours=1))
+
+    # Precompute ECB fixing timestamps in Europe/Vienna (14:15 local time each ECB business day)
+    ecb_fixings: list[tuple[datetime, str, float]] = []
+    for d_iso, rate_v in ecb_ref_rates:
+        try:
+            y_i, m_i, d_i = int(d_iso[0:4]), int(d_iso[5:7]), int(d_iso[8:10])
+            fix_dt = datetime(y_i, m_i, d_i, 14, 15, 0, tzinfo=_TZ_VIENNA)
+            ecb_fixings.append((fix_dt, d_iso, rate_v))
+        except Exception:
+            pass
+    ecb_fixings.sort(key=lambda x: x[0])
+
+    def _lookup_ecb_window(rel_vienna: datetime) -> dict[str, Any]:
+        if len(ecb_fixings) < 2:
+            return {"pips": None, "pct": None, "winKey": "", "winLabel": ""}
+        before_idx = -1
+        after_idx = -1
+        for i, (fdt, _, _) in enumerate(ecb_fixings):
+            if fdt < rel_vienna:
+                before_idx = i
+            elif fdt > rel_vienna:
+                after_idx = i
+                break
+        if before_idx < 0 or after_idx < 0:
+            return {"pips": None, "pct": None, "winKey": "", "winLabel": ""}
+        _, b_iso, b_rate = ecb_fixings[before_idx]
+        _, a_iso, a_rate = ecb_fixings[after_idx]
+        pips = round((a_rate - b_rate) * 10000.0, 1)
+        pct = round(((a_rate / b_rate) - 1.0) * 100.0, 2) if b_rate else 0.0
+        win_lbl = f"{b_iso[8:10]}.{b_iso[5:7]}. bis {a_iso[8:10]}.{a_iso[5:7]}."
+        return {
+            "pips": pips,
+            "pct": pct,
+            "winKey": f"{b_iso}_{a_iso}",
+            "winLabel": win_lbl,
+        }
+
+    _MON_DE_LONG = {
+        "jan": "Jan.", "feb": "Feb.", "mar": "Mär.", "apr": "Apr.", "may": "Mai", "jun": "Jun.",
+        "jul": "Jul.", "aug": "Aug.", "sep": "Sep.", "oct": "Okt.", "nov": "Nov.", "dec": "Dez.",
+    }
+
+    def _fmt_period_de_full(raw_p: Any, fallback_iso: str) -> str:
+        p = str(raw_p or "").strip()
+        mq = re.match(r"^Q([1-4])\s+(\d{4})$", p, re.I)
+        if mq:
+            return f"Q{mq.group(1)} {mq.group(2)}"
+        mm = re.match(r"^([A-Za-z]{3})\.?\s+(\d{4})$", p)
+        if mm:
+            m_de = _MON_DE_LONG.get(mm.group(1).lower())
+            if m_de:
+                return f"{m_de} {mm.group(2)}"
+        try:
+            dt = datetime.strptime(fallback_iso[:10], "%Y-%m-%d")
+            m_de = ["", "Jan.", "Feb.", "Mär.", "Apr.", "Mai", "Jun.", "Jul.", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."][dt.month]
+            return f"{m_de} {dt.year}"
+        except Exception:
+            return p or fallback_iso[:7]
+
+    def _fmt_de_num(val: float | None, mode: str) -> str:
+        if val is None:
+            return "—"
+        if mode == "jobs":
+            # TradingView NFP is in thousands (e.g. -6 => -6 000, 165 => +165 000)
+            n = int(round(val * 1000))
+            sgn = "+" if n > 0 else ("−" if n < 0 else "")
+            digits = f"{abs(n):,}".replace(",", " ")
+            return f"{sgn}{digits}"
+        if mode == "pct_signed":
+            sgn = "+" if val > 0 else ("−" if val < 0 else "")
+            return f"{sgn}{abs(val):.1f} %".replace(".", ",")
+        # unsigned / standard pct (keep minus if negative)
+        sgn = "−" if val < 0 else ""
+        return f"{sgn}{abs(val):.1f} %".replace(".", ",")
+
+    def _parse_tv_vienna(raw_date: Any) -> datetime | None:
+        s = str(raw_date or "").strip()
+        if not s:
+            return None
+        try:
+            if s.endswith("Z"):
+                s = s[:-1] + "+00:00"
+            dt_u = datetime.fromisoformat(s)
+            if dt_u.tzinfo is None:
+                dt_u = dt_u.replace(tzinfo=timezone.utc)
+            return dt_u.astimezone(_TZ_VIENNA)
+        except Exception:
+            return None
+
+    # Exact specs matching USA & Eurozone tables
+    # key: (country, lower_title) -> (region, ind_key, ind_label, subtitle, unit_lbl, fmt_mode, url)
+    _SPLIT_SPECS: dict[tuple[str, str], tuple[str, str, str, str, str, str, str]] = {
+        # USA
+        ("US", "inflation rate yoy"): ("usa", "CPI", "CPI", "", "J/J", "pct", "https://www.bls.gov/cpi/"),
+        ("US", "inflation rate mom"): ("usa", "CPI_MOM", "CPI", "", "M/M", "pct_signed", "https://www.bls.gov/cpi/"),
+        ("US", "unemployment rate"): ("usa", "Arbeitslosenquote", "Arbeitslosenquote", "", "Niveau", "pct", "https://www.bls.gov/cps/"),
+        ("US", "non farm payrolls"): ("usa", "NFP", "NFP", "", "Stellen", "jobs", "https://www.bls.gov/ces/"),
+        ("US", "core pce price index mom"): ("usa", "Kern-PCE", "Kern-PCE", "", "M/M", "pct", "https://www.bea.gov/data/personal-consumption-expenditures-price-index"),
+        ("US", "gdp growth rate qoq adv"): ("usa", "BIP (GDP)", "BIP (GDP)", "Erste Schätzung", "Q/Q annualisiert", "pct", "https://www.bea.gov/data/gdp/gross-domestic-product"),
+        ("US", "gdp growth rate qoq 2nd est"): ("usa", "BIP (GDP)", "BIP (GDP)", "Zweite Schätzung", "Q/Q annualisiert", "pct", "https://www.bea.gov/data/gdp/gross-domestic-product"),
+        ("US", "gdp growth rate qoq final"): ("usa", "BIP (GDP)", "BIP (GDP)", "Endwert", "Q/Q annualisiert", "pct", "https://www.bea.gov/data/gdp/gross-domestic-product"),
+        ("US", "ppi mom"): ("usa", "PPI", "PPI", "", "M/M", "pct", "https://www.bls.gov/ppi/"),
+        ("US", "retail sales mom"): ("usa", "Einzelhandel", "Einzelhandel", "", "M/M", "pct", "https://www.census.gov/retail/sales.html"),
+        # Eurozone
+        ("EU", "gdp growth rate qoq flash"): ("eurozone", "BIP (GDP)", "BIP (GDP)", "Schnellschätzung", "Q/Q", "pct", "https://ec.europa.eu/eurostat/web/national-accounts"),
+        ("EU", "gdp growth rate qoq 2nd est"): ("eurozone", "BIP (GDP)", "BIP (GDP)", "Zweite Schätzung", "Q/Q", "pct", "https://ec.europa.eu/eurostat/web/national-accounts"),
+        ("EU", "gdp growth rate qoq 3rd est"): ("eurozone", "BIP (GDP)", "BIP (GDP)", "Schätzung/Revision", "Q/Q", "pct", "https://ec.europa.eu/eurostat/web/national-accounts"),
+        ("EU", "employment change qoq prel"): ("eurozone", "Beschäftigung", "Beschäftigung", "Schnellschätzung", "Q/Q", "pct", "https://ec.europa.eu/eurostat/web/labour-market"),
+        ("EU", "employment change qoq final"): ("eurozone", "Beschäftigung", "Beschäftigung", "Schätzung/Revision", "Q/Q", "pct", "https://ec.europa.eu/eurostat/web/labour-market"),
+        ("EU", "retail sales mom"): ("eurozone", "Einzelhandel", "Einzelhandel", "", "M/M", "pct", "https://ec.europa.eu/eurostat/web/short-term-business-statistics"),
+        ("EU", "ppi mom"): ("eurozone", "PPI", "PPI", "", "M/M", "pct", "https://ec.europa.eu/eurostat/web/short-term-business-statistics"),
+        ("EU", "unemployment rate"): ("eurozone", "Arbeitslosenquote", "Arbeitslosenquote", "", "Niveau", "pct", "https://ec.europa.eu/eurostat/web/labour-market"),
+        ("EU", "inflation rate yoy flash"): ("eurozone", "HVPI (CPI)", "HVPI (CPI)", "Schnellschätzung", "J/J", "pct", "https://ec.europa.eu/eurostat/web/hicp"),
+        ("EU", "inflation rate yoy final"): ("eurozone", "HVPI (CPI)", "HVPI (CPI)", "Endwert", "J/J", "pct", "https://ec.europa.eu/eurostat/web/hicp"),
+        ("EU", "industrial production mom"): ("eurozone", "Industrieproduktion", "Industrieproduktion", "", "M/M", "pct", "https://ec.europa.eu/eurostat/web/short-term-business-statistics"),
+    }
+
+    # Pre-index US CPI MoM by release date so CPI YoY + MoM merge cleanly into one row (and MoM-only rows still appear!)
+    us_cpi_mom_by_date: dict[str, tuple[float, str, datetime]] = {}
+    us_cpi_yoy_dates: set[str] = set()
+    for ev in events:
+        if str(ev.get("country") or "").upper() == "US":
+            tl = str(ev.get("title") or "").strip().lower()
+            v_dt = _parse_tv_vienna(ev.get("date"))
+            act_v = _num(ev.get("actual"))
+            if v_dt and act_v is not None:
+                d_key = v_dt.strftime("%Y-%m-%d")
+                if tl == "inflation rate mom":
+                    us_cpi_mom_by_date[d_key] = (act_v, _fmt_period_de_full(ev.get("period"), d_key), v_dt)
+                elif tl == "inflation rate yoy":
+                    us_cpi_yoy_dates.add(d_key)
+
+    split_rows_all: list[dict[str, Any]] = []
+    seen_split_keys: set[tuple[str, str, str, str]] = set()
+
+    for ev in events:
+        c = str(ev.get("country") or "").upper()
+        tl = str(ev.get("title") or "").strip().lower()
+        spec = _SPLIT_SPECS.get((c, tl))
+        if not spec:
+            continue
+        region, ind_key, ind_label, sub_lbl, unit_lbl, fmt_mode, src_url = spec
+        v_dt = _parse_tv_vienna(ev.get("date"))
+        act_v = _num(ev.get("actual"))
+        if v_dt is None or act_v is None:
+            continue
+        d_iso = v_dt.strftime("%Y-%m-%d")
+        # Skip standalone CPI_MOM when CPI YoY exists on the same date (we merge MoM under YoY)
+        if ind_key == "CPI_MOM":
+            if d_iso in us_cpi_yoy_dates:
+                continue
+            # MoM-only CPI release (e.g. Oct 2026 where YoY wasn't published)
+            ind_key = "CPI"
+            sub_lbl = "Jahresrate laut BLS nicht verfügbar"
+            val1_str, unit1_str = "—", ""
+            val2_str, unit2_str = _fmt_de_num(act_v, "pct_signed"), "M/M"
+        else:
+            val1_str = _fmt_de_num(act_v, fmt_mode)
+            unit1_str = unit_lbl
+            val2_str, unit2_str = "", ""
+            if region == "usa" and ind_key == "CPI" and d_iso in us_cpi_mom_by_date:
+                mom_v = us_cpi_mom_by_date[d_iso][0]
+                val2_str = _fmt_de_num(mom_v, "pct_signed")
+                unit2_str = "M/M"
+
+        dedup_sig = (region, d_iso, ind_key, sub_lbl)
+        if dedup_sig in seen_split_keys:
+            continue
+        seen_split_keys.add(dedup_sig)
+
+        ecb_w = _lookup_ecb_window(v_dt)
+        if ecb_w["pips"] is None:
+            continue
+
+        split_rows_all.append({
+            "region": region,
+            "sortTs": int(v_dt.timestamp()),
+            "dateDe": v_dt.strftime("%d.%m.%Y"),
+            "timeVienna": v_dt.strftime("%H:%M Wien"),
+            "indKey": ind_key,
+            "label": ind_label,
+            "sub": sub_lbl,
+            "url": src_url,
+            "period": _fmt_period_de_full(ev.get("period"), d_iso),
+            "val1": val1_str,
+            "unit1": unit1_str,
+            "val2": val2_str,
+            "unit2": unit2_str,
+            "pips": ecb_w["pips"],
+            "pct": ecb_w["pct"],
+            "winKey": ecb_w["winKey"],
+            "winLabel": ecb_w["winLabel"],
+        })
+
+    # Count releases per ECB window across ALL regions to flag "weitere Termine"
+    win_counts: dict[str, int] = {}
+    for row in split_rows_all:
+        wk = row["winKey"]
+        if wk:
+            win_counts[wk] = win_counts.get(wk, 0) + 1
+    for row in split_rows_all:
+        row["multiInWindow"] = win_counts.get(row["winKey"], 0) > 1
+        row.pop("winKey", None)
+
+    usa_split = sorted([r for r in split_rows_all if r["region"] == "usa"], key=lambda x: (x["sortTs"], x["label"]), reverse=True)
+    eu_split = sorted([r for r in split_rows_all if r["region"] == "eurozone"], key=lambda x: (x["sortTs"], x["label"]), reverse=True)
+    for r in usa_split:
+        r.pop("region", None)
+        r.pop("sortTs", None)
+    for r in eu_split:
+        r.pop("region", None)
+        r.pop("sortTs", None)
+
     return {
         "asOf": today_dt.strftime("%d.%m.%Y"),
-        "source": "TradingView Economic Calendar (US & EU) · Yahoo EURUSD=X Daily OHLC",
+        "source": "TradingView Economic Calendar (US & EU) · EZB-Referenzkurs (EXR/D.USD.EUR.SP00.A)",
         "comparisonTables": comparison_tables,
         "regionMatrices": {
             "months": months_meta,
             "eur": eur_matrix_rows,
             "dxy": dxy_matrix_rows,
+        },
+        "ecbSplitArchive": {
+            "usa": usa_split,
+            "eurozone": eu_split,
         },
         "eventReactions": reactions,
     }

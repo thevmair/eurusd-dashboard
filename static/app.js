@@ -1153,133 +1153,158 @@ function renderMacroCompareTables() {
   wrap.innerHTML = parts.join("");
 }
 
-function renderMacro1YImpact() {
-  bindMacro1YControlsOnce();
-  const tbody = document.getElementById("m1y-table-body");
-  const kpiStrip = document.getElementById("m1y-kpi-strip");
-  const countChip = document.getElementById("m1y-count-chip");
-  if (!tbody || !kpiStrip) return;
+// Independent filter & pagination state for USA & Eurozone ECB archive
+const ecbArcState = {
+  usa: { ind: "ALL", page: 1 },
+  eurozone: { ind: "ALL", page: 1 },
+  bound: false,
+};
 
-  const m1y = state.macroHistory1Y;
-  const allRows = (m1y && Array.isArray(m1y.eventReactions)) ? m1y.eventReactions : [];
-  if (!allRows.length) {
-    kpiStrip.innerHTML = "";
-    tbody.innerHTML = `<tr><td colspan="11" class="empty-state">12-Monats-Reaktionsarchiv wird beim nächsten Live-Update geladen …</td></tr>`;
-    if (countChip) countChip.textContent = "—";
-    return;
-  }
+function bindEcbArchiveControlsOnce() {
+  if (ecbArcState.bound) return;
+  ecbArcState.bound = true;
 
-  const filtered = allRows.filter((r) => {
-    if (typeof r.daysAgo === "number" && r.daysAgo > m1yRangeDays) return false;
-    if (m1yCcyFilter !== "ALL" && r.ccy !== m1yCcyFilter) return false;
-    if (m1yCatFilter !== "ALL" && r.cat !== m1yCatFilter) return false;
-    return true;
-  });
-
-  if (countChip) {
-    countChip.textContent = `${filtered.length} Releases`;
-  }
-
-  // Compute dynamic KPIs for active filter
-  const withDay = filtered.filter((r) => typeof r.dayPips === "number" && Number.isFinite(r.dayPips));
-  const withRange = filtered.filter((r) => typeof r.rangePips === "number" && Number.isFinite(r.rangePips));
-  const avgAbsDay = withDay.length
-    ? (withDay.reduce((s, r) => s + Math.abs(r.dayPips), 0) / withDay.length)
-    : null;
-  const avgRange = withRange.length
-    ? (withRange.reduce((s, r) => s + r.rangePips, 0) / withRange.length)
-    : null;
-
-  let biggest = null;
-  withDay.forEach((r) => {
-    if (!biggest || Math.abs(r.dayPips) > Math.abs(biggest.dayPips)) biggest = r;
-  });
-
-  const evalRows = filtered.filter((r) => r.matched === true || r.matched === false);
-  const hits = evalRows.filter((r) => r.matched === true).length;
-  const hitRate = evalRows.length ? Math.round((hits / evalRows.length) * 100) : null;
-
-  const eurCnt = filtered.filter((r) => r.ccy === "EUR").length;
-  const usdCnt = filtered.filter((r) => r.ccy === "USD").length;
-
-  const bigCls = biggest ? (biggest.dayPips >= 0 ? "pips-pos" : "pips-neg") : "";
-  const bigValStr = biggest ? `${biggest.dayPips >= 0 ? "+" : ""}${biggest.dayPips.toFixed(0)} Pips` : "—";
-  const bigSubStr = biggest ? `${biggest.dateDe} · ${biggest.title}` : "Keine Daten";
-
-  kpiStrip.innerHTML = `
-    <div class="m1y-kpi">
-      <div class="m1y-kpi-lbl">Gefilterte Releases</div>
-      <div class="m1y-kpi-val mono">${filtered.length}</div>
-      <div class="m1y-kpi-sub">USA: ${usdCnt} · Europa: ${eurCnt}</div>
-    </div>
-    <div class="m1y-kpi">
-      <div class="m1y-kpi-lbl">&Oslash; EUR/USD Tages-Move</div>
-      <div class="m1y-kpi-val mono">${avgAbsDay !== null ? `&plusmn;${avgAbsDay.toFixed(1)} Pips` : "—"}</div>
-      <div class="m1y-kpi-sub">Absoluter Close-zu-Close Move</div>
-    </div>
-    <div class="m1y-kpi">
-      <div class="m1y-kpi-lbl">&Oslash; Intraday-Range</div>
-      <div class="m1y-kpi-val mono">${avgRange !== null ? `${avgRange.toFixed(1)} Pips` : "—"}</div>
-      <div class="m1y-kpi-sub">High-Low-Spanne am Event-Tag</div>
-    </div>
-    <div class="m1y-kpi">
-      <div class="m1y-kpi-lbl">Gr&ouml;&szlig;ter EUR/USD Move</div>
-      <div class="m1y-kpi-val mono ${bigCls}">${bigValStr}</div>
-      <div class="m1y-kpi-sub" title="${escHtml(bigSubStr)}">${escHtml(bigSubStr)}</div>
-    </div>
-    <div class="m1y-kpi">
-      <div class="m1y-kpi-lbl">Makro-Trefferquote</div>
-      <div class="m1y-kpi-val mono">${hitRate !== null ? `${hitRate}%` : "—"}</div>
-      <div class="m1y-kpi-sub">${evalRows.length ? `${hits} von ${evalRows.length} Beat/Miss best&auml;tigt` : "Zu wenig Beat/Miss-Daten"}</div>
-    </div>
-  `;
-
-  if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="11" class="empty-state">Keine Releases für diese Filterkombination gefunden.</td></tr>`;
-    return;
-  }
-
-  const fmtPips = (v) => {
-    if (typeof v !== "number" || !Number.isFinite(v)) return `<span class="pips-flat">—</span>`;
-    const cls = v >= 6 ? "pips-pos" : (v <= -6 ? "pips-neg" : "pips-flat");
-    const sign = v > 0 ? "+" : "";
-    return `<span class="${cls} mono">${sign}${v.toFixed(1)}p</span>`;
+  const wire = (regionKey, selId, prevId, nextId) => {
+    const sel = document.getElementById(selId);
+    const prev = document.getElementById(prevId);
+    const next = document.getElementById(nextId);
+    if (sel) {
+      sel.addEventListener("change", () => {
+        ecbArcState[regionKey].ind = sel.value || "ALL";
+        ecbArcState[regionKey].page = 1;
+        renderMacro1YImpact();
+      });
+    }
+    if (prev) {
+      prev.addEventListener("click", () => {
+        if (ecbArcState[regionKey].page > 1) {
+          ecbArcState[regionKey].page -= 1;
+          renderMacro1YImpact();
+        }
+      });
+    }
+    if (next) {
+      next.addEventListener("click", () => {
+        ecbArcState[regionKey].page += 1;
+        renderMacro1YImpact();
+      });
+    }
   };
 
-  tbody.innerHTML = filtered.map((r) => {
-    const ccyCls = r.ccy === "EUR" ? "eur" : "usd";
-    const actCls = r.surprise === "beat" ? "m1y-act-beat" : (r.surprise === "miss" ? "m1y-act-miss" : "m1y-act-inline");
-    const expCls = r.expectedDir === "bull" ? "bull" : (r.expectedDir === "bear" ? "bear" : "neutral");
-    const rangeHtml = (typeof r.rangePips === "number" && Number.isFinite(r.rangePips))
-      ? `<span class="mono" style="color:var(--text-secondary);">${r.rangePips.toFixed(0)}p</span>`
-      : `<span class="pips-flat">—</span>`;
-    let chkHtml = `<span class="m1y-check na" title="Inline oder <5 Pips Move">—</span>`;
-    if (r.matched === true) {
-      chkHtml = `<span class="m1y-check hit" title="EUR/USD lief in erwartete Richtung">&#10003;</span>`;
-    } else if (r.matched === false) {
-      chkHtml = `<span class="m1y-check miss" title="EUR/USD lief gegen die Lehrbuch-Erwartung (z. B. eingepreist / Gegen-Event)">&#10007;</span>`;
+  wire("usa", "ecb-arc-usa-select", "ecb-arc-usa-prev", "ecb-arc-usa-next");
+  wire("eurozone", "ecb-arc-eu-select", "ecb-arc-eu-prev", "ecb-arc-eu-next");
+}
+
+function renderMacro1YImpact() {
+  bindMacro1YControlsOnce();
+  bindEcbArchiveControlsOnce();
+
+  const m1y = state.macroHistory1Y;
+  const split = (m1y && m1y.ecbSplitArchive) ? m1y.ecbSplitArchive : null;
+
+  const fmtDePips = (v) => {
+    if (typeof v !== "number" || !Number.isFinite(v)) return "—";
+    const sgn = v > 0 ? "+" : (v < 0 ? "−" : "");
+    return `${sgn}${Math.abs(v).toFixed(1).replace(".", ",")} Pips`;
+  };
+  const fmtDePct = (v) => {
+    if (typeof v !== "number" || !Number.isFinite(v)) return "";
+    const sgn = v > 0 ? "+" : (v < 0 ? "−" : "");
+    return `${sgn}${Math.abs(v).toFixed(2).replace(".", ",")} %`;
+  };
+
+  const renderColumn = (regionKey, rows, selId, bodyId, infoId, prevId, nextId) => {
+    const sel = document.getElementById(selId);
+    const tbody = document.getElementById(bodyId);
+    const infoEl = document.getElementById(infoId);
+    const prevBtn = document.getElementById(prevId);
+    const nextBtn = document.getElementById(nextId);
+    if (!tbody) return;
+
+    const allRows = Array.isArray(rows) ? rows : [];
+    if (!allRows.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Daten werden beim nächsten Live-Update geladen …</td></tr>`;
+      if (infoEl) infoEl.textContent = "Seite 1 von 1 · 0 Werte";
+      if (prevBtn) prevBtn.disabled = true;
+      if (nextBtn) nextBtn.disabled = true;
+      return;
     }
 
-    return `
-      <tr>
-        <td class="mono" style="white-space:nowrap; color:var(--text-secondary);">${escHtml(r.dateDe)}</td>
-        <td><span class="m1y-ccy-tag ${ccyCls}">${escHtml(r.ccy)}</span></td>
-        <td>
-          <span class="m1y-cat-mini">${escHtml(r.cat)}</span>
-          <strong style="color:var(--text); font-weight:600;">${escHtml(r.title)}</strong>
-          ${r.period ? `<span style="color:var(--text-muted); font-size:10.5px; margin-left:4px;">(${escHtml(r.period)})</span>` : ""}
-        </td>
-        <td class="num mono" style="color:var(--text-muted);">${escHtml(r.prevStr)}</td>
-        <td class="num mono" style="color:var(--text-secondary);">${escHtml(r.fcstStr)}</td>
-        <td class="num mono"><span class="${actCls}">${escHtml(r.actStr)}</span></td>
-        <td><span class="fx-imp-pill ${expCls}">${escHtml(r.expectedLabel)}</span></td>
-        <td class="num">${fmtPips(r.dayPips)}</td>
-        <td class="num">${rangeHtml}</td>
-        <td class="num">${fmtPips(r.t2Pips)}</td>
-        <td style="text-align:center;">${chkHtml}</td>
-      </tr>
-    `;
-  }).join("");
+    // Populate indicator dropdown cleanly while keeping current selection
+    if (sel) {
+      const uniqInds = [];
+      allRows.forEach((r) => {
+        if (r.indKey && !uniqInds.includes(r.indKey)) uniqInds.push(r.indKey);
+      });
+      const curVal = ecbArcState[regionKey].ind || "ALL";
+      const optsSig = uniqInds.join("|");
+      if (sel.dataset.optsSig !== optsSig) {
+        sel.dataset.optsSig = optsSig;
+        sel.innerHTML = `<option value="ALL">Alle Indikatoren</option>` +
+          uniqInds.map((k) => `<option value="${escHtml(k)}">${escHtml(k)}</option>`).join("");
+      }
+      sel.value = (curVal === "ALL" || uniqInds.includes(curVal)) ? curVal : "ALL";
+      ecbArcState[regionKey].ind = sel.value;
+    }
+
+    const activeInd = ecbArcState[regionKey].ind || "ALL";
+    const filtered = activeInd === "ALL" ? allRows : allRows.filter((r) => r.indKey === activeInd);
+
+    const perPage = 10;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+    if (ecbArcState[regionKey].page > totalPages) ecbArcState[regionKey].page = totalPages;
+    if (ecbArcState[regionKey].page < 1) ecbArcState[regionKey].page = 1;
+    const curPage = ecbArcState[regionKey].page;
+
+    const slice = filtered.slice((curPage - 1) * perPage, curPage * perPage);
+
+    tbody.innerHTML = slice.map((r) => {
+      const pips = Number(r.pips);
+      const mvCls = pips > 0 ? "pos" : (pips < 0 ? "neg" : "flat");
+      const linkHtml = r.url
+        ? `<a class="ecb-ind-link" href="${escHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escHtml(r.label)}</a>`
+        : `<span class="ecb-ind-link">${escHtml(r.label)}</span>`;
+      const subHtml = r.sub ? `<span class="ecb-ind-sub">${escHtml(r.sub)}</span>` : "";
+
+      const ist2Html = r.val2
+        ? `<span class="ecb-ist-val2">${escHtml(r.val2)}</span>${r.unit2 ? `<span class="ecb-ist-unit">${escHtml(r.unit2)}</span>` : ""}`
+        : "";
+
+      const winExtra = r.multiInWindow ? ` ·<br/>weitere Termine` : "";
+
+      return `
+        <tr>
+          <td>
+            <span class="ecb-date-main">${escHtml(r.dateDe)}</span>
+            <span class="ecb-date-sub">${escHtml(r.timeVienna || "")}</span>
+          </td>
+          <td>
+            ${linkHtml}
+            ${subHtml}
+          </td>
+          <td class="ecb-period-cell">${escHtml(r.period || "")}</td>
+          <td class="num">
+            <span class="ecb-ist-val">${escHtml(r.val1 || "—")}</span>
+            ${r.unit1 ? `<span class="ecb-ist-unit">${escHtml(r.unit1)}</span>` : ""}
+            ${ist2Html}
+          </td>
+          <td class="num">
+            <span class="ecb-fx-move ${mvCls}">${escHtml(fmtDePips(pips))} &middot;<br/>${escHtml(fmtDePct(r.pct))}</span>
+            <span class="ecb-fx-win">${escHtml(r.winLabel || "")}${winExtra}</span>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    if (infoEl) {
+      infoEl.textContent = `Seite ${curPage} von ${totalPages} · ${filtered.length} Werte`;
+    }
+    if (prevBtn) prevBtn.disabled = curPage <= 1;
+    if (nextBtn) nextBtn.disabled = curPage >= totalPages;
+  };
+
+  renderColumn("usa", split ? split.usa : [], "ecb-arc-usa-select", "ecb-arc-usa-body", "ecb-arc-usa-info", "ecb-arc-usa-prev", "ecb-arc-usa-next");
+  renderColumn("eurozone", split ? split.eurozone : [], "ecb-arc-eu-select", "ecb-arc-eu-body", "ecb-arc-eu-info", "ecb-arc-eu-prev", "ecb-arc-eu-next");
 }
 
 function buildPulseCurveSvg(points, opts) {
