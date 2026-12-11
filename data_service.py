@@ -3438,17 +3438,31 @@ def build_rates_trio_payload(
 
     # Detect concrete movement differences / divergences across the 3 charts + US02Y/DE02Y legs
     divergences: list[str] = []
+    divergence_items: list[dict[str, str]] = []
+
+    def _add_div(text: str, imp_tag: str, imp_cls: str, imp_text: str) -> None:
+        divergences.append(text)
+        divergence_items.append({
+            "text": text,
+            "impactTag": imp_tag,
+            "impactCls": imp_cls,
+            "impactText": imp_text,
+        })
+
     us_curve_div = (
         (st_sofr["eurUsdSig5d"] == "BULL" and st_zq["eurUsdSig5d"] == "BEAR")
         or (st_sofr["eurUsdSig5d"] == "BEAR" and st_zq["eurUsdSig5d"] == "BULL")
         or abs(st_sofr["d5Bps"] - st_zq["d5Bps"]) >= 12.0
     )
-    spread_div_5d = (
+    zq_vs_sp_div = (
         (st_zq["eurUsdSig5d"] == "BULL" and st_sp["eurUsdSig5d"] == "BEAR")
         or (st_zq["eurUsdSig5d"] == "BEAR" and st_sp["eurUsdSig5d"] == "BULL")
-        or (st_sofr["eurUsdSig5d"] == "BULL" and st_sp["eurUsdSig5d"] == "BEAR")
+    )
+    sofr_vs_sp_div = (
+        (st_sofr["eurUsdSig5d"] == "BULL" and st_sp["eurUsdSig5d"] == "BEAR")
         or (st_sofr["eurUsdSig5d"] == "BEAR" and st_sp["eurUsdSig5d"] == "BULL")
     )
+    spread_div_5d = zq_vs_sp_div or sofr_vs_sp_div
     # Check directly whether US02Y itself runs against ZQ (remember: ZQ rising = dovish, US02Y rising = hawkish)
     us2y_vs_zq_div = (
         (st_zq["d5Bps"] > 2.5 and d5_us > 2.5)
@@ -3462,34 +3476,101 @@ def build_rates_trio_payload(
     if spread_div_5d:
         if de_share >= 60 and not us2y_vs_zq_div:
             if st_sp["eurUsdSig5d"] == "BEAR":
-                divergences.append(
-                    f"DE02Y-Treiber ({de_share}% Anteil, 5T): US-Futures steigen (ZQ {st_zq['d5Bps']:+.1f} bp) & US02Y ({d5_us:+.1f} bp) läuft mit, aber DE02Y taucht um {d5_de:+.1f} bp ab → echte EZB-/Euro-Schwäche weitet den Spread ({d5_sp:+.1f} bp) aus."
+                _add_div(
+                    f"DE02Y-Treiber ({de_share}% Anteil, 5T): US-Futures steigen (ZQ {st_zq['d5Bps']:+.1f} bp) & US02Y ({d5_us:+.1f} bp) läuft mit, aber DE02Y taucht um {d5_de:+.1f} bp ab → echte EZB-/Euro-Schwäche weitet den Spread ({d5_sp:+.1f} bp) aus.",
+                    "EUR/USD ↓ gebremst",
+                    "weak",
+                    "EZB-/Euro-Schwäche deckelt EUR/USD direkt — selbst bei weicheren US-Futures scheitern Long-Ausbrüche häufig an Widerständen (Short-Vorteil an Rallyes).",
                 )
             else:
-                divergences.append(
-                    f"DE02Y-Treiber ({de_share}% Anteil, 5T): US-Futures fallen (ZQ {st_zq['d5Bps']:+.1f} bp) & US02Y ({d5_us:+.1f} bp) läuft mit, aber DE02Y zieht um {d5_de:+.1f} bp stärker an → EZB-Stütze engt den Spread ({d5_sp:+.1f} bp) ein."
+                _add_div(
+                    f"DE02Y-Treiber ({de_share}% Anteil, 5T): US-Futures fallen (ZQ {st_zq['d5Bps']:+.1f} bp) & US02Y ({d5_us:+.1f} bp) läuft mit, aber DE02Y zieht um {d5_de:+.1f} bp stärker an → EZB-Stütze engt den Spread ({d5_sp:+.1f} bp) ein.",
+                    "EUR/USD ↑ relativ robust",
+                    "strong",
+                    "Hawkishere EZB fängt US-Zinsdruck ab — EUR/USD hält sich zäh nach unten, Rücksetzer werden eher gekauft (Shorts laufen schwerfällig).",
                 )
         elif us2y_vs_zq_div and us_share >= 60:
-            divergences.append(
-                f"US-Kurven-Divergenz (US02Y vs. Futures, {us_share}% US-Anteil): US02Y ({d5_us:+.1f} bp) läuft gegen {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp), während DE02Y ({d5_de:+.1f} bp) kaum treibt → Verformung in der US-Kurve (2J vs. 12M), kein reines EZB-Abtauchen."
+            _add_div(
+                f"US-Kurven-Divergenz (US02Y vs. Futures, {us_share}% US-Anteil): US02Y ({d5_us:+.1f} bp) läuft gegen {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp), während DE02Y ({d5_de:+.1f} bp) kaum treibt → Verformung in der US-Kurve (2J vs. 12M), kein reines EZB-Abtauchen.",
+                "EUR/USD ↔ Fehlausbruch-Risiko",
+                "neutral",
+                "Anleihemarkt (2J) und Fed-Futures widersprechen sich — typische Übergangsphase mit Fehlausbrüchen im EUR/USD, bis sich eine Seite durchsetzt.",
             )
         else:
-            divergences.append(
-                f"Transatlantische Divergenz (5T): Spread {d5_sp:+.1f} bp (Zerlegung: US02Y {d5_us:+.1f} bp / DE02Y {d5_de:+.1f} bp → {sp_driver_label}) läuft gegen US-Futures ({trio_raw['zqLabel']} {st_zq['d5Bps']:+.1f} bp)."
+            # Name the actual opposing US future accurately
+            if sofr_vs_sp_div and not zq_vs_sp_div:
+                opp_lbl = f"{trio_raw['sr3Label']} {st_sofr['d5Bps']:+.1f} bp"
+            elif zq_vs_sp_div and not sofr_vs_sp_div:
+                opp_lbl = f"{trio_raw['zqLabel']} {st_zq['d5Bps']:+.1f} bp"
+            else:
+                opp_lbl = f"{trio_raw['sr3Label']} {st_sofr['d5Bps']:+.1f} / {trio_raw['zqLabel']} {st_zq['d5Bps']:+.1f} bp"
+            if st_sp["eurUsdSig5d"] == "BULL":
+                imp_tag, imp_cls = "EUR/USD ↑ gebremst (Choppy)", "neutral"
+                imp_txt = "Der fallende 2J-Spread stützt EUR/USD zwar als Basis, aber das gegenläufige US-Geldmarkt-Bein bremst Rallyes kurzfristig aus → hohe Fakeout-Gefahr bei Ausbrüchen; Pullbacks sind sauberer als Breakouts."
+            else:
+                imp_tag, imp_cls = "EUR/USD ↓ gebremst (Squeeze-Risiko)", "neutral"
+                imp_txt = "Der steigende 2J-Spread drückt EUR/USD noch, aber gegenläufige US-Futures preisen bereits Entlastung ein → Risiko von scharfen Short-Squeezes; späte Shorts im Support meiden."
+            _add_div(
+                f"Transatlantische Divergenz (5T): Spread {d5_sp:+.1f} bp (Zerlegung: US02Y {d5_us:+.1f} bp / DE02Y {d5_de:+.1f} bp → {sp_driver_label}) läuft gegen US-Futures ({opp_lbl}).",
+                imp_tag,
+                imp_cls,
+                imp_txt,
             )
     elif us2y_vs_zq_div:
-        divergences.append(
-            f"US-Kurven-Spannung (5T): US02Y ({d5_us:+.1f} bp) und {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp) preisen den US-Zinspfad gegensätzlich ein (DE02Y: {d5_de:+.1f} bp → {sp_driver_label})."
+        _add_div(
+            f"US-Kurven-Spannung (5T): US02Y ({d5_us:+.1f} bp) und {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bp) preisen den US-Zinspfad gegensätzlich ein (DE02Y: {d5_de:+.1f} bp → {sp_driver_label}).",
+            "EUR/USD ↔ Richtungs-Unsicherheit",
+            "neutral",
+            "Unklarer US-Zinspfad zwischen 2J-Anleihe und Fed-Futures führt im EUR/USD meist zu nervösem Hin-und-Her statt sauberem Trend.",
         )
 
     if us_curve_div:
-        divergences.append(
-            f"US-Kurven-Unterschied (5T): {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bps) und {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bps) laufen auseinander — unterschiedliche Einpreisung von Front-End vs. 12M-Fed-Pfad."
+        if st_sofr["d5Bps"] < st_zq["d5Bps"]:
+            c_tag, c_cls = "Kurzfristig ↓ · Mittel-Basis ↑", "neutral"
+            c_txt = "Front-End (SOFR) bleibt straffer („kurzfristig länger hoch“), während 12M-ZQ schon tiefere Zinsen einpreist → EUR/USD-Rallyes werden intraday/kurzfristig gedeckelt, tiefere Dips aber mittelbar aufgefangen."
+        else:
+            c_tag, c_cls = "Kurzfristig ↑ · Mittel-Deckel ↓", "neutral"
+            c_txt = "Front-End (SOFR) entspannt schneller als der spätere 12M-Pfad (ZQ) → kurzfristige EUR/USD-Spikes nach oben neigen zur Umkehr, sobald der höhere Endzins wieder dominiert."
+        _add_div(
+            f"US-Kurven-Unterschied (5T): {trio_raw['sr3Label']} ({st_sofr['d5Bps']:+.1f} bps) und {trio_raw['zqLabel']} ({st_zq['d5Bps']:+.1f} bps) laufen auseinander — unterschiedliche Einpreisung von Front-End vs. 12M-Fed-Pfad.",
+            c_tag,
+            c_cls,
+            c_txt,
         )
     if smt_struct_div:
-        divergences.append(
-            f"Struktur-Unterschied (20T-Range): {trio_raw['zqLabel']} steht bei {st_zq['pos20Pct']}% seiner 20T-Spanne, während US02Y−DE02Y (invers) bei {inv_sp_pos}% steht (Abstand {smt_struct_gap} Pkt. → potenzielle Zins-SMT-Divergenz)."
+        _add_div(
+            f"Struktur-Unterschied (20T-Range): {trio_raw['zqLabel']} steht bei {st_zq['pos20Pct']}% seiner 20T-Spanne, während US02Y−DE02Y (invers) bei {inv_sp_pos}% steht (Abstand {smt_struct_gap} Pkt. → potenzielle Zins-SMT-Divergenz).",
+            "Reversal-Frühwarnsignal",
+            "neutral",
+            "Eine Zinskurve markiert 20T-Extreme, die andere bestätigt nicht mehr — klassisches Erschöpfungssignal im EUR/USD (oft Vorbote einer mehrtägigen Gegenbewegung; Gewinne enger absichern).",
         )
+
+    # Overall EUR/USD implication summary when divergences are active
+    divergence_impact: dict[str, str] | None = None
+    if divergence_items:
+        b_votes = [st_sofr["eurUsdSig5d"], st_sp["eurUsdSig5d"], st_zq["eurUsdSig5d"]].count("BULL")
+        s_votes = [st_sofr["eurUsdSig5d"], st_sp["eurUsdSig5d"], st_zq["eurUsdSig5d"]].count("BEAR")
+        if b_votes > s_votes:
+            di_badge = "EUR/USD ↑ gedämpft · Choppy"
+            di_cls = "neutral"
+            di_sum = "Die Mehrheit (2 von 3 Zinskurven) stützt zwar eine leichte EUR/USD-Aufwärtsbasis, aber das gegenläufige Bein bremst saubere Trend-Ausbrüche aus — hohe Gefahr von Fehlausbrüchen (Fakeouts)."
+            di_rule = "Trading-Konsequenz: Keine Long-Breakouts jagen · nur an klaren Pullbacks / Liquiditäts-Sweeps mit reduzierter Größe einsteigen und Teilgewinne schneller sichern, bis wieder 3/3 Gleichlauf herrscht."
+        elif s_votes > b_votes:
+            di_badge = "EUR/USD ↓ gedämpft · Squeeze-Gefahr"
+            di_cls = "neutral"
+            di_sum = "Die Mehrheit (2 von 3 Zinskurven) drückt zwar leicht auf EUR/USD ↓, aber die Gegenbewegung im dritten Bein sorgt für unruhige Rückläufe und Short-Squeeze-Risiko."
+            di_rule = "Trading-Konsequenz: Keine späten Shorts tief in Unterstützungen jagen · bevorzugt Rallyes in Widerstände mit reduzierter Größe handeln, bis alle 3 Zinskurven wieder synchron fallen."
+        else:
+            di_badge = "EUR/USD ↔ Volatil / Range"
+            di_cls = "neutral"
+            di_sum = "Gegensätzliche Signale zwischen Front-End, 2J-Spread und 12M-Fed-Pfad neutralisieren die klare Trendrichtung — der EUR/USD tendiert in solchen Phasen zu Range-Handel und Stop-Hunts."
+            di_rule = "Trading-Konsequenz: Trendfolge pausieren · kleinere Positionsgröße, Range-Kanten (PDH/PDL, Session-High/Low) handeln und auf Auflösung der Divergenz warten."
+        divergence_impact = {
+            "badge": di_badge,
+            "cls": di_cls,
+            "summary": di_sum,
+            "tradingRule": di_rule,
+        }
 
     # Build intraday 5M swing & sentiment reversal indicator (e.g. post-CPI spike & fade)
     u2_iv = ci.get("US2Y") or None
@@ -3685,6 +3766,8 @@ def build_rates_trio_payload(
         "headline": headline,
         "detail": detail,
         "divergences": divergences,
+        "divergenceItems": divergence_items,
+        "divergenceImpact": divergence_impact,
         "corrSofrZq20d": corr_sofr_zq,
         "corrZqSpread20d": corr_zq_sp,
         "spreadDecomp": spread_decomp,

@@ -6021,6 +6021,81 @@ html {
   font-weight: 600;
 }
 
+/* EUR/USD Impact Addendum inside Divergence Box */
+.rt-div-item-imp {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+  font-size: 10.9px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.rt-div-imp-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 9.8px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rt-div-imp-tag.strong {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.rt-div-imp-tag.weak {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.rt-div-imp-tag.neutral {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fde68a;
+  border: 1px solid rgba(245, 158, 11, 0.38);
+}
+
+.rt-div-impact-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  border-left: 3px solid #f59e0b;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.2px;
+  line-height: 1.44;
+}
+
+.rt-div-impact-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text);
+}
+
+.rt-div-impact-txt {
+  color: var(--text-secondary);
+}
+
+.rt-div-impact-rule {
+  color: #fde68a;
+  font-weight: 600;
+  font-size: 10.9px;
+}
+
+
 
 
 

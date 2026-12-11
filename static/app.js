@@ -6134,8 +6134,91 @@ function renderRatesTrio() {
     ? `<div class="rt-horizon-note ${hMeta.intradayConflict ? "is-conflict" : ""}">${escHtml(hMeta.timingNote)}</div>`
     : "";
 
-  const divList = Array.isArray(rt.divergences) && rt.divergences.length
-    ? `<ul class="rt-div-list">${rt.divergences.map(d => `<li>${escHtml(d)}</li>`).join("")}</ul>`
+  const buildFallbackDivImpact = (txt) => {
+    const low = String(txt || "").toLowerCase();
+    if (low.includes("de02y-treiber") && low.includes("taucht")) {
+      return { tag: "EUR/USD ↓ gebremst", cls: "weak", text: "EZB-/Euro-Schwäche deckelt EUR/USD direkt — selbst bei weicheren US-Futures scheitern Long-Ausbrüche häufig an Widerständen." };
+    }
+    if (low.includes("de02y-treiber")) {
+      return { tag: "EUR/USD ↑ relativ robust", cls: "strong", text: "Hawkishere EZB fängt US-Zinsdruck ab — EUR/USD hält sich zäh nach unten, Rücksetzer werden eher gekauft." };
+    }
+    if (low.includes("us-kurven-unterschied") || low.includes("front-end vs. 12m")) {
+      const sofrBear = Number(stSofr.d5Bps || 0) < Number(stZq.d5Bps || 0);
+      return sofrBear
+        ? { tag: "Kurzfristig ↓ · Mittel-Basis ↑", cls: "neutral", text: "Front-End (SOFR) bleibt straffer („kurzfristig länger hoch“), während 12M-ZQ schon tiefere Zinsen einpreist → EUR/USD-Rallyes werden kurzfristig gedeckelt, tiefere Dips aber aufgefangen." }
+        : { tag: "Kurzfristig ↑ · Mittel-Deckel ↓", cls: "neutral", text: "Front-End (SOFR) entspannt schneller als der 12M-Pfad (ZQ) → kurzfristige EUR/USD-Spikes nach oben neigen zur Umkehr." };
+    }
+    if (low.includes("struktur-unterschied") || low.includes("smt-divergenz")) {
+      return { tag: "Reversal-Frühwarnsignal", cls: "neutral", text: "Eine Zinskurve markiert 20T-Extreme, die andere bestätigt nicht mehr — klassisches Erschöpfungssignal im EUR/USD (oft Vorbote einer Gegenbewegung)." };
+    }
+    if (low.includes("transatlantische divergenz") || low.includes("us-kurven-divergenz") || low.includes("us-kurven-spannung")) {
+      return stSp.eurUsdSig5d === "BULL"
+        ? { tag: "EUR/USD ↑ gebremst (Choppy)", cls: "neutral", text: "Der fallende 2J-Spread stützt EUR/USD zwar als Basis, aber das gegenläufige US-Geldmarkt-Bein bremst Rallyes kurzfristig aus → Fakeout-Gefahr bei Ausbrüchen." }
+        : { tag: "EUR/USD ↔ Fehlausbruch-Risiko", cls: "neutral", text: "Gegensätzliche Signale zwischen 2J-Spread und US-Futures dämpfen saubere Trends — erhöhte Gefahr von Fehlausbrüchen & Short-Squeezes." };
+    }
+    return { tag: "EUR/USD ↔ Gedämpft", cls: "neutral", text: "Uneinheitliche Zinskurven reduzieren die Trend-Wahrscheinlichkeit im EUR/USD → kleinere Positionsgröße und Pullbacks statt Breakouts bevorzugen." };
+  };
+
+  let divItems = Array.isArray(rt.divergenceItems) && rt.divergenceItems.length
+    ? rt.divergenceItems
+    : (Array.isArray(rt.divergences) && rt.divergences.length
+        ? rt.divergences.map((txt) => {
+            const fb = buildFallbackDivImpact(txt);
+            return { text: txt, impactTag: fb.tag, impactCls: fb.cls, impactText: fb.text };
+          })
+        : []);
+
+  let divImpactBoxHtml = "";
+  if (divItems.length) {
+    let di = rt.divergenceImpact || null;
+    if (!di) {
+      const sigs3 = [stSofr.eurUsdSig5d, stSp.eurUsdSig5d, stZq.eurUsdSig5d];
+      const bV = sigs3.filter(x => x === "BULL").length;
+      const sV = sigs3.filter(x => x === "BEAR").length;
+      if (bV > sV) {
+        di = {
+          badge: "EUR/USD ↑ gedämpft · Choppy",
+          cls: "neutral",
+          summary: "Die Mehrheit (2 von 3 Zinskurven) stützt zwar eine leichte EUR/USD-Aufwärtsbasis, aber das gegenläufige Bein bremst saubere Trend-Ausbrüche aus — hohe Gefahr von Fehlausbrüchen (Fakeouts).",
+          tradingRule: "Trading-Konsequenz: Keine Long-Breakouts jagen · nur an klaren Pullbacks / Liquiditäts-Sweeps mit reduzierter Größe einsteigen und Teilgewinne schneller sichern, bis wieder 3/3 Gleichlauf herrscht.",
+        };
+      } else if (sV > bV) {
+        di = {
+          badge: "EUR/USD ↓ gedämpft · Squeeze-Gefahr",
+          cls: "neutral",
+          summary: "Die Mehrheit (2 von 3 Zinskurven) drückt zwar leicht auf EUR/USD ↓, aber die Gegenbewegung im dritten Bein sorgt für unruhige Rückläufe und Short-Squeeze-Risiko.",
+          tradingRule: "Trading-Konsequenz: Keine späten Shorts tief in Unterstützungen jagen · bevorzugt Rallyes in Widerstände mit reduzierter Größe handeln, bis alle 3 Zinskurven wieder synchron fallen.",
+        };
+      } else {
+        di = {
+          badge: "EUR/USD ↔ Volatil / Range",
+          cls: "neutral",
+          summary: "Gegensätzliche Signale zwischen Front-End, 2J-Spread und 12M-Fed-Pfad neutralisieren die klare Trendrichtung — der EUR/USD tendiert in solchen Phasen zu Range-Handel und Stop-Hunts.",
+          tradingRule: "Trading-Konsequenz: Trendfolge pausieren · kleinere Positionsgröße, Range-Kanten (PDH/PDL, Session-High/Low) handeln und auf Auflösung der Divergenz warten.",
+        };
+      }
+    }
+    divImpactBoxHtml = `
+      <div class="rt-div-impact-box">
+        <div class="rt-div-impact-head">
+          <strong>Was diese Divergenz konkret für EUR/USD bedeutet</strong>
+          <span class="status-pill ${escHtml(di.cls || "neutral")}" style="padding:1px 8px; font-size:10px;"><span class="status-dot"></span>${escHtml(di.badge || "EUR/USD ↔")}</span>
+        </div>
+        <div class="rt-div-impact-txt">${escHtml(di.summary || "")}</div>
+        <div class="rt-div-impact-rule">${escHtml(di.tradingRule || "")}</div>
+      </div>
+    `;
+  }
+
+  const divList = divItems.length
+    ? `<ul class="rt-div-list">${divItems.map((it) => `
+        <li>
+          <div>${escHtml(it.text)}</div>
+          <div class="rt-div-item-imp">
+            <span class="rt-div-imp-tag ${escHtml(it.impactCls || "neutral")}">${escHtml(it.impactTag || "EUR/USD-Einfluss")}</span>
+            <span>${escHtml(it.impactText || "")}</span>
+          </div>
+        </li>`).join("")}</ul>${divImpactBoxHtml}`
     : `<div class="rt-verdict-detail">${escHtml(rt.detail || "")}</div>`;
 
   verdictEl.innerHTML = `
